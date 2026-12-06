@@ -1,0 +1,4 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(winehost C)
+add_library(winehost SHARED winehost.c)
+target_link_libraries(winehost log android)
