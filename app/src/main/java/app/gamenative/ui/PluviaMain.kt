@@ -2148,7 +2148,9 @@ fun PluviaMain(
                         EpicService.hasStoredCredentials(context) ||
                         AmazonService.hasStoredCredentials(context) ->
                         PluviaScreen.Home.route + "?offline=true"
-                    else -> PluviaScreen.LoginUser.route
+                    // Proton Youri: no store account is required. Start on the (offline) home screen;
+                    // the login screens stay reachable from the library for people who want Steam & co.
+                    else -> PluviaScreen.Home.route + "?offline=true"
                 }
             }
 
