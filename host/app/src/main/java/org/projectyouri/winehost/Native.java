@@ -1,0 +1,11 @@
+package org.projectyouri.winehost;
+
+import android.view.Surface;
+
+final class Native {
+    static { System.loadLibrary("winehost"); }
+    static native void start(Surface surface, String root, String prefix, String tmp, String exe, int hz);
+    static native void touch(int action, int id, float x, float y);
+    static native void key(int code, int down);
+    private Native() {}
+}
