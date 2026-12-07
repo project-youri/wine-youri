@@ -40,10 +40,10 @@ Early beta. The runtime is being moved from the inherited glibc/X11 core to Wine
 
 ## Star History
 
-<a href="https://www.star-history.com/#project-youri/wine-youri&Date">
+<a href="https://www.star-history.com/?repos=project-youri%2Fwine-youri&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=project-youri/wine-youri&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=project-youri/wine-youri&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=project-youri/wine-youri&type=Date" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=project-youri/wine-youri&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=project-youri/wine-youri&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=project-youri/wine-youri&type=date&legend=top-left" />
  </picture>
 </a>
