@@ -71,6 +71,10 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     /* load ntdll first, then the Android display driver, so its symbols resolve */
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/ntdll.so", g_root);
     ntdll = dlopen(buf, RTLD_NOW | RTLD_GLOBAL);
+    /* Android's linker does not look next to the loading library: DT_NEEDED "win32u.so" of
+     * wineandroid.so (and winevulkan.so, ...) is only found if it is already loaded */
+    snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/win32u.so", g_root);
+    if (!dlopen(buf, RTLD_NOW | RTLD_GLOBAL)) LOG("win32u.so: %s", dlerror());
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/wineandroid.so", g_root);
     g_android = dlopen(buf, RTLD_LAZY | RTLD_GLOBAL);
     if (!ntdll || !g_android) { LOG("dlopen failed: %s", dlerror()); }
