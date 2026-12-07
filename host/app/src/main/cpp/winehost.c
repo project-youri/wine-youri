@@ -63,6 +63,8 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     setenv("TMPDIR", t, 1);                      /* FEX uses a file instead of shm_open */
     snprintf(buf, sizeof(buf), "%s/bin/wineserver", g_root); setenv("WINESERVER", buf, 1);
     snprintf(buf, sizeof(buf), "%s/bin/wine", g_root);       setenv("WINELOADER", buf, 1);
+    /* without this __wine_main execv()s wine-preloader and replaces the whole app process */
+    setenv("WINELOADERNOEXEC", "1", 1);
     setenv("WINEDEBUG", "err+all,fixme-all", 1);
     setenv("WINEDLLOVERRIDES", "winemenubuilder.exe=d", 1);
     snprintf(logf, sizeof(logf), "%s/wine.log", t);
