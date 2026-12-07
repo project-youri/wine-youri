@@ -26,9 +26,10 @@ public class MainActivity extends Activity {
         Button install = new Button(this); install.setText("1. Download / update Winedroid");
         Button run = new Button(this); run.setText("2. Run notepad");
         Button showLog = new Button(this); showLog.setText("   Show last run log (and copy)");
+        Button comps = new Button(this); comps.setText("1b. Install FEX + Zink + DXVK (optional)");
         Button runWinemine = new Button(this); runWinemine.setText("   Run winemine");
         log = new TextView(this);
-        l.addView(install); l.addView(run); l.addView(runWinemine); l.addView(showLog);
+        l.addView(install); l.addView(comps); l.addView(run); l.addView(runWinemine); l.addView(showLog);
         ScrollView sv = new ScrollView(this); sv.addView(log); l.addView(sv);
         setContentView(l);
         say("ABI: " + Installer.abi() + "\nFiles: " + getFilesDir());
@@ -38,12 +39,25 @@ public class MainActivity extends Activity {
                 for (int i = 1; i <= 3; i++) {
                     try {
                         say("downloading (hundreds of MB, be patient)... try " + i + "/3");
-                        Installer.install(getFilesDir(), null);
+                        Installer.installWinedroid(getFilesDir());
                         say("installed.");
                         return;
                     } catch (java.io.IOException t) { say("install failed: " + t); }
                 }
             } catch (Throwable t) { say("install failed: " + t); }
+        }).start());
+        // every component is a separate release; one failing does not stop the others
+        comps.setOnClickListener(v -> new Thread(() -> {
+            String[] names = {"FEX", "DXVK", "Zink"};
+            for (String n : names) {
+                try {
+                    say("installing " + n + "...");
+                    if (n.equals("FEX")) { if (Installer.arm64()) Installer.installFex(getFilesDir()); else { say("FEX: arm64 only, skipped"); continue; } }
+                    else if (n.equals("DXVK")) Installer.installDxvk(getFilesDir());
+                    else if (Installer.arm64()) Installer.installZink(getFilesDir()); else { say("Zink: arm64 only, skipped"); continue; }
+                    say(n + " installed.");
+                } catch (Throwable t) { say(n + " failed: " + t); }
+            }
         }).start());
         showLog.setOnClickListener(v -> new Thread(this::dumpLog).start());
         run.setOnClickListener(v -> launch("notepad"));

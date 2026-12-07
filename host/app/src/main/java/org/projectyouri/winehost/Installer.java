@@ -13,35 +13,88 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
-/** Downloads the newest Winedroid release (and FEX/DXVK/Zink the same way later) and unpacks it. */
+/**
+ * Each component is its own release in its own repository and is installed on its own:
+ * Winedroid (Wine only), FEX, Zink, DXVK. See android/HOST_API.md "Components" in youri-winedroid.
+ */
 final class Installer {
-    static String abi() { return Build.SUPPORTED_ABIS[0].startsWith("arm64") ? "arm64-v8a" : "x86_64"; }
+    static final String ORG = "https://github.com/project-youri/";
 
-    static void install(File filesDir, Runnable progress) throws Exception {
-        String abi = abi();
-        String url = "https://github.com/project-youri/youri-winedroid/releases/latest/download/winedroid-" + abi + ".tar.xz";
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setInstanceFollowRedirects(true);
-        try (InputStream in = new BufferedInputStream(c.getInputStream(), 1 << 16);
-             TarArchiveInputStream tar = new TarArchiveInputStream(new XZCompressorInputStream(in))) {
-            TarArchiveEntry e;
-            while ((e = tar.getNextTarEntry()) != null) {
-                File out = new File(filesDir, e.getName());
-                if (!out.getCanonicalPath().startsWith(filesDir.getCanonicalPath())) continue;
+    static String abi() { return Build.SUPPORTED_ABIS[0].startsWith("arm64") ? "arm64-v8a" : "x86_64"; }
+    static boolean arm64() { return abi().equals("arm64-v8a"); }
+    static File root(File files) { return new File(files, "winedroid-" + abi() + "/" + abi()); }
+
+    /** Wine itself: extracted as is into files/winedroid-<abi>/. */
+    static void installWinedroid(File files) throws Exception {
+        extractTarXz(open(ORG + "youri-winedroid/releases/latest/download/winedroid-" + abi() + ".tar.xz"), files, null);
+    }
+
+    /** FEX (arm64 only): pe/*.dll and unix/*.so go next to Wine's own modules. */
+    static void installFex(File files) throws Exception {
+        if (!arm64()) throw new IllegalStateException("FEX is arm64 only");
+        final File pe = new File(root(files), "lib/wine/aarch64-windows"), unix = new File(root(files), "lib/wine/aarch64-unix");
+        extractTarXz(open(ORG + "youri-FEX/releases/latest/download/fex-arm64.tar.xz"), files, name -> {
+            if (name.startsWith("pe/")) return new File(pe, name.substring(3));
+            if (name.startsWith("unix/")) return new File(unix, name.substring(5));
+            return null;
+        });
+    }
+
+    /** DXVK: kept in files/components/dxvk/, copied into a prefix when it is created. */
+    static void installDxvk(File files) throws Exception {
+        final File d = new File(files, "components/dxvk");
+        extractTarXz(open(ORG + "yuri-dxvk/releases/latest/download/dxvk-android.tar.xz"), files, name -> new File(d, name));
+    }
+
+    /** Zink: files/components/zink/, outside the Wine tree. */
+    static void installZink(File files) throws Exception {
+        File d = new File(files, "components/zink"); d.mkdirs();
+        try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(open(ORG + "youri-zink/releases/latest/download/zink-android-arm64.zip")))) {
+            ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                File out = new File(d, e.getName());
+                if (!inside(out, d)) continue;
                 if (e.isDirectory()) { out.mkdirs(); continue; }
                 out.getParentFile().mkdirs();
-                if (e.isSymbolicLink()) {
-                    out.delete();
-                    Os.symlink(e.getLinkName(), out.getPath());
-                    continue;
-                }
-                try (FileOutputStream fo = new FileOutputStream(out)) {
-                    byte[] buf = new byte[1 << 16]; int n;
-                    while ((n = tar.read(buf)) > 0) fo.write(buf, 0, n);
-                }
-                out.setExecutable(true, false);
-                out.setReadable(true, false);
+                copy(z, out);
+            }
+        }
+    }
+
+    interface Mapper { File map(String name); }
+
+    private static InputStream open(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setInstanceFollowRedirects(true);
+        return new BufferedInputStream(c.getInputStream(), 1 << 16);
+    }
+
+    private static boolean inside(File f, File dir) throws Exception {
+        return f.getCanonicalPath().startsWith(dir.getCanonicalPath());
+    }
+
+    private static void copy(InputStream in, File out) throws Exception {
+        try (FileOutputStream fo = new FileOutputStream(out)) {
+            byte[] buf = new byte[1 << 16]; int n;
+            while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+        }
+        out.setExecutable(true, false);
+        out.setReadable(true, false);
+    }
+
+    private static void extractTarXz(InputStream raw, File base, Mapper mapper) throws Exception {
+        try (InputStream in = raw; TarArchiveInputStream tar = new TarArchiveInputStream(new XZCompressorInputStream(in))) {
+            TarArchiveEntry e;
+            while ((e = tar.getNextTarEntry()) != null) {
+                File out = mapper == null ? new File(base, e.getName()) : mapper.map(e.getName());
+                if (out == null || !inside(out, base)) continue;
+                if (e.isDirectory()) { out.mkdirs(); continue; }
+                out.getParentFile().mkdirs();
+                if (e.isSymbolicLink()) { out.delete(); Os.symlink(e.getLinkName(), out.getPath()); continue; }
+                copy(tar, out);
             }
         }
     }
