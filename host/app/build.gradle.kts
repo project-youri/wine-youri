@@ -13,6 +13,13 @@ android {
         versionName = "0.1"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
+    // fixed debug key (public, test app only) so every CI build installs over the previous one
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("winehost-debug.keystore")
+            storePassword = "android"; keyAlias = "winehost"; keyPassword = "android"
+        }
+    }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
