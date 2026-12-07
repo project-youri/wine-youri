@@ -40,10 +40,10 @@ Early beta. The runtime is being moved from the inherited glibc/X11 core to Wine
 
 ## Star History
 
-<a href="https://simrepo.dera.page/?repos=project-youri/wine-youri&legend=bottom-right">
+<a href="https://www.star-history.com/#project-youri/wine-youri&Date">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://simrepo.dera.page/svg?repos=project-youri/wine-youri&theme=dark&legend=bottom-right" />
-   <source media="(prefers-color-scheme: light)" srcset="https://simrepo.dera.page/svg?repos=project-youri/wine-youri&legend=bottom-right" />
-   <img alt="Star History Chart" src="https://simrepo.dera.page/svg?repos=project-youri/wine-youri&legend=bottom-right" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=project-youri/wine-youri&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=project-youri/wine-youri&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=project-youri/wine-youri&type=Date" />
  </picture>
 </a>
