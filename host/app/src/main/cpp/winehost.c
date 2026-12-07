@@ -11,7 +11,7 @@
 #include <android/native_window_jni.h>
 
 #define TAG "winehost"
-#define LOG(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+#define LOG(...) do { __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__); fprintf(stderr, "winehost: "); fprintf(stderr, __VA_ARGS__); fputc(10, stderr); } while (0)
 
 #if defined(__aarch64__)
 # define UNIX_DIR "aarch64-unix"
@@ -73,7 +73,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     ntdll = dlopen(buf, RTLD_NOW | RTLD_GLOBAL);
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/wineandroid.so", g_root);
     g_android = dlopen(buf, RTLD_LAZY | RTLD_GLOBAL);
-    if (!ntdll || !g_android) LOG("dlopen failed: %s", dlerror());
+    if (!ntdll || !g_android) { LOG("dlopen failed: %s", dlerror()); }
     if (g_android)
     {
         set_surface = dlsym(g_android, "wine_android_set_surface");
