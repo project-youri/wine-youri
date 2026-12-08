@@ -77,6 +77,9 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
      * wineandroid.so (and winevulkan.so, ...) is only found if it is already loaded */
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/win32u.so", g_root);
     if (!dlopen(buf, RTLD_NOW | RTLD_GLOBAL)) LOG("win32u.so: %s", dlerror());
+    /* Wine dlopen()s "libfreetype.so" by soname: it is found only if already loaded (same linker rule) */
+    snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/libfreetype.so", g_root);
+    if (!dlopen(buf, RTLD_NOW | RTLD_GLOBAL)) LOG("libfreetype.so: %s", dlerror());
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/wineandroid.so", g_root);
     g_android = dlopen(buf, RTLD_LAZY | RTLD_GLOBAL);
     if (!ntdll || !g_android) { LOG("dlopen failed: %s", dlerror()); }
