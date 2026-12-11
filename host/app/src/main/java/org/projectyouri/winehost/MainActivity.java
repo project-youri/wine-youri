@@ -30,8 +30,8 @@ public class MainActivity extends Activity {
         Button install = new Button(this); install.setText("1. Download / update Winedroid");
         Button run = new Button(this); run.setText("2. Run notepad");
         Button showLog = new Button(this); showLog.setText("   Show last run log");
-        Button copyLog = new Button(this); copyLog.setText("   نسخ اللوق");
-        Button clearLog = new Button(this); clearLog.setText("   تنظيف اللوق");
+        Button copyLog = new Button(this); copyLog.setText("   Copy log");
+        Button clearLog = new Button(this); clearLog.setText("   Clear log");
         Button comps = new Button(this); comps.setText("1b. Install FEX + Zink + DXVK (optional)");
         Button runWinemine = new Button(this); runWinemine.setText("   Run winemine");
         log = new TextView(this);
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
         install.setOnClickListener(v -> work(() -> {
             for (int i = 1; ; i++) {
                 try {
-                    step("جاري تنزيل وتجهيز Winedroid (مئات الميجا) - محاولة " + i + "/3");
+                    step("Downloading and preparing Winedroid (hundreds of MB), try " + i + "/3");
                     Installer.installWinedroid(getFilesDir());
                     say("installed.");
                     return null;
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
             for (String n : new String[] {"FEX", "DXVK", "Zink"}) {
                 if (!Installer.arm64() && !n.equals("DXVK")) { say(n + ": arm64 only, skipped"); continue; }
                 try {
-                    step("جاري تنزيل وتجهيز " + n);
+                    step("Downloading and preparing " + n);
                     if (n.equals("FEX")) Installer.installFex(getFilesDir());
                     else if (n.equals("DXVK")) Installer.installDxvk(getFilesDir());
                     else Installer.installZink(getFilesDir());
@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
         showRunLog();
         if (!new File(Logs.tmp(this), "window-shown").exists()) new Thread(() -> {
             String all = Logs.all(this);
-            runOnUiThread(() -> error("Wine وقف قبل ما تطلع أي نافذة", all));
+            runOnUiThread(() -> error("Wine stopped before any window appeared", all));
         }).start();
     }
 
@@ -154,13 +154,13 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 busy.setVisibility(View.GONE);
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                if (e != null) error("فشلت العملية", e);
+                if (e != null) error("Operation failed", e);
             });
         }).start();
     }
 
     private void step(String what) {
-        String text = what + "\nانتظر، هذا مو خطأ";
+        String text = what + "\nPlease wait, this is not an error";
         runOnUiThread(() -> busyText.setText(text));
         Installer.progress = (mb, total) -> runOnUiThread(() ->
                 busyText.setText(text + "\n" + mb + (total > 0 ? " / " + total : "") + " MB"));
@@ -169,8 +169,8 @@ public class MainActivity extends Activity {
     private void error(String title, String details) {
         if (isFinishing()) return;
         new AlertDialog.Builder(this).setTitle(title).setMessage(details)
-                .setPositiveButton("نسخ الخطأ", (d, w) -> Logs.copy(this, title + "\n" + details))
-                .setNegativeButton("إغلاق", null).show();
+                .setPositiveButton("Copy error", (d, w) -> Logs.copy(this, title + "\n" + details))
+                .setNegativeButton("Close", null).show();
     }
 
     private void say(String s) { runOnUiThread(() -> log.append(s + "\n")); }

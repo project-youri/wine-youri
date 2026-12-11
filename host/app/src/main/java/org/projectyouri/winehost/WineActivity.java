@@ -97,15 +97,16 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         status.setTextColor(0xffffffff);
         status.setGravity(Gravity.CENTER);
         status.setPadding(32, 32, 32, 32);
-        status.setText("جاري تجهيز الملفات...\nأول تشغيل ياخذ وقت، هذا مو خطأ");
-        copyError = button("نسخ الخطأ", this::copyLog);
+        status.setText("Preparing files...\nThe first run takes a while, this is not an error");
+        copyError = button("Copy error", this::copyLog);
         copyError.setVisibility(View.GONE);
         l.addView(status);
         l.addView(copyError, new LinearLayout.LayoutParams(-2, -2));
-        l.addView(button("رجوع", () -> {
+        l.addView(button("Back", () -> {
             new File(Logs.tmp(this), "launched").delete();
             android.os.Process.killProcess(android.os.Process.myPid());
         }), new LinearLayout.LayoutParams(-2, -2));
+        l.addView(button("Hide this screen", () -> preparing.setVisibility(View.GONE)), new LinearLayout.LayoutParams(-2, -2));
         screen.addView(preparing = l);
     }
 
@@ -118,7 +119,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             return;
         }
         if (++waited == 90) {
-            status.setText("طوّل أكثر من المعتاد ولا طلعت نافذة\nشوف اللوق أو انسخه");
+            status.setText("Taking longer than usual and no window yet\nCheck or copy the log");
             copyError.setVisibility(View.VISIBLE);
         }
         try {
@@ -132,7 +133,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void fail(String error) {
-        status.setText("فشل التشغيل\n" + (error.length() > 600 ? error.substring(error.length() - 600) : error));
+        status.setText("Failed to start\n" + (error.length() > 600 ? error.substring(error.length() - 600) : error));
         copyError.setVisibility(View.VISIBLE);
     }
 
@@ -144,9 +145,9 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         p.setBackgroundColor(0xdd000000);
         p.setClickable(true);   // touches on the panel do not reach Wine
         LinearLayout buttons = new LinearLayout(this);
-        buttons.addView(button("نسخ", this::copyLog));
-        buttons.addView(button("تنظيف", () -> { Logs.clear(this); logText.setText(""); }));
-        buttons.addView(button("إغلاق", () -> panel.setVisibility(View.GONE)));
+        buttons.addView(button("Copy", this::copyLog));
+        buttons.addView(button("Clear", () -> { Logs.clear(this); logText.setText(""); }));
+        buttons.addView(button("Close", () -> panel.setVisibility(View.GONE)));
         p.addView(buttons);
         logText = new TextView(this);
         logText.setTextColor(0xffdddddd);
