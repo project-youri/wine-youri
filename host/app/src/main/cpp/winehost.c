@@ -71,7 +71,8 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     setenv("WINEDEBUG", "err+all,fixme-all,warn+androiddrv", 1);
     setenv("WINEDLLOVERRIDES", "winemenubuilder.exe=d", 1);
     snprintf(logf, sizeof(logf), "%s/wine.log", t);
-    freopen(logf, "w", stdout); freopen(logf, "a", stderr); setvbuf(stderr, NULL, _IONBF, 0);
+    FILE *f = fopen(logf, "w"); if (f) fclose(f);
+    freopen(logf, "a", stdout); freopen(logf, "a", stderr); setvbuf(stderr, NULL, _IONBF, 0);
 
     /* load ntdll first, then the Android display driver, so its symbols resolve */
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/ntdll.so", g_root);

@@ -66,10 +66,24 @@ final class Installer {
 
     interface Mapper { File map(String name); }
 
+    interface Progress { void downloaded(long megabytes, long totalMegabytes); }
+    static volatile Progress progress;
+
     private static InputStream open(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setInstanceFollowRedirects(true);
-        return new BufferedInputStream(c.getInputStream(), 1 << 16);
+        InputStream in = c.getInputStream();
+        final long total = c.getContentLengthLong() >> 20;
+        return new BufferedInputStream(new java.io.FilterInputStream(in) {
+            private long done, shown = -1;
+            @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
+                int n = super.read(b, off, len);
+                if (n > 0) done += n;
+                Progress p = progress;
+                if (p != null && done >> 20 != shown) p.downloaded(shown = done >> 20, total);
+                return n;
+            }
+        }, 1 << 16);
     }
 
     private static boolean inside(File f, File dir) throws Exception {
