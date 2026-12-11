@@ -22,9 +22,11 @@ final class Logs {
         return d;
     }
 
-    static String wine(Context c) {
+    static String wine(Context c) { return wine(c, 6000); }
+
+    private static String wine(Context c, int max) {
         try (RandomAccessFile r = new RandomAccessFile(new File(tmp(c), "wine.log"), "r")) {
-            byte[] b = new byte[(int) Math.min(6000, r.length())];
+            byte[] b = new byte[(int) Math.min(max, r.length())];
             r.seek(r.length() - b.length);
             r.readFully(b);
             return new String(b);
@@ -33,7 +35,7 @@ final class Logs {
 
     /** Runs logcat: call from a background thread. */
     static String all(Context c) {
-        StringBuilder sb = new StringBuilder("---- wine.log (tail) ----\n").append(wine(c)).append("\n---- logcat ----\n");
+        StringBuilder sb = new StringBuilder("---- wine.log (tail) ----\n").append(wine(c, 60000)).append("\n---- logcat ----\n");
         try {
             String since = read(new File(tmp(c), "log-since"));
             Process p = new ProcessBuilder("logcat", "-d", since.isEmpty() ? "-t" : "-T", since.isEmpty() ? "400" : since,
@@ -55,7 +57,7 @@ final class Logs {
     static void copy(Context c, String text) {
         ((ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE))
                 .setPrimaryClip(ClipData.newPlainText("winehost log", text));
-        Toast.makeText(c, "تم النسخ", Toast.LENGTH_SHORT).show();
+        Toast.makeText(c, "Copied", Toast.LENGTH_SHORT).show();
     }
 
     static void write(File f, String s) {

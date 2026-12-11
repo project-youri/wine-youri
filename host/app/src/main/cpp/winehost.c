@@ -68,7 +68,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     snprintf(buf, sizeof(buf), "%s/bin/wine", g_root);       setenv("WINELOADER", buf, 1);
     /* without this __wine_main execv()s wine-preloader and replaces the whole app process */
     setenv("WINELOADERNOEXEC", "1", 1);
-    setenv("WINEDEBUG", "err+all,fixme-all,warn+androiddrv", 1);
+    setenv("WINEDEBUG", "err+all,fixme-all,warn+androiddrv,trace+androiddrv,+pid", 1);
     setenv("WINEDLLOVERRIDES", "winemenubuilder.exe=d", 1);
     snprintf(logf, sizeof(logf), "%s/wine.log", t);
     FILE *f = fopen(logf, "w"); if (f) fclose(f);
