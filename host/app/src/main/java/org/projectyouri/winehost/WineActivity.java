@@ -59,7 +59,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         String exe = getIntent().getStringExtra("exe");
         int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
         try {
-            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), exe == null ? "notepad" : exe, hz);
+            // a full path: a bare "notepad" is not found by Wine's loader, which then runs it through
+            // start.exe as a child process, and only this process has the Surface
+            String path = "C:\\windows\\system32\\" + (exe == null ? "notepad" : exe) + ".exe";
+            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), path, hz);
         } catch (Throwable t) {
             fail(android.util.Log.getStackTraceString(t));
             return;
