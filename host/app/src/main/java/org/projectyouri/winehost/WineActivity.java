@@ -1,26 +1,49 @@
 package org.projectyouri.winehost;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.PixelCopy;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import java.io.File;
 
 /** Runs in the ":wine" process: Wine lives (and dies) here. */
 public class WineActivity extends Activity implements SurfaceHolder.Callback {
-    private boolean started;
+    private boolean started, ready;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private SurfaceView view;
+    private View preparing;
+    private TextView status, logText;
+    private Button copyError;
+    private View panel;
+    private int waited;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         SurfaceView v = new SurfaceView(this);
         v.getHolder().addCallback(this);
-        setContentView(v);
+        FrameLayout screen = new FrameLayout(this);
+        screen.addView(v);
+        view = v;
+        addPreparing(screen);
+        addLogBubble(screen);
+        setContentView(screen);
         v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
     }
@@ -35,7 +58,13 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         prefix.mkdirs(); tmp.mkdirs();
         String exe = getIntent().getStringExtra("exe");
         int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
-        Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), exe == null ? "notepad" : exe, hz);
+        try {
+            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), exe == null ? "notepad" : exe, hz);
+        } catch (Throwable t) {
+            fail(android.util.Log.getStackTraceString(t));
+            return;
+        }
+        ui.postDelayed(this::checkWindow, 1000);
     }
 
     @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {}
@@ -55,5 +84,131 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         if (e.getRepeatCount() == 0 || e.getAction() == KeyEvent.ACTION_UP)
             Native.key(e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN ? 1 : 0);
         return true;
+    }
+
+    /** Light screen over the black Surface until Wine posts its first frame. */
+    private void addPreparing(FrameLayout screen) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER);
+        l.setBackgroundColor(0xee101014);
+        l.setClickable(true);
+        status = new TextView(this);
+        status.setTextColor(0xffffffff);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(32, 32, 32, 32);
+        status.setText("جاري تجهيز الملفات...\nأول تشغيل ياخذ وقت، هذا مو خطأ");
+        copyError = button("نسخ الخطأ", this::copyLog);
+        copyError.setVisibility(View.GONE);
+        l.addView(status);
+        l.addView(copyError, new LinearLayout.LayoutParams(-2, -2));
+        l.addView(button("رجوع", () -> {
+            new File(Logs.tmp(this), "launched").delete();
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }), new LinearLayout.LayoutParams(-2, -2));
+        screen.addView(preparing = l);
+    }
+
+    /** PixelCopy succeeds only once something was posted to the Surface. */
+    private void checkWindow() {
+        if (ready) return;
+        String log = Logs.wine(this);
+        if (log.contains("dlopen failed") || log.contains("winehost: ntdll.so:") || log.contains("no __wine_main")) {
+            fail(log);
+            return;
+        }
+        if (++waited == 90) {
+            status.setText("طوّل أكثر من المعتاد ولا طلعت نافذة\nشوف اللوق أو انسخه");
+            copyError.setVisibility(View.VISIBLE);
+        }
+        try {
+            PixelCopy.request(view, Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888), result -> {
+                if (result != PixelCopy.SUCCESS) { ui.postDelayed(this::checkWindow, 1000); return; }
+                ready = true;
+                preparing.setVisibility(View.GONE);
+                Logs.write(new File(Logs.tmp(this), "window-shown"), "");
+            }, ui);
+        } catch (IllegalArgumentException e) { ui.postDelayed(this::checkWindow, 1000); }
+    }
+
+    private void fail(String error) {
+        status.setText("فشل التشغيل\n" + (error.length() > 600 ? error.substring(error.length() - 600) : error));
+        copyError.setVisibility(View.VISIBLE);
+    }
+
+    /** Draggable bubble on the side; tapping it opens the live log. */
+    private void addLogBubble(FrameLayout screen) {
+        int dp = (int) getResources().getDisplayMetrics().density;
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setBackgroundColor(0xdd000000);
+        p.setClickable(true);   // touches on the panel do not reach Wine
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.addView(button("نسخ", this::copyLog));
+        buttons.addView(button("تنظيف", () -> { Logs.clear(this); logText.setText(""); }));
+        buttons.addView(button("إغلاق", () -> panel.setVisibility(View.GONE)));
+        p.addView(buttons);
+        logText = new TextView(this);
+        logText.setTextColor(0xffdddddd);
+        logText.setTextSize(10);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(logText);
+        p.addView(sv);
+        p.setVisibility(View.GONE);
+        screen.addView(panel = p, new FrameLayout.LayoutParams(
+                getResources().getDisplayMetrics().widthPixels / 2, -1, Gravity.RIGHT));
+
+        TextView bubble = new TextView(this);
+        bubble.setText("LOG");
+        bubble.setTextColor(0xffffffff);
+        bubble.setGravity(Gravity.CENTER);
+        GradientDrawable round = new GradientDrawable();
+        round.setShape(GradientDrawable.OVAL);
+        round.setColor(0xcc7b2d3b);
+        bubble.setBackground(round);
+        bubble.setOnTouchListener(new View.OnTouchListener() {
+            float dx, dy, downX, downY;
+            boolean moved;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    downX = e.getRawX(); downY = e.getRawY();
+                    dx = v.getX() - downX; dy = v.getY() - downY;
+                    moved = false;
+                } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    moved |= Math.hypot(e.getRawX() - downX, e.getRawY() - downY) > 8 * dp;
+                    if (moved) { v.setX(e.getRawX() + dx); v.setY(e.getRawY() + dy); }
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && !moved) {
+                    boolean open = panel.getVisibility() != View.VISIBLE;
+                    panel.setVisibility(open ? View.VISIBLE : View.GONE);
+                    ui.removeCallbacks(refresh);
+                    if (open) refresh.run();
+                }
+                return true;
+            }
+        });
+        screen.addView(bubble, new FrameLayout.LayoutParams(52 * dp, 52 * dp, Gravity.LEFT | Gravity.CENTER_VERTICAL));
+    }
+
+    private final Runnable refresh = new Runnable() {
+        @Override public void run() {
+            if (panel.getVisibility() != View.VISIBLE) return;
+            String now = Logs.wine(WineActivity.this);
+            if (!now.contentEquals(logText.getText())) logText.setText(now);
+            ui.postDelayed(this, 1000);
+        }
+    };
+
+    private void copyLog() {
+        new Thread(() -> {
+            String all = Logs.all(this);
+            runOnUiThread(() -> Logs.copy(this, all));
+        }).start();
+    }
+
+    private Button button(String text, Runnable action) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setOnClickListener(v -> action.run());
+        return b;
     }
 }
