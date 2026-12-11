@@ -58,6 +58,9 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     snprintf(g_root, sizeof(g_root), "%s", r);
     snprintf(g_exe, sizeof(g_exe), "%s", e);
 
+    /* child processes (explorer, services, ...) are exec'd and do not inherit the dlopen()s below:
+     * their linker needs the directory to resolve "libfreetype.so" by soname */
+    snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR, g_root); setenv("LD_LIBRARY_PATH", buf, 1);
     setenv("WINEPREFIX", p, 1);
     setenv("HOME", t, 1);
     setenv("TMPDIR", t, 1);                      /* FEX uses a file instead of shm_open */
