@@ -1,5 +1,7 @@
-/* GPU compositor: shows the shared framebuffer on the Surface with OpenGL ES, one frame per change.
- * The Wine processes only write pixels into the shared memory and mark the dirty rectangle. */
+/* GPU compositor: shows the shared framebuffer on the Surface with OpenGL ES.
+ * Wine writes every frame into shared memory and marks the dirty rows; we copy those rows under
+ * the same lock Wine holds while writing (so a frame is never half-copied), then present at the
+ * display's refresh rate until the image settles. */
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #include <android/log.h>
@@ -8,6 +10,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,8 +24,13 @@
 
 #define CLOG(...) __android_log_print(ANDROID_LOG_INFO, "compositor", __VA_ARGS__)
 
+/* Extra frames shown after the last change, at the display's refresh rate, so a late write that
+ * races with the present still lands. */
+#define SETTLE_FRAMES 4
+
 static struct youri_fb_header *fb;
 static uint8_t *pixels;
+static uint8_t *stage;   /* host-private snapshot of the rows we upload */
 static int event_fd = -1;
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
@@ -30,9 +38,9 @@ static pthread_cond_t acked = PTHREAD_COND_INITIALIZER;
 static ANativeWindow *next_window;   /* set by comp_set_window, one reference owned by us */
 static int window_gen, acked_gen;
 static volatile long frames;
-
-static void lock_dirty(void) { while (__atomic_exchange_n(&fb->lock, 1, __ATOMIC_ACQUIRE)) usleep(50); }
-static void unlock_dirty(void) { __atomic_store_n(&fb->lock, 0, __ATOMIC_RELEASE); }
+static volatile int stop;
+static pthread_t thread;
+static int thread_started;
 
 static GLuint compile(GLenum type, const char *src)
 {
@@ -56,6 +64,59 @@ static GLuint make_program(void)
     return p;
 }
 
+/* The dirty rectangle is guarded by a spinlock shared with every Wine process. Wine holds it while
+ * it copies pixels, so copying the rows here gives a whole frame, never a torn one. A crashed Wine
+ * process could leave the lock set, hence the bounded wait: skip this frame and try again. */
+static int lock_dirty(void)
+{
+    int tries = 2000;
+    while (__atomic_exchange_n(&fb->lock, 1, __ATOMIC_ACQUIRE))
+    {
+        if (--tries == 0) return 0;
+        sched_yield();
+    }
+    return 1;
+}
+
+static void unlock_dirty(void) { __atomic_store_n(&fb->lock, 0, __ATOMIC_RELEASE); }
+
+/* Dirty rows -> stage (which is ours), clearing the rectangle. Returns the row range, 0 if clean. */
+static int snapshot(uint8_t *stage, int *out_y0, int *out_y1)
+{
+    int x0, y0, x1, y1, y;
+
+    if (!lock_dirty()) return 0;
+    x0 = fb->dx0; y0 = fb->dy0; x1 = fb->dx1; y1 = fb->dy1;
+    if (x1 <= x0 || y1 <= y0) { unlock_dirty(); return 0; }
+    if (y0 < 0) y0 = 0;
+    if (y1 > (int)fb->height) y1 = (int)fb->height;
+    if (y1 <= y0) { fb->dx0 = fb->dy0 = fb->dx1 = fb->dy1 = 0; unlock_dirty(); return 0; }
+    for (y = y0; y < y1; y++)
+        memcpy(stage + (size_t)y * fb->width * 4, pixels + (size_t)y * fb->width * 4, (size_t)fb->width * 4);
+    fb->dx0 = fb->dy0 = fb->dx1 = fb->dy1 = 0;
+    unlock_dirty();
+    *out_y0 = y0;
+    *out_y1 = y1;
+    return 1;
+}
+
+/* Whole screen -> stage (a new Surface starts with an empty texture). */
+static int snapshot_full(uint8_t *stage)
+{
+    if (!lock_dirty()) return 0;
+    memcpy(stage, pixels, (size_t)fb->width * fb->height * 4);
+    fb->dx0 = fb->dy0 = fb->dx1 = fb->dy1 = 0;
+    unlock_dirty();
+    return 1;
+}
+
+static void wait_event(int ms)
+{
+    struct pollfd pfd = { event_fd, POLLIN, 0 };
+    uint64_t v;
+    if (poll(&pfd, 1, ms) > 0) while (read(event_fd, &v, sizeof(v)) > 0) { }
+}
+
 static void *comp_thread(void *arg)
 {
     static const GLfloat quad[] = { -1, -1, 1, -1, -1, 1, 1, 1 };
@@ -68,21 +129,31 @@ static void *comp_thread(void *arg)
     EGLConfig cfg;
     EGLint n = 0, major, minor;
     ANativeWindow *cur = NULL;
-    int seen = 0, ready = 0, force = 0;
+    int seen = 0, full = 0, settle = 0;
     GLuint prog = 0, tex = 0;
 
     if (!eglInitialize(dpy, &major, &minor)) { CLOG("eglInitialize failed"); return NULL; }
     if (!eglChooseConfig(dpy, cfg_attribs, &cfg, 1, &n) || !n) { CLOG("no EGL config"); return NULL; }
-    if ((ctx = eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, ctx_attribs)) == EGL_NO_CONTEXT) { CLOG("no EGL context"); return NULL; }
+    if ((ctx = eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, ctx_attribs)) == EGL_NO_CONTEXT)
+    {
+        CLOG("no EGL context");
+        return NULL;
+    }
 
     for (;;)
     {
-        struct pollfd pfd = { event_fd, POLLIN, 0 };
-        uint64_t v;
-        int x0, y0, x1, y1;
+        int gen, dirty, y0 = 0, y1 = 0;
+        ANativeWindow *want;
+
+        if (stop) break;
 
         pthread_mutex_lock(&mu);
-        if (window_gen != seen)   /* the Surface changed or went away */
+        gen = window_gen;
+        want = gen != seen ? next_window : NULL;
+        if (want) next_window = NULL;
+        pthread_mutex_unlock(&mu);
+
+        if (gen != seen)   /* the Surface changed or went away */
         {
             if (surf != EGL_NO_SURFACE)
             {
@@ -91,9 +162,8 @@ static void *comp_thread(void *arg)
                 surf = EGL_NO_SURFACE;
             }
             if (cur) ANativeWindow_release(cur);
-            cur = next_window;
-            next_window = NULL;
-            seen = window_gen;
+            cur = want;
+            seen = gen;
             if (cur)
             {
                 EGLint fmt;
@@ -104,50 +174,58 @@ static void *comp_thread(void *arg)
                 else if (eglMakeCurrent(dpy, surf, surf, ctx))
                 {
                     eglSwapInterval(dpy, 1);
-                    if (!ready)
-                    {
-                        prog = make_program();
-                        glGenTextures(1, &tex);
-                        glBindTexture(GL_TEXTURE_2D, tex);
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-                        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, fb->width, fb->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-                        glUseProgram(prog);
-                        glEnableVertexAttribArray(0);
-                        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, quad);
-                        ready = 1;
-                    }
-                    force = 1;
+                    if (!prog) prog = make_program();
+                    if (!tex) glGenTextures(1, &tex);
+                    glBindTexture(GL_TEXTURE_2D, tex);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, fb->width, fb->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+                    glUseProgram(prog);
+                    glEnableVertexAttribArray(0);
+                    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, quad);
+                    full = 1;
+                    settle = SETTLE_FRAMES;
                 }
+                else CLOG("eglMakeCurrent failed: 0x%x", eglGetError());
             }
+            pthread_mutex_lock(&mu);
             acked_gen = seen;
             pthread_cond_broadcast(&acked);
+            pthread_mutex_unlock(&mu);
         }
-        pthread_mutex_unlock(&mu);
 
-        poll(&pfd, 1, 50);
-        if (read(event_fd, &v, sizeof(v)) < 0) { /* nothing pending */ }
-        if (surf == EGL_NO_SURFACE || !ready) continue;
-
-        lock_dirty();
-        x0 = fb->dx0; y0 = fb->dy0; x1 = fb->dx1; y1 = fb->dy1;
-        fb->dx0 = fb->dy0 = fb->dx1 = fb->dy1 = 0;
-        unlock_dirty();
-        if (x1 <= x0 || y1 <= y0)
+        if (surf == EGL_NO_SURFACE || !prog)
         {
-            if (!force) continue;
+            wait_event(100);
+            continue;
         }
-        else if (y0 < 0 || y1 > (int)fb->height) { y0 = 0; y1 = fb->height; }
 
-        if (x1 > x0 && y1 > y0)   /* whole rows: they are contiguous in the shared memory */
+        if (full)
+        {
+            if (!snapshot_full(stage)) { wait_event(1); continue; }
+            glBindTexture(GL_TEXTURE_2D, tex);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, fb->width, fb->height, GL_RGBA, GL_UNSIGNED_BYTE, stage);
+            full = 0;
+            dirty = 0;
+        }
+        else dirty = snapshot(stage, &y0, &y1);
+
+        if (dirty)
         {
             glBindTexture(GL_TEXTURE_2D, tex);
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y0, fb->width, y1 - y0, GL_RGBA, GL_UNSIGNED_BYTE,
-                            pixels + (size_t)y0 * fb->width * 4);
+                            stage + (size_t)y0 * fb->width * 4);
+            settle = SETTLE_FRAMES;
         }
-        force = 0;
+        else if (settle > 0) settle--;
+        else
+        {
+            wait_event(100);
+            continue;
+        }
+
         {
             EGLint w = 0, h = 0;
             eglQuerySurface(dpy, surf, EGL_WIDTH, &w);
@@ -158,14 +236,37 @@ static void *comp_thread(void *arg)
         if (eglSwapBuffers(dpy, surf)) frames++;
         else CLOG("eglSwapBuffers failed: 0x%x", eglGetError());
     }
+
+    if (surf != EGL_NO_SURFACE)
+    {
+        eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        eglDestroySurface(dpy, surf);
+    }
+    if (cur) ANativeWindow_release(cur);
+    if (tex) glDeleteTextures(1, &tex);
+    if (prog) glDeleteProgram(prog);
+    eglDestroyContext(dpy, ctx);
+    eglTerminate(dpy);
     return NULL;
+}
+
+/* Stop and join the compositor before libc tears EGL's static state down. Wine ends by calling
+ * exit(), and without this the detached compositor thread keeps using EGL while it is destroyed
+ * ("pthread_mutex_lock called on a destroyed mutex"). */
+void comp_stop(void)
+{
+    uint64_t one = 1;
+    if (!thread_started) return;
+    stop = 1;
+    if (event_fd >= 0) { ssize_t r = write(event_fd, &one, sizeof(one)); (void)r; }
+    pthread_join(thread, NULL);
+    thread_started = 0;
 }
 
 int comp_start(ANativeWindow *window, int width, int height, char *env_out, int env_size)
 {
     size_t size = YOURI_FB_HEADER + (size_t)width * height * 4;
     int fd = ASharedMemory_create("youri-fb", size);
-    pthread_t th;
     size_t i;
 
     if (fd < 0) { CLOG("ASharedMemory_create failed"); return -1; }
@@ -177,6 +278,7 @@ int comp_start(ANativeWindow *window, int width, int height, char *env_out, int 
     fb->width = width;
     fb->height = height;
     for (i = 0; i < (size_t)width * height; i++) ((uint32_t *)pixels)[i] = 0xff000000;   /* opaque black */
+    if (!(stage = malloc((size_t)width * height * 4))) { CLOG("out of memory"); return -1; }
 
     event_fd = eventfd(0, EFD_NONBLOCK);
     if (event_fd < 0) { CLOG("eventfd failed"); return -1; }
@@ -185,8 +287,13 @@ int comp_start(ANativeWindow *window, int width, int height, char *env_out, int 
     fcntl(event_fd, F_SETFD, 0);
     snprintf(env_out, env_size, "%d,%d,%zu", fd, event_fd, size);
 
-    pthread_create(&th, NULL, comp_thread, NULL);
-    pthread_detach(th);
+    if (pthread_create(&thread, NULL, comp_thread, NULL) != 0)
+    {
+        CLOG("pthread_create failed");
+        return -1;
+    }
+    thread_started = 1;
+    atexit(comp_stop);
     comp_set_window(window);
     return 0;
 }

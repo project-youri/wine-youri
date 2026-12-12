@@ -26,7 +26,7 @@ public class SettingsActivity extends Activity {
     private TextInputLayout program, args, debug, env, scale;
     private MaterialButtonToggleGroup orientation;
     private final int[] orientationIds = new int[3];
-    private MaterialSwitch fps, bubble, trace, frames;
+    private MaterialSwitch fps, bubble, trace, frames, keepOn;
 
     @Override protected void onCreate(Bundle b) {
         DynamicColors.applyToActivityIfAvailable(this);
@@ -62,7 +62,8 @@ public class SettingsActivity extends Activity {
         og.setMargins(0, Ui.dp(this, 12), 0, 0);
         orientation.setLayoutParams(og);
         frames = toggle("Windows window frames (title bar and borders)", p.frames());
-        content.addView(Ui.card(this, "Display", scale, hint, orientation, frames));
+        keepOn = toggle("Keep the screen on while Wine runs", p.keepOn());
+        content.addView(Ui.card(this, "Display", scale, hint, orientation, frames, keepOn));
 
         debug = Ui.field(this, "WINEDEBUG", p.debug(), false);
         env = Ui.field(this, "Extra environment, one KEY=VALUE per line", p.env(), true);
@@ -113,6 +114,7 @@ public class SettingsActivity extends Activity {
                 .putBoolean("fps", fps.isChecked())
                 .putBoolean("bubble", bubble.isChecked())
                 .putBoolean("frames", frames.isChecked())
+                .putBoolean("keepon", keepOn.isChecked())
                 .apply();
     }
 

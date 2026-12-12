@@ -21,6 +21,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.google.android.material.color.MaterialColors;
+
 import java.io.File;
 
 /** Runs in the ":wine" process: Wine lives (and dies) here. */
@@ -42,7 +44,8 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         setRequestedOrientation("portrait".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                 : "auto".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (getIntent().getBooleanExtra("keepon", true))
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         SurfaceView v = new SurfaceView(this);
         v.getHolder().addCallback(this);
         v.setOnTouchListener((view, e) -> touch(e));
@@ -120,10 +123,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER);
-        l.setBackgroundColor(0xee101014);
+        l.setBackgroundColor(withAlpha(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface, 0xff101014), 0xf2));
         l.setClickable(true);
         status = new TextView(this);
-        status.setTextColor(0xffffffff);
+        status.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, 0xffffffff));
         status.setGravity(Gravity.CENTER);
         status.setPadding(32, 32, 32, 32);
         status.setText("Preparing files...\nThe first run takes a while, this is not an error");
@@ -172,7 +175,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable pbg = new GradientDrawable();
-        pbg.setColor(0xe6101014);
+        pbg.setColor(withAlpha(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0xff1d1b20), 0xe6));
         pbg.setCornerRadii(new float[] {16 * dp, 16 * dp, 0, 0, 0, 0, 16 * dp, 16 * dp});
         p.setBackground(pbg);
         p.setClickable(true);   // touches on the panel do not reach Wine
@@ -180,6 +183,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         // equal width, small insets: "Close" no longer wraps into "Clos e"
         View[] bs = {button("Copy", this::copyLog),
                 button("Clear", () -> { Logs.clear(this); logText.setText(""); }),
+                button("Shot", this::screenshot),
                 button("FPS", () -> fps.setVisibility(fps.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)),
                 button("Close", () -> panel.setVisibility(View.GONE))};
         for (View v : bs) {
@@ -192,7 +196,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         }
         p.addView(buttons);
         logText = new TextView(this);
-        logText.setTextColor(0xffdddddd);
+        logText.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xffdddddd));
         logText.setTextSize(10);
         ScrollView sv = new ScrollView(this);
         sv.addView(logText);
@@ -203,11 +207,11 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
         TextView bubble = new TextView(this);
         bubble.setText("LOG");
-        bubble.setTextColor(0xffffffff);
+        bubble.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnPrimaryContainer, 0xffffffff));
         bubble.setGravity(Gravity.CENTER);
         GradientDrawable round = new GradientDrawable();
         round.setShape(GradientDrawable.OVAL);
-        round.setColor(0xcc7b2d3b);
+        round.setColor(withAlpha(MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimaryContainer, 0xff7b2d3b), 0xee));
         bubble.setBackground(round);
         bubble.setOnTouchListener(new View.OnTouchListener() {
             float dx, dy, downX, downY;
@@ -255,13 +259,55 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         return b;
     }
 
+    /** Save the current frame (PixelCopy from the Surface) and offer it to any app. */
+    private void screenshot() {
+        int w = view.getWidth(), h = view.getHeight();
+        if (w <= 0 || h <= 0) { toast("No frame yet"); return; }
+        Bitmap shot = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        try {
+            PixelCopy.request(view, shot, result -> {
+                if (result != PixelCopy.SUCCESS) { toast("Screenshot failed"); return; }
+                saveAndShare(shot);
+            }, ui);
+        } catch (IllegalArgumentException e) { toast("Screenshot failed"); }
+    }
+
+    private void saveAndShare(Bitmap shot) {
+        new Thread(() -> {
+            File dir = new File(getExternalFilesDir(null), "shots");
+            dir.mkdirs();
+            String name = "wine-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+                    .format(new java.util.Date()) + ".png";
+            File file = new File(dir, name);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+                shot.compress(Bitmap.CompressFormat.PNG, 100, out);
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Could not save the screenshot"));
+                return;
+            }
+            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this,
+                    getPackageName() + ".files", file);
+            runOnUiThread(() -> {
+                android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType("image/png")
+                        .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(android.content.Intent.createChooser(send, "Share screenshot"));
+            });
+        }).start();
+    }
+
+    private static int withAlpha(int color, int alpha) { return (color & 0x00ffffff) | (alpha << 24); }
+
+    private void toast(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show(); }
+
     /** Frames shown per second, counted by the display driver (software and OpenGL; Vulkan is not counted yet). */
     private void addFps(FrameLayout screen) {
         fps = new TextView(this);
-        fps.setTextColor(0xff00ff66);
+        fps.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary, 0xff00ff66));
         fps.setTextSize(12);
         GradientDrawable pill = new GradientDrawable();
-        pill.setColor(0xaa000000);
+        pill.setColor(withAlpha(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainerHighest, 0xff000000), 0xcc));
         pill.setCornerRadius(Ui.dp(this, 12));
         fps.setBackground(pill);
         fps.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
