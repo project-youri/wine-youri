@@ -10,6 +10,8 @@
 #include <android/log.h>
 #include <android/native_window_jni.h>
 
+#include "compositor.h"
+
 #define TAG "winehost"
 #define LOG(...) do { __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__); fprintf(stderr, "winehost: "); fprintf(stderr, __VA_ARGS__); fputc(10, stderr); } while (0)
 
@@ -20,6 +22,8 @@
 #endif
 
 static char g_root[512], g_cmd[2048];
+static ANativeWindow *g_window;
+static int g_comp, g_fw, g_fh;
 static void *g_android;
 static void (*p_set_surface)(ANativeWindow *, int);
 static unsigned (*p_frames)(void);
@@ -66,7 +70,7 @@ static void *wine_thread(void *arg)
 
 JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject surface, jstring root,
-                                            jstring prefix, jstring tmp, jstring exe, jint hz, jstring envs)
+                                            jstring prefix, jstring tmp, jstring exe, jint hz, jstring envs, jint scale)
 {
     const char *r = (*env)->GetStringUTFChars(env, root, NULL);
     const char *p = (*env)->GetStringUTFChars(env, prefix, NULL);
@@ -78,6 +82,26 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     pthread_t th;
 
     snprintf(g_root, sizeof(g_root), "%s", r);
+    g_window = ANativeWindow_fromSurface(env, surface);
+    {
+        /* Wine's screen is the shared framebuffer; the compositor stretches it over the Surface.
+         * scale < 100 renders fewer pixels (faster, and the Windows UI looks bigger). */
+        int sc = scale < 25 ? 25 : scale > 100 ? 100 : scale;
+        int fw = (ANativeWindow_getWidth(g_window) * sc / 100) & ~1, fh = (ANativeWindow_getHeight(g_window) * sc / 100) & ~1;
+        char fbenv[96];
+        if (fw < 320) fw = 320;
+        if (fh < 240) fh = 240;
+        if (comp_start(g_window, fw, fh, fbenv, sizeof(fbenv)) == 0)
+        {
+            g_comp = 1;
+            g_fw = fw;
+            g_fh = fh;
+            setenv("WINEANDROID_FB", fbenv, 1);
+            snprintf(fbenv, sizeof(fbenv), "%dx%d@%d", fw, fh, hz);
+            setenv("WINEANDROID_DISPLAY", fbenv, 1);
+        }
+        else LOG("compositor failed to start");
+    }
     snprintf(g_cmd, sizeof(g_cmd), "%s", e);
 
     /* child processes (explorer, services, ...) are exec'd and do not inherit the dlopen()s below:
@@ -131,16 +155,11 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         p_frames = dlsym(g_android, "wine_android_frame_count");
         p_touch = dlsym(g_android, "wine_android_input_touch");
         p_key = dlsym(g_android, "wine_android_input_key");
-        if (set_surface)
-        {
-            ANativeWindow *w = ANativeWindow_fromSurface(env, surface);
-            set_surface(w, hz);
-            /* child processes (explorer, ...) have no Surface: they read the size from here */
-            snprintf(buf, sizeof(buf), "%dx%d@%d", ANativeWindow_getWidth(w), ANativeWindow_getHeight(w), hz);
-            setenv("WINEANDROID_DISPLAY", buf, 1);
-        }
+        if (set_surface) set_surface(g_window, hz);
         else LOG("wine_android_set_surface not found");
     }
+    ANativeWindow_release(g_window);   /* the compositor and the driver hold their own references */
+    g_window = NULL;
     pthread_create(&th, NULL, wine_thread, NULL);
     pthread_detach(th);
 
@@ -154,14 +173,24 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
 JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_setSurface(JNIEnv *env, jclass cls, jobject surface)
 {
-    if (!p_set_surface) return;
-    p_set_surface(surface ? ANativeWindow_fromSurface(env, surface) : NULL, 0);
+    ANativeWindow *w = surface ? ANativeWindow_fromSurface(env, surface) : NULL;
+    if (g_comp) comp_set_window(w);   /* returns once the compositor let go of the old Surface */
+    if (p_set_surface) p_set_surface(w, 0);
+    if (w) ANativeWindow_release(w);   /* both users took their own reference */
+}
+
+/* Wine's screen size (w << 32 | h): touch coordinates must be scaled to it */
+JNIEXPORT jlong JNICALL
+Java_org_projectyouri_winehost_Native_displaySize(JNIEnv *env, jclass cls)
+{
+    return ((jlong)g_fw << 32) | (jlong)g_fh;
 }
 
 /* frames shown so far, or -1 when this Winedroid build has no counter */
 JNIEXPORT jlong JNICALL
 Java_org_projectyouri_winehost_Native_frames(JNIEnv *env, jclass cls)
 {
+    if (g_comp) return comp_frames();
     return p_frames ? (jlong)p_frames() : -1;
 }
 

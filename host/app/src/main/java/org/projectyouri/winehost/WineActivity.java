@@ -38,6 +38,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        String o = getIntent().getStringExtra("orientation");
+        setRequestedOrientation("portrait".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                : "auto".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         SurfaceView v = new SurfaceView(this);
         v.getHolder().addCallback(this);
@@ -78,7 +82,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             if (!exe.contains(":") && !exe.contains("\\") && !exe.contains("/"))
                 path = "C:\\windows\\system32\\" + (exe.toLowerCase().endsWith(".exe") ? exe : exe + ".exe");
             String cmd = (path.contains(" ") ? "\"" + path + "\"" : path) + (args == null || args.isEmpty() ? "" : " " + args);
-            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env);
+            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, getIntent().getIntExtra("scale", 100));
         } catch (Throwable t) {
             fail(android.util.Log.getStackTraceString(t));
             return;
@@ -96,8 +100,12 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         int act = (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) ? 0
                 : (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) ? 1
                 : a == MotionEvent.ACTION_CANCEL ? 3 : 2;
-        if (act == 2) { for (int p = 0; p < e.getPointerCount(); p++) Native.touch(2, e.getPointerId(p), e.getX(p), e.getY(p)); }
-        else Native.touch(act, e.getPointerId(i), e.getX(i), e.getY(i));
+        // Wine's screen can be smaller than the view (Display scale): map view pixels to Wine pixels
+        long size = Native.displaySize();
+        float sx = view.getWidth() > 0 && size != 0 ? (float) (size >> 32) / view.getWidth() : 1f;
+        float sy = view.getHeight() > 0 && size != 0 ? (float) (size & 0xffffffffL) / view.getHeight() : 1f;
+        if (act == 2) { for (int p = 0; p < e.getPointerCount(); p++) Native.touch(2, e.getPointerId(p), e.getX(p) * sx, e.getY(p) * sy); }
+        else Native.touch(act, e.getPointerId(i), e.getX(i) * sx, e.getY(i) * sy);
         return true;
     }
 
