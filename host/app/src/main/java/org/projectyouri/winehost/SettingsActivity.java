@@ -1,89 +1,118 @@
 package org.projectyouri.winehost;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.View;
-import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ArrayAdapter;
 import android.widget.ScrollView;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.color.DynamicColors;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.File;
 
 /** Launcher and developer settings. Saved when the screen is left. */
 public class SettingsActivity extends Activity {
-    private EditText program, args, debug, env, scale;
-    private Spinner orientation;
     private static final String[] ORIENTATIONS = {"landscape", "portrait", "auto"};
-    private CheckBox fps, bubble, trace;
+    private static final String[] ORIENTATION_NAMES = {"Landscape", "Portrait", "Auto"};
+    private TextInputLayout program, args, debug, env, scale;
+    private MaterialButtonToggleGroup orientation;
+    private final int[] orientationIds = new int[3];
+    private MaterialSwitch fps, bubble, trace, frames;
 
     @Override protected void onCreate(Bundle b) {
+        DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(b);
         Prefs p = new Prefs(this);
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        l.setPadding(pad, pad, pad, pad);
 
-        l.addView(header("Custom program (the Custom button on the main screen)"));
-        program = field(l, "Program: name (notepad), Windows path (C:\\game\\game.exe) or Unix path", p.program(), false);
-        args = field(l, "Arguments (use \"double quotes\" around spaces)", p.args(), false);
+        MaterialToolbar bar = new MaterialToolbar(this);
+        bar.setTitle("Settings");
+        bar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
+        bar.setNavigationOnClickListener(v -> finish());
 
-        l.addView(header("Display"));
-        scale = field(l, "Display scale, 25 to 100 (percent of the real screen: lower is faster and makes the Windows UI bigger)", String.valueOf(p.scale()), false);
-        scale.setInputType(InputType.TYPE_CLASS_NUMBER);
-        TextView ol = new TextView(this);
-        ol.setText("Orientation");
-        ol.setTextSize(12);
-        orientation = new Spinner(this);
-        orientation.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, ORIENTATIONS));
-        orientation.setSelection(Math.max(0, java.util.Arrays.asList(ORIENTATIONS).indexOf(p.orientation())));
-        l.addView(ol);
-        l.addView(orientation);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
 
-        l.addView(header("Developer"));
-        debug = field(l, "WINEDEBUG", p.debug(), false);
-        env = field(l, "Extra environment, one KEY=VALUE per line (overrides everything)", p.env(), true);
-        trace = check(l, "Driver trace (verbose, slows the log down)", p.trace());
-        fps = check(l, "FPS counter (software and OpenGL frames; Vulkan is not counted yet)", p.fps());
-        bubble = check(l, "Log bubble over the Wine screen", p.bubble());
+        program = Ui.field(this, "Program: name, Windows path or Unix path", p.program(), false);
+        args = Ui.field(this, "Arguments (\"double quotes\" keep spaces)", p.args(), false);
+        content.addView(Ui.card(this, "Custom program", program, args));
 
-        l.addView(header("Tools"));
-        l.addView(button("Stop Wine", v -> { Dev.stopWine(this); toast("Wine stopped"); }));
-        l.addView(button("Share log", v -> share()));
-        l.addView(button("Reset prefix (deletes files/prefix)", v -> confirmReset()));
+        scale = Ui.field(this, "Display scale, 25 to 100 (%)", String.valueOf(p.scale()), false);
+        scale.getEditText().setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        TextView hint = Ui.text(this, "Lower is faster and makes the Windows UI look bigger.",
+                com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        orientation = new MaterialButtonToggleGroup(this);
+        orientation.setSingleSelection(true);
+        orientation.setSelectionRequired(true);
+        for (int i = 0; i < 3; i++) {
+            MaterialButton mb = Ui.button(this, Ui.OUTLINED, ORIENTATION_NAMES[i], null);
+            mb.setId(orientationIds[i] = View.generateViewId());
+            orientation.addView(mb, new LinearLayout.LayoutParams(0, -2, 1));
+            if (ORIENTATIONS[i].equals(p.orientation())) orientation.check(orientationIds[i]);
+        }
+        LinearLayout.LayoutParams og = new LinearLayout.LayoutParams(-1, -2);
+        og.setMargins(0, Ui.dp(this, 12), 0, 0);
+        orientation.setLayoutParams(og);
+        frames = toggle("Windows window frames (title bar and borders)", p.frames());
+        content.addView(Ui.card(this, "Display", scale, hint, orientation, frames));
 
-        l.addView(header("Device"));
-        TextView info = new TextView(this);
+        debug = Ui.field(this, "WINEDEBUG", p.debug(), false);
+        env = Ui.field(this, "Extra environment, one KEY=VALUE per line", p.env(), true);
+        trace = toggle("Driver trace (verbose)", p.trace());
+        fps = toggle("FPS counter", p.fps());
+        bubble = toggle("Log bubble over the Wine screen", p.bubble());
+        content.addView(Ui.card(this, "Developer", debug, env, trace, fps, bubble));
+
+        content.addView(Ui.card(this, "Tools",
+                Ui.row(this, Ui.button(this, Ui.TONAL, "Stop Wine", v -> { Dev.stopWine(this); toast("Wine stopped"); }),
+                        Ui.button(this, Ui.TONAL, "Share log", v -> share())),
+                Ui.row(this, Ui.button(this, Ui.OUTLINED, "Reset prefix", v -> confirmReset()))));
+
+        TextView info = Ui.text(this, Dev.device(this) + "\n" + Dev.status(this),
+                com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
         info.setTextIsSelectable(true);
-        info.setText(Dev.device(this) + "\n" + Dev.status(this));
-        l.addView(info);
+        content.addView(Ui.card(this, "Device", info));
 
         ScrollView sv = new ScrollView(this);
-        sv.addView(l);
-        setContentView(sv);
+        sv.addView(content);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.addView(bar);
+        page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(page);
+    }
+
+    private MaterialSwitch toggle(String text, boolean on) {
+        MaterialSwitch s = new MaterialSwitch(this);
+        s.setText(text);
+        s.setChecked(on);
+        s.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        return s;
     }
 
     @Override protected void onPause() {
         super.onPause();
+        int sel = 0;
+        for (int i = 0; i < 3; i++) if (orientation.getCheckedButtonId() == orientationIds[i]) sel = i;
         new Prefs(this).sp.edit()
-                .putString("program", program.getText().toString().trim())
-                .putString("args", args.getText().toString().trim())
-                .putString("debug", debug.getText().toString().trim())
-                .putString("scale", scale.getText().toString().trim())
-                .putString("orientation", ORIENTATIONS[orientation.getSelectedItemPosition()])
-                .putString("env", env.getText().toString())
+                .putString("program", Ui.value(program).trim())
+                .putString("args", Ui.value(args).trim())
+                .putString("debug", Ui.value(debug).trim())
+                .putString("scale", Ui.value(scale).trim())
+                .putString("orientation", ORIENTATIONS[sel])
+                .putString("env", Ui.value(env))
                 .putBoolean("trace", trace.isChecked())
                 .putBoolean("fps", fps.isChecked())
                 .putBoolean("bubble", bubble.isChecked())
+                .putBoolean("frames", frames.isChecked())
                 .apply();
     }
 
@@ -96,7 +125,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void confirmReset() {
-        new AlertDialog.Builder(this).setTitle("Reset prefix?")
+        new MaterialAlertDialogBuilder(this).setTitle("Reset prefix?")
                 .setMessage("Deletes the Wine prefix (registry, installed programs, the saved display size). Winedroid itself stays.")
                 .setPositiveButton("Delete", (d, w) -> {
                     Dev.stopWine(this);
@@ -107,41 +136,4 @@ public class SettingsActivity extends Activity {
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
-
-    private TextView header(String text) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextSize(16);
-        t.setPadding(0, 32, 0, 8);
-        return t;
-    }
-
-    private EditText field(LinearLayout parent, String hint, String value, boolean multiline) {
-        TextView label = new TextView(this);
-        label.setText(hint);
-        label.setTextSize(12);
-        EditText e = new EditText(this);
-        e.setText(value);
-        e.setSingleLine(!multiline);
-        e.setHorizontallyScrolling(!multiline);
-        if (multiline) { e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE); e.setMinLines(3); }
-        parent.addView(label);
-        parent.addView(e);
-        return e;
-    }
-
-    private CheckBox check(LinearLayout parent, String text, boolean on) {
-        CheckBox c = new CheckBox(this);
-        c.setText(text);
-        c.setChecked(on);
-        parent.addView(c);
-        return c;
-    }
-
-    private Button button(String text, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setOnClickListener(l);
-        return b;
-    }
 }

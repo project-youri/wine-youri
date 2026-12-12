@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3; on Android 12+ the colors follow the wallpaper (DynamicColors) -->
+    <style name="Theme.Winehost" parent="Theme.Material3.DayNight.NoActionBar" />
+
+    <style name="Theme.Winehost.Wine" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

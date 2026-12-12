@@ -171,13 +171,25 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         int dp = (int) getResources().getDisplayMetrics().density;
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
-        p.setBackgroundColor(0xdd000000);
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setColor(0xe6101014);
+        pbg.setCornerRadii(new float[] {16 * dp, 16 * dp, 0, 0, 0, 0, 16 * dp, 16 * dp});
+        p.setBackground(pbg);
         p.setClickable(true);   // touches on the panel do not reach Wine
         LinearLayout buttons = new LinearLayout(this);
-        buttons.addView(button("Copy", this::copyLog));
-        buttons.addView(button("Clear", () -> { Logs.clear(this); logText.setText(""); }));
-        buttons.addView(button("FPS", () -> fps.setVisibility(fps.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
-        buttons.addView(button("Close", () -> panel.setVisibility(View.GONE)));
+        // equal width, small insets: "Close" no longer wraps into "Clos e"
+        View[] bs = {button("Copy", this::copyLog),
+                button("Clear", () -> { Logs.clear(this); logText.setText(""); }),
+                button("FPS", () -> fps.setVisibility(fps.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)),
+                button("Close", () -> panel.setVisibility(View.GONE))};
+        for (View v : bs) {
+            ((com.google.android.material.button.MaterialButton) v).setInsetTop(0);
+            ((com.google.android.material.button.MaterialButton) v).setInsetBottom(0);
+            ((com.google.android.material.button.MaterialButton) v).setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1);
+            lp.setMargins(Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4));
+            buttons.addView(v, lp);
+        }
         p.addView(buttons);
         logText = new TextView(this);
         logText.setTextColor(0xffdddddd);
@@ -236,10 +248,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         }).start();
     }
 
-    private Button button(String text, Runnable action) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setOnClickListener(v -> action.run());
+    private android.widget.Button button(String text, Runnable action) {
+        com.google.android.material.button.MaterialButton b =
+                Ui.button(this, Ui.TONAL, text, v -> action.run());
+        b.setSingleLine(true);
         return b;
     }
 
@@ -248,11 +260,16 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         fps = new TextView(this);
         fps.setTextColor(0xff00ff66);
         fps.setTextSize(12);
-        fps.setBackgroundColor(0x99000000);
-        fps.setPadding(12, 4, 12, 4);
+        GradientDrawable pill = new GradientDrawable();
+        pill.setColor(0xaa000000);
+        pill.setCornerRadius(Ui.dp(this, 12));
+        fps.setBackground(pill);
+        fps.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
         fps.setText("-- FPS");
         fps.setVisibility(getIntent().getBooleanExtra("fps", true) ? View.VISIBLE : View.GONE);
-        screen.addView(fps, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
+        flp.setMargins(Ui.dp(this, 8), Ui.dp(this, 8), 0, 0);
+        screen.addView(fps, flp);
     }
 
     private final Runnable fpsTick = new Runnable() {
