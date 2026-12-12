@@ -1,20 +1,24 @@
 package org.projectyouri.winehost;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
-import android.os.Bundle;
 import android.graphics.Typeface;
+import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.DynamicColors;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 import java.io.File;
 import java.util.concurrent.Callable;
@@ -24,48 +28,45 @@ public class MainActivity extends Activity {
     private View busy;
 
     @Override protected void onCreate(Bundle b) {
+        DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(b);
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(32, 48, 32, 32);
 
-        TextView title = new TextView(this);
-        title.setText("Winehost");
-        title.setTextSize(22);
-        title.setTypeface(null, Typeface.BOLD);
-        status = new TextView(this);
-        status.setTextSize(12);
-        l.addView(title);
-        l.addView(status);
+        MaterialToolbar bar = new MaterialToolbar(this);
+        bar.setTitle("Winehost");
+        bar.getMenu().add("Settings").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        bar.setOnMenuItemClickListener(i -> { startActivity(new Intent(this, SettingsActivity.class)); return true; });
 
-        l.addView(header("Install"));
-        l.addView(row(button("Download / update Winedroid", v -> installWinedroid()),
-                button("Install FEX + Zink + DXVK", v -> installComponents())));
-        l.addView(header("Run"));
-        l.addView(row(button("notepad", v -> launch("notepad", "")), button("winemine", v -> launch("winemine", "")),
-                button("Custom", v -> { Prefs p = new Prefs(this); launch(p.program(), p.args()); })));
-        l.addView(header("Log"));
-        l.addView(row(button("Show", v -> showRunLog()), button("Copy", v -> copyAll()), button("Clear", v -> {
-            Logs.clear(this);
-            log.setText("");
-            runLog.setText("");
-        })));
-        l.addView(row(button("Settings", v -> startActivity(new Intent(this, SettingsActivity.class))),
-                button("Stop Wine", v -> { Dev.stopWine(this); say("Wine stopped"); })));
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        status = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        content.addView(Ui.card(this, "Winedroid", status,
+                Ui.row(this, Ui.button(this, Ui.FILLED, "Download / update", v -> installWinedroid()),
+                        Ui.button(this, Ui.TONAL, "FEX, Zink, DXVK", v -> installComponents()))));
+        content.addView(Ui.card(this, "Run",
+                Ui.row(this, Ui.button(this, Ui.FILLED, "notepad", v -> launch("notepad", "")),
+                        Ui.button(this, Ui.TONAL, "winemine", v -> launch("winemine", "")),
+                        Ui.button(this, Ui.OUTLINED, "Custom", v -> { Prefs p = new Prefs(this); launch(p.program(), p.args()); })),
+                Ui.row(this, Ui.button(this, Ui.TEXT, "Stop Wine", v -> { Dev.stopWine(this); say("Wine stopped"); }))));
 
-        log = new TextView(this);
+        log = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        runLog = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
         log.setTextIsSelectable(true);
-        runLog = new TextView(this);
         runLog.setTextIsSelectable(true);
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(log);
-        texts.addView(runLog);
+        log.setTypeface(Typeface.MONOSPACE);
+        runLog.setTypeface(Typeface.MONOSPACE);
+        content.addView(Ui.card(this, "Log",
+                Ui.row(this, Ui.button(this, Ui.TEXT, "Show", v -> showRunLog()), Ui.button(this, Ui.TEXT, "Copy", v -> copyAll()),
+                        Ui.button(this, Ui.TEXT, "Clear", v -> { Logs.clear(this); log.setText(""); runLog.setText(""); })),
+                log, runLog));
+
         ScrollView sv = new ScrollView(this);
-        sv.addView(texts);
-        l.addView(sv);
+        sv.addView(content);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.addView(bar);
+        page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         FrameLayout screen = new FrameLayout(this);
-        screen.addView(l);
+        screen.addView(page);
         screen.addView(busy = busyScreen());
         setContentView(screen);
         say("ABI: " + Installer.abi() + "\nFiles: " + getFilesDir());
@@ -115,28 +116,6 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private TextView header(String text) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextSize(14);
-        t.setPadding(0, 24, 0, 4);
-        return t;
-    }
-
-    private Button button(String text, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setOnClickListener(l);
-        return b;
-    }
-
-    private LinearLayout row(Button... buttons) {
-        LinearLayout r = new LinearLayout(this);
-        for (Button x : buttons) r.addView(x, new LinearLayout.LayoutParams(0, -2, 1));
-        return r;
-    }
-
     private void launch(String exe, String args) {
         File root = new File(getFilesDir(), "winedroid-" + Installer.abi());
         if (!root.exists()) { say("install first"); return; }
@@ -172,19 +151,28 @@ public class MainActivity extends Activity {
     }
 
     private View busyScreen() {
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(0xcc000000);
+        scrim.setClickable(true);   // blocks the buttons underneath
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setGravity(Gravity.CENTER);
-        l.setBackgroundColor(0xee101014);
-        l.setClickable(true);   // blocks the buttons underneath
-        l.addView(new ProgressBar(this));
-        busyText = new TextView(this);
-        busyText.setTextColor(0xffffffff);
+        l.setGravity(Gravity.CENTER_HORIZONTAL);
+        int pad = Ui.dp(this, 24);
+        l.setPadding(pad, pad, pad, pad);
+        CircularProgressIndicator ring = new CircularProgressIndicator(this);
+        ring.setIndeterminate(true);
+        l.addView(ring);
+        busyText = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
         busyText.setGravity(Gravity.CENTER);
-        busyText.setPadding(32, 32, 32, 32);
+        busyText.setPadding(0, pad, 0, 0);
         l.addView(busyText);
-        l.setVisibility(View.GONE);
-        return l;
+        MaterialCardView card = new MaterialCardView(this, null, com.google.android.material.R.attr.materialCardViewElevatedStyle);
+        card.addView(l);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+        lp.setMargins(pad, pad, pad, pad);
+        scrim.addView(card, lp);
+        scrim.setVisibility(View.GONE);
+        return scrim;
     }
 
     /** Runs a job behind the "preparing" screen; a non-null result is the error to show. */
@@ -214,7 +202,7 @@ public class MainActivity extends Activity {
 
     private void error(String title, String details) {
         if (isFinishing()) return;
-        new AlertDialog.Builder(this).setTitle(title).setMessage(details)
+        new MaterialAlertDialogBuilder(this).setTitle(title).setMessage(details)
                 .setPositiveButton("Copy error", (d, w) -> Logs.copy(this, title + "\n" + details))
                 .setNegativeButton("Close", null).show();
     }
