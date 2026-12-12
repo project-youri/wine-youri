@@ -69,6 +69,7 @@ static void *comp_thread(void *arg)
     EGLint n = 0, major, minor;
     ANativeWindow *cur = NULL;
     int seen = 0, ready = 0, force = 0;
+    long last_present = 0;
     GLuint prog = 0, tex = 0;
 
     if (!eglInitialize(dpy, &major, &minor)) { CLOG("eglInitialize failed"); return NULL; }
@@ -130,6 +131,14 @@ static void *comp_thread(void *arg)
         poll(&pfd, 1, 50);
         if (read(event_fd, &v, sizeof(v)) < 0) { /* nothing pending */ }
         if (surf == EGL_NO_SURFACE || !ready) continue;
+        {   /* even when nothing changed, show the picture again a few times a second: no frame stays stale */
+            struct timespec t;
+            long ms;
+            clock_gettime(CLOCK_MONOTONIC, &t);
+            ms = t.tv_sec * 1000L + t.tv_nsec / 1000000L;
+            if (ms - last_present > 250) force = 1;
+            last_present = ms;
+        }
 
         lock_dirty();
         x0 = fb->dx0; y0 = fb->dy0; x1 = fb->dx1; y1 = fb->dy1;
@@ -139,13 +148,11 @@ static void *comp_thread(void *arg)
         {
             if (!force) continue;
         }
-        else if (y0 < 0 || y1 > (int)fb->height) { y0 = 0; y1 = fb->height; }
 
-        if (x1 > x0 && y1 > y0)   /* whole rows: they are contiguous in the shared memory */
+        if (x1 > x0 && y1 > y0)   /* anything changed: upload the WHOLE frame, a missed dirty rectangle can never leave garbage */
         {
             glBindTexture(GL_TEXTURE_2D, tex);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y0, fb->width, y1 - y0, GL_RGBA, GL_UNSIGNED_BYTE,
-                            pixels + (size_t)y0 * fb->width * 4);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, fb->width, fb->height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
         }
         force = 0;
         {
