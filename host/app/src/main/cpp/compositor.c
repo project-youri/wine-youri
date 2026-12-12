@@ -1,5 +1,5 @@
-/* GPU compositor: shows the shared framebuffer on the Surface with OpenGL ES, one frame per change.
- * The Wine processes only write pixels into the shared memory and mark the dirty rectangle. */
+/* GPU compositor: draws every Wine window as a textured quad, back to front, on the Surface with OpenGL ES.
+ * The Wine processes only write pixels into their own window buffers in the shared memory. */
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #include <android/log.h>
@@ -22,7 +22,7 @@
 #define CLOG(...) __android_log_print(ANDROID_LOG_INFO, "compositor", __VA_ARGS__)
 
 static struct youri_fb_header *fb;
-static uint8_t *pixels;
+static uint8_t *arena;
 static int event_fd = -1;
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
@@ -31,8 +31,11 @@ static ANativeWindow *next_window;   /* set by comp_set_window, one reference ow
 static int window_gen, acked_gen;
 static volatile long frames;
 
-static void lock_dirty(void) { while (__atomic_exchange_n(&fb->lock, 1, __ATOMIC_ACQUIRE)) usleep(50); }
-static void unlock_dirty(void) { __atomic_store_n(&fb->lock, 0, __ATOMIC_RELEASE); }
+
+#define ARENA_BYTES (256u << 20)   /* address space only: pages exist once a window writes them */
+
+static void lock_fb(void) { while (__atomic_exchange_n(&fb->lock, 1, __ATOMIC_ACQUIRE)) usleep(50); }
+static void unlock_fb(void) { __atomic_store_n(&fb->lock, 0, __ATOMIC_RELEASE); }
 
 static GLuint compile(GLenum type, const char *src)
 {
@@ -42,23 +45,116 @@ static GLuint compile(GLenum type, const char *src)
     return s;
 }
 
+static GLint rect_loc;
+
 static GLuint make_program(void)
 {
     GLuint p = glCreateProgram();
     glAttachShader(p, compile(GL_VERTEX_SHADER,
-        "attribute vec2 pos; varying vec2 t;"
-        "void main() { gl_Position = vec4(pos, 0.0, 1.0); t = vec2((pos.x + 1.0) * 0.5, (1.0 - pos.y) * 0.5); }"));
-    glAttachShader(p, compile(GL_FRAGMENT_SHADER,
+        "attribute vec2 pos; uniform vec4 r; varying vec2 t;"
+        "void main() { gl_Position = vec4(mix(r.x, r.z, pos.x), mix(r.y, r.w, pos.y), 0.0, 1.0); t = pos; }"));
+    glAttachShader(p, compile(GL_FRAGMENT_SHADER,   /* the windows are BGRA in memory */
         "precision mediump float; varying vec2 t; uniform sampler2D s;"
-        "void main() { gl_FragColor = texture2D(s, t); }"));
+        "void main() { gl_FragColor = vec4(texture2D(s, t).bgr, 1.0); }"));
     glBindAttribLocation(p, 0, "pos");
     glLinkProgram(p);
+    rect_loc = glGetUniformLocation(p, "r");
     return p;
+}
+
+struct tex_slot { GLuint tex; uint32_t gen, w, h; };
+
+/* A window changed while we looked: ask for its rows again. */
+static void redirty(int i, int y0, int y1)
+{
+    struct youri_window *w = &fb->win[i];
+    lock_fb();
+    if (w->dy1 <= w->dy0) { w->dy0 = y0; w->dy1 = y1; }
+    else { if (y0 < w->dy0) w->dy0 = y0; if (y1 > w->dy1) w->dy1 = y1; }
+    unlock_fb();
+}
+
+/* Draws every visible window, back to front. Returns 1 when another pass is needed. */
+static int draw_scene(struct tex_slot *ts, GLuint prog, int vw, int vh)
+{
+    struct youri_window snap[YOURI_MAX_WINDOWS];
+    int order[YOURI_MAX_WINDOWS], n = 0, i, j, again = 0;
+
+    lock_fb();
+    for (i = 0; i < YOURI_MAX_WINDOWS; i++)
+    {
+        snap[i] = fb->win[i];
+        fb->win[i].dy0 = fb->win[i].dy1 = 0;
+    }
+    unlock_fb();
+
+    glViewport(0, 0, vw, vh);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    for (i = 0; i < YOURI_MAX_WINDOWS; i++)
+    {
+        struct youri_window *w = &snap[i];
+        struct tex_slot *t = &ts[i];
+        if (w->state == YOURI_WIN_FREE || !w->w || !w->h || (uint64_t)w->off + (uint64_t)w->w * w->h * 4 > ARENA_BYTES)
+        {
+            if (t->tex) { glDeleteTextures(1, &t->tex); memset(t, 0, sizeof(*t)); }
+            continue;
+        }
+        if (!t->tex || t->gen != w->gen || t->w != w->w || t->h != w->h)
+        {
+            if (!t->tex) glGenTextures(1, &t->tex);
+            glBindTexture(GL_TEXTURE_2D, t->tex);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w->w, w->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            t->gen = w->gen; t->w = w->w; t->h = w->h;
+            w->dy0 = 0; w->dy1 = w->h;   /* new buffer: everything */
+        }
+        if (w->dy1 > w->dy0)
+        {
+            int y0 = w->dy0 < 0 ? 0 : w->dy0, y1 = w->dy1 > (int)w->h ? (int)w->h : w->dy1;
+            uint32_t s1 = __atomic_load_n(&fb->win[i].seq, __ATOMIC_ACQUIRE), s2;
+            if (y1 > y0)
+            {
+                if (s1 & 1) { redirty(i, y0, y1); again = 1; }   /* a writer is in the middle of it */
+                else
+                {
+                    glBindTexture(GL_TEXTURE_2D, t->tex);
+                    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y0, w->w, y1 - y0, GL_RGBA, GL_UNSIGNED_BYTE,
+                                    arena + w->off + (size_t)y0 * w->w * 4);
+                    s2 = __atomic_load_n(&fb->win[i].seq, __ATOMIC_ACQUIRE);
+                    if (s1 != s2) { redirty(i, y0, y1); again = 1; }   /* torn: upload it again */
+                }
+            }
+        }
+        if (w->state == YOURI_WIN_VISIBLE) order[n++] = i;
+    }
+
+    for (i = 1; i < n; i++)   /* insertion sort by z, back to front */
+    {
+        int k = order[i];
+        for (j = i - 1; j >= 0 && snap[order[j]].z > snap[k].z; j--) order[j + 1] = order[j];
+        order[j + 1] = k;
+    }
+
+    glUseProgram(prog);
+    for (i = 0; i < n; i++)
+    {
+        struct youri_window *w = &snap[order[i]];
+        float W = fb->width ? fb->width : 1, H = fb->height ? fb->height : 1;
+        glBindTexture(GL_TEXTURE_2D, ts[order[i]].tex);
+        glUniform4f(rect_loc, w->x / W * 2 - 1, 1 - w->y / H * 2, (w->x + (int)w->w) / W * 2 - 1, 1 - (w->y + (int)w->h) / H * 2);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
+    return again;
 }
 
 static void *comp_thread(void *arg)
 {
-    static const GLfloat quad[] = { -1, -1, 1, -1, -1, 1, 1, 1 };
+    static const GLfloat quad[] = { 0, 0, 1, 0, 0, 1, 1, 1 };
     const EGLint cfg_attribs[] = { EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
                                    EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE };
     const EGLint ctx_attribs[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
@@ -68,9 +164,11 @@ static void *comp_thread(void *arg)
     EGLConfig cfg;
     EGLint n = 0, major, minor;
     ANativeWindow *cur = NULL;
-    int seen = 0, ready = 0, force = 0;
+    int seen = 0, ready = 0, force = 0, again = 0;
+    uint32_t last_changes = 0;
     long last_present = 0;
-    GLuint prog = 0, tex = 0;
+    GLuint prog = 0;
+    static struct tex_slot ts[YOURI_MAX_WINDOWS];
 
     if (!eglInitialize(dpy, &major, &minor)) { CLOG("eglInitialize failed"); return NULL; }
     if (!eglChooseConfig(dpy, cfg_attribs, &cfg, 1, &n) || !n) { CLOG("no EGL config"); return NULL; }
@@ -80,7 +178,9 @@ static void *comp_thread(void *arg)
     {
         struct pollfd pfd = { event_fd, POLLIN, 0 };
         uint64_t v;
-        int x0, y0, x1, y1;
+        uint32_t changes;
+        struct timespec t;
+        long ms;
 
         pthread_mutex_lock(&mu);
         if (window_gen != seen)   /* the Surface changed or went away */
@@ -108,14 +208,6 @@ static void *comp_thread(void *arg)
                     if (!ready)
                     {
                         prog = make_program();
-                        glGenTextures(1, &tex);
-                        glBindTexture(GL_TEXTURE_2D, tex);
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-                        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, fb->width, fb->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-                        glUseProgram(prog);
                         glEnableVertexAttribArray(0);
                         glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, quad);
                         ready = 1;
@@ -128,40 +220,25 @@ static void *comp_thread(void *arg)
         }
         pthread_mutex_unlock(&mu);
 
-        poll(&pfd, 1, 50);
+        poll(&pfd, 1, again ? 0 : 50);
         if (read(event_fd, &v, sizeof(v)) < 0) { /* nothing pending */ }
         if (surf == EGL_NO_SURFACE || !ready) continue;
-        {   /* even when nothing changed, show the picture again a few times a second: no frame stays stale */
-            struct timespec t;
-            long ms;
-            clock_gettime(CLOCK_MONOTONIC, &t);
-            ms = t.tv_sec * 1000L + t.tv_nsec / 1000000L;
-            if (ms - last_present > 250) force = 1;
-            last_present = ms;
-        }
 
-        lock_dirty();
-        x0 = fb->dx0; y0 = fb->dy0; x1 = fb->dx1; y1 = fb->dy1;
-        fb->dx0 = fb->dy0 = fb->dx1 = fb->dy1 = 0;
-        unlock_dirty();
-        if (x1 <= x0 || y1 <= y0)
-        {
-            if (!force) continue;
-        }
-
-        if (x1 > x0 && y1 > y0)   /* anything changed: upload the WHOLE frame, a missed dirty rectangle can never leave garbage */
-        {
-            glBindTexture(GL_TEXTURE_2D, tex);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, fb->width, fb->height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-        }
+        clock_gettime(CLOCK_MONOTONIC, &t);
+        ms = t.tv_sec * 1000L + t.tv_nsec / 1000000L;
+        changes = __atomic_load_n(&fb->changes, __ATOMIC_ACQUIRE);
+        /* even when nothing changed, show the picture again a few times a second: no frame stays stale */
+        if (changes == last_changes && !force && !again && ms - last_present <= 250) continue;
+        last_changes = changes;
+        last_present = ms;
         force = 0;
+
         {
             EGLint w = 0, h = 0;
             eglQuerySurface(dpy, surf, EGL_WIDTH, &w);
             eglQuerySurface(dpy, surf, EGL_HEIGHT, &h);
-            glViewport(0, 0, w, h);
+            again = draw_scene(ts, prog, w, h);
         }
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         if (eglSwapBuffers(dpy, surf)) frames++;
         else CLOG("eglSwapBuffers failed: 0x%x", eglGetError());
     }
@@ -170,20 +247,19 @@ static void *comp_thread(void *arg)
 
 int comp_start(ANativeWindow *window, int width, int height, char *env_out, int env_size)
 {
-    size_t size = YOURI_FB_HEADER + (size_t)width * height * 4;
+    size_t size = YOURI_ARENA_OFFSET + ARENA_BYTES;
     int fd = ASharedMemory_create("youri-fb", size);
     pthread_t th;
-    size_t i;
 
     if (fd < 0) { CLOG("ASharedMemory_create failed"); return -1; }
     fb = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (fb == MAP_FAILED) { fb = NULL; CLOG("mmap failed"); return -1; }
-    pixels = (uint8_t *)fb + YOURI_FB_HEADER;
-    memset(fb, 0, YOURI_FB_HEADER);
+    arena = (uint8_t *)fb + YOURI_ARENA_OFFSET;
+    memset(fb, 0, sizeof(*fb));
     fb->magic = YOURI_FB_MAGIC;
     fb->width = width;
     fb->height = height;
-    for (i = 0; i < (size_t)width * height; i++) ((uint32_t *)pixels)[i] = 0xff000000;   /* opaque black */
+    fb->arena_size = ARENA_BYTES;
 
     event_fd = eventfd(0, EFD_NONBLOCK);
     if (event_fd < 0) { CLOG("eventfd failed"); return -1; }

@@ -2,7 +2,7 @@
 #define COMPOSITOR_H
 #include <android/native_window.h>
 
-/* Creates the shared framebuffer (width x height) and the compositor thread; the thread owns the
+/* Creates the shared screen (width x height, window slots and pixel arena) and the compositor thread; the thread owns the
  * window's EGL surface. env_out gets "fd,eventfd,size" for WINEANDROID_FB. Returns 0 on success. */
 int comp_start(ANativeWindow *window, int width, int height, char *env_out, int env_size);
 /* A new Surface (or NULL when the old one is going away: returns after the compositor let go of it). */
