@@ -22,8 +22,8 @@ final class Prefs {
     }
     /** "landscape", "portrait" or "auto" */
     String orientation() { return sp.getString("orientation", "landscape"); }
-    /** Windows title bars and borders: off by default, the Android app has its own bar. */
-    boolean frames() { return sp.getBoolean("frames", false); }
+    /** Windows title bars and borders: on by default, they carry the close, minimize and maximize buttons. */
+    boolean frames() { return sp.getBoolean("frames", true); }
     boolean trace() { return sp.getBoolean("trace", false); }
 
     /** KEY=VALUE lines for Wine's process: WINEDEBUG first, then the user's own lines (they win). */
