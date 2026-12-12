@@ -9,6 +9,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".SettingsActivity" android:exported="false" />
         <!-- Wine runs inside this process (it exits when Wine exits), the launcher UI stays alive in the main one -->
         <activity android:name=".WineActivity" android:process=":wine" android:exported="false"
                   android:screenOrientation="landscape"
