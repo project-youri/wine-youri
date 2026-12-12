@@ -29,7 +29,10 @@ final class Installer {
 
     /** Wine itself: extracted as is into files/winedroid-<abi>/. */
     static void installWinedroid(File files) throws Exception {
-        extractTarXz(fetch(files, ORG + "youri-winedroid/releases/latest/download/winedroid-" + abi() + ".tar.xz"), files, null);
+        File archive = fetch(files, ORG + "youri-winedroid/releases/latest/download/winedroid-" + abi() + ".tar.xz");
+        // the download is complete: remove the previous version so no stale files survive (the prefix is elsewhere)
+        Dev.deleteTree(new File(files, "winedroid-" + abi()));
+        extractTarXz(archive, files, null);
     }
 
     /** FEX (arm64 only): pe/*.dll and unix/*.so go next to Wine's own modules. */
@@ -46,13 +49,17 @@ final class Installer {
     /** DXVK: kept in files/components/dxvk/, copied into a prefix when it is created. */
     static void installDxvk(File files) throws Exception {
         final File d = new File(files, "components/dxvk");
-        extractTarXz(fetch(files, ORG + "yuri-dxvk/releases/latest/download/dxvk-android.tar.xz"), files, name -> new File(d, name));
+        File archive = fetch(files, ORG + "yuri-dxvk/releases/latest/download/dxvk-android.tar.xz");
+        Dev.deleteTree(d);
+        extractTarXz(archive, files, name -> new File(d, name));
     }
 
     /** Zink: files/components/zink/, outside the Wine tree. */
     static void installZink(File files) throws Exception {
-        File d = new File(files, "components/zink"); d.mkdirs();
+        File d = new File(files, "components/zink");
         File zip = fetch(files, ORG + "youri-zink/releases/latest/download/zink-android-arm64.zip");
+        Dev.deleteTree(d);
+        d.mkdirs();
         try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(new java.io.FileInputStream(zip)))) {
             ZipEntry e;
             while ((e = z.getNextEntry()) != null) {
