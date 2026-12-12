@@ -45,20 +45,21 @@ static GLuint compile(GLenum type, const char *src)
     return s;
 }
 
-static GLint rect_loc;
+static GLint rect_loc, scale_loc;
 
 static GLuint make_program(void)
 {
     GLuint p = glCreateProgram();
     glAttachShader(p, compile(GL_VERTEX_SHADER,
-        "attribute vec2 pos; uniform vec4 r; varying vec2 t;"
-        "void main() { gl_Position = vec4(mix(r.x, r.z, pos.x), mix(r.y, r.w, pos.y), 0.0, 1.0); t = pos; }"));
+        "attribute vec2 pos; uniform vec4 r; uniform vec2 sc; varying vec2 t;"
+        "void main() { gl_Position = vec4(mix(r.x, r.z, pos.x), mix(r.y, r.w, pos.y), 0.0, 1.0); t = pos * sc; }"));
     glAttachShader(p, compile(GL_FRAGMENT_SHADER,   /* the windows are BGRA in memory */
         "precision mediump float; varying vec2 t; uniform sampler2D s;"
         "void main() { gl_FragColor = vec4(texture2D(s, t).bgr, 1.0); }"));
     glBindAttribLocation(p, 0, "pos");
     glLinkProgram(p);
     rect_loc = glGetUniformLocation(p, "r");
+    scale_loc = glGetUniformLocation(p, "sc");
     return p;
 }
 
@@ -130,7 +131,7 @@ static int draw_scene(struct tex_slot *ts, GLuint prog, int vw, int vh)
                 }
             }
         }
-        if (w->state == YOURI_WIN_VISIBLE) order[n++] = i;
+        if (w->state == YOURI_WIN_VISIBLE && w->vw && w->vh) order[n++] = i;
     }
 
     for (i = 1; i < n; i++)   /* insertion sort by z, back to front */
@@ -146,7 +147,9 @@ static int draw_scene(struct tex_slot *ts, GLuint prog, int vw, int vh)
         struct youri_window *w = &snap[order[i]];
         float W = fb->width ? fb->width : 1, H = fb->height ? fb->height : 1;
         glBindTexture(GL_TEXTURE_2D, ts[order[i]].tex);
-        glUniform4f(rect_loc, w->x / W * 2 - 1, 1 - w->y / H * 2, (w->x + (int)w->w) / W * 2 - 1, 1 - (w->y + (int)w->h) / H * 2);
+        uint32_t vw = w->vw < w->w ? w->vw : w->w, vh = w->vh < w->h ? w->vh : w->h;   /* only the window, not the padding */
+        glUniform4f(rect_loc, w->x / W * 2 - 1, 1 - w->y / H * 2, (w->x + (int)vw) / W * 2 - 1, 1 - (w->y + (int)vh) / H * 2);
+        glUniform2f(scale_loc, (float)vw / w->w, (float)vh / w->h);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
     return again;
