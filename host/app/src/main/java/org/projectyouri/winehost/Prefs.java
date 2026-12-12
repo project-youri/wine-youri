@@ -15,8 +15,6 @@ final class Prefs {
     String env() { return sp.getString("env", ""); }
     boolean fps() { return sp.getBoolean("fps", true); }
     boolean bubble() { return sp.getBoolean("bubble", true); }
-    /** Keep the screen awake while Wine runs. */
-    boolean keepOn() { return sp.getBoolean("keepon", true); }
     /** Wine's screen as a percentage of the real one: lower is faster and makes the Windows UI look bigger. */
     int scale() {
         try { return Math.max(25, Math.min(100, Integer.parseInt(sp.getString("scale", "100").trim()))); }
