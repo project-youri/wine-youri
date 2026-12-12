@@ -92,7 +92,14 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         set_surface = dlsym(g_android, "wine_android_set_surface");
         p_touch = dlsym(g_android, "wine_android_input_touch");
         p_key = dlsym(g_android, "wine_android_input_key");
-        if (set_surface) set_surface(ANativeWindow_fromSurface(env, surface), hz);
+        if (set_surface)
+        {
+            ANativeWindow *w = ANativeWindow_fromSurface(env, surface);
+            set_surface(w, hz);
+            /* child processes (explorer, ...) have no Surface: they read the size from here */
+            snprintf(buf, sizeof(buf), "%dx%d@%d", ANativeWindow_getWidth(w), ANativeWindow_getHeight(w), hz);
+            setenv("WINEANDROID_DISPLAY", buf, 1);
+        }
         else LOG("wine_android_set_surface not found");
     }
     pthread_create(&th, NULL, wine_thread, NULL);
