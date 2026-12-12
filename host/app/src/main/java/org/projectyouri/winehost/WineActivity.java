@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -32,6 +33,8 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private Button copyError;
     private View panel;
     private int waited;
+    private TextView fps;
+    private long lastFrames, lastTime;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -48,7 +51,8 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         screen.addView(v);
         view = v;
         addPreparing(screen);
-        addLogBubble(screen);
+        if (getIntent().getBooleanExtra("bubble", true)) addLogBubble(screen);
+        addFps(screen);
         setContentView(screen);
         v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
@@ -63,17 +67,24 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         File tmp = new File(getFilesDir(), "tmp");
         prefix.mkdirs(); tmp.mkdirs();
         String exe = getIntent().getStringExtra("exe");
+        if (exe == null || exe.isEmpty()) exe = "notepad";
+        String args = getIntent().getStringExtra("args");
+        String env = getIntent().getStringExtra("env");
         int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
         try {
             // a full path: a bare "notepad" is not found by Wine's loader, which then runs it through
             // start.exe as a child process, and only this process has the Surface
-            String path = "C:\\windows\\system32\\" + (exe == null ? "notepad" : exe) + ".exe";
-            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), path, hz);
+            String path = exe;
+            if (!exe.contains(":") && !exe.contains("\\") && !exe.contains("/"))
+                path = "C:\\windows\\system32\\" + (exe.toLowerCase().endsWith(".exe") ? exe : exe + ".exe");
+            String cmd = (path.contains(" ") ? "\"" + path + "\"" : path) + (args == null || args.isEmpty() ? "" : " " + args);
+            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env);
         } catch (Throwable t) {
             fail(android.util.Log.getStackTraceString(t));
             return;
         }
         ui.postDelayed(this::checkWindow, 1000);
+        ui.post(fpsTick);
     }
 
     @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {}
@@ -157,6 +168,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         LinearLayout buttons = new LinearLayout(this);
         buttons.addView(button("Copy", this::copyLog));
         buttons.addView(button("Clear", () -> { Logs.clear(this); logText.setText(""); }));
+        buttons.addView(button("FPS", () -> fps.setVisibility(fps.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
         buttons.addView(button("Close", () -> panel.setVisibility(View.GONE)));
         p.addView(buttons);
         logText = new TextView(this);
@@ -222,4 +234,30 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         b.setOnClickListener(v -> action.run());
         return b;
     }
+
+    /** Frames shown per second, counted by the display driver (software and OpenGL; Vulkan is not counted yet). */
+    private void addFps(FrameLayout screen) {
+        fps = new TextView(this);
+        fps.setTextColor(0xff00ff66);
+        fps.setTextSize(12);
+        fps.setBackgroundColor(0x99000000);
+        fps.setPadding(12, 4, 12, 4);
+        fps.setText("-- FPS");
+        fps.setVisibility(getIntent().getBooleanExtra("fps", true) ? View.VISIBLE : View.GONE);
+        screen.addView(fps, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
+    }
+
+    private final Runnable fpsTick = new Runnable() {
+        @Override public void run() {
+            long f = Native.frames(), now = SystemClock.elapsedRealtime();
+            if (f < 0) fps.setText("FPS n/a (update Winedroid)");
+            else {
+                if (lastTime != 0 && now > lastTime)
+                    fps.setText(String.format(java.util.Locale.US, "%.0f FPS", (f - lastFrames) * 1000f / (now - lastTime)));
+                lastFrames = f;
+                lastTime = now;
+            }
+            ui.postDelayed(this, 500);
+        }
+    };
 }

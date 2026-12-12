@@ -19,9 +19,10 @@
 # define UNIX_DIR "x86_64-unix"
 #endif
 
-static char g_root[512], g_exe[512];
+static char g_root[512], g_cmd[2048];
 static void *g_android;
 static void (*p_set_surface)(ANativeWindow *, int);
+static unsigned (*p_frames)(void);
 static void (*p_touch)(int, int, float, float);
 static void (*p_key)(int, int);
 
@@ -30,22 +31,42 @@ static void *wine_thread(void *arg)
     char path[640], loader[640];
     void *ntdll, *android;
     void (*wine_main)(int, char **);
-    char *argv[3];
+    char *argv[40], *p = g_cmd;
+    int argc = 1;
 
     snprintf(path, sizeof(path), "%s/lib/wine/" UNIX_DIR "/ntdll.so", g_root);
     if (!(ntdll = dlopen(path, RTLD_NOW | RTLD_GLOBAL))) { LOG("ntdll.so: %s", dlerror()); return NULL; }
     if (!(wine_main = dlsym(ntdll, "__wine_main"))) { LOG("no __wine_main: %s", dlerror()); return NULL; }
 
     snprintf(loader, sizeof(loader), "%s/bin/wine", g_root);
-    argv[0] = loader; argv[1] = g_exe; argv[2] = NULL;
-    LOG("starting wine: %s %s", loader, g_exe);
-    wine_main(2, argv);   /* does not return: Wine calls exit() */
+    LOG("starting wine: %s %s", loader, g_cmd);
+    argv[0] = loader;
+    /* program and arguments, split on spaces; "double quotes" keep a space inside one argument */
+    while (*p && argc < 38)
+    {
+        char *out = p;
+        int quoted = 0, more;
+        while (*p == ' ') p++;
+        if (!*p) break;
+        out = p;
+        argv[argc++] = p;
+        while (*p && (quoted || *p != ' '))
+        {
+            if (*p == '"') { quoted = !quoted; p++; continue; }
+            *out++ = *p++;
+        }
+        more = *p;
+        *out = 0;
+        if (more) p++;
+    }
+    argv[argc] = NULL;
+    wine_main(argc, argv);   /* does not return: Wine calls exit() */
     return NULL;
 }
 
 JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject surface, jstring root,
-                                            jstring prefix, jstring tmp, jstring exe, jint hz)
+                                            jstring prefix, jstring tmp, jstring exe, jint hz, jstring envs)
 {
     const char *r = (*env)->GetStringUTFChars(env, root, NULL);
     const char *p = (*env)->GetStringUTFChars(env, prefix, NULL);
@@ -57,7 +78,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     pthread_t th;
 
     snprintf(g_root, sizeof(g_root), "%s", r);
-    snprintf(g_exe, sizeof(g_exe), "%s", e);
+    snprintf(g_cmd, sizeof(g_cmd), "%s", e);
 
     /* child processes (explorer, services, ...) are exec'd and do not inherit the dlopen()s below:
      * their linker needs the directory to resolve "libfreetype.so" by soname */
@@ -69,8 +90,24 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     snprintf(buf, sizeof(buf), "%s/bin/wine", g_root);       setenv("WINELOADER", buf, 1);
     /* without this __wine_main execv()s wine-preloader and replaces the whole app process */
     setenv("WINELOADERNOEXEC", "1", 1);
-    setenv("WINEDEBUG", "err+all,fixme-all,warn+androiddrv,trace+androiddrv,+pid", 1);
+    setenv("WINEDEBUG", "err+all,fixme-all,warn+androiddrv,+pid", 1);
     setenv("WINEDLLOVERRIDES", "winemenubuilder.exe=d", 1);
+    if (envs)
+    {
+        /* KEY=VALUE lines from the Settings screen: they override everything above */
+        const char *s = (*env)->GetStringUTFChars(env, envs, NULL);
+        char *copy = strdup(s), *save = NULL, *line;
+        for (line = strtok_r(copy, "\n", &save); line; line = strtok_r(NULL, "\n", &save))
+        {
+            size_t n = strlen(line);
+            char *eq;
+            if (n && line[n - 1] == '\r') line[n - 1] = 0;
+            eq = strchr(line, '=');
+            if (eq && eq != line) { *eq = 0; setenv(line, eq + 1, 1); }
+        }
+        free(copy);
+        (*env)->ReleaseStringUTFChars(env, envs, s);
+    }
     snprintf(logf, sizeof(logf), "%s/wine.log", t);
     FILE *f = fopen(logf, "w"); if (f) fclose(f);
     freopen(logf, "a", stdout); freopen(logf, "a", stderr); setvbuf(stderr, NULL, _IONBF, 0);
@@ -91,6 +128,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     if (g_android)
     {
         set_surface = p_set_surface = dlsym(g_android, "wine_android_set_surface");
+        p_frames = dlsym(g_android, "wine_android_frame_count");
         p_touch = dlsym(g_android, "wine_android_input_touch");
         p_key = dlsym(g_android, "wine_android_input_key");
         if (set_surface)
@@ -118,6 +156,13 @@ Java_org_projectyouri_winehost_Native_setSurface(JNIEnv *env, jclass cls, jobjec
 {
     if (!p_set_surface) return;
     p_set_surface(surface ? ANativeWindow_fromSurface(env, surface) : NULL, 0);
+}
+
+/* frames shown so far, or -1 when this Winedroid build has no counter */
+JNIEXPORT jlong JNICALL
+Java_org_projectyouri_winehost_Native_frames(JNIEnv *env, jclass cls)
+{
+    return p_frames ? (jlong)p_frames() : -1;
 }
 
 JNIEXPORT void JNICALL
