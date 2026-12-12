@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
         Logs.write(new File(Logs.tmp(this), "launched"), exe);
         Prefs p = new Prefs(this);
         startActivity(new Intent(this, WineActivity.class).putExtra("exe", exe).putExtra("args", args)
-                .putExtra("env", p.envBlock()).putExtra("fps", p.fps()).putExtra("bubble", p.bubble()));
+                .putExtra("env", p.envBlock()).putExtra("scale", p.scale()).putExtra("orientation", p.orientation()).putExtra("fps", p.fps()).putExtra("bubble", p.bubble()));
     }
 
     @Override protected void onResume() {

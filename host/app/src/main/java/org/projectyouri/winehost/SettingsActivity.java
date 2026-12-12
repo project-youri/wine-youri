@@ -10,7 +10,9 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ArrayAdapter;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -18,7 +20,9 @@ import java.io.File;
 
 /** Launcher and developer settings. Saved when the screen is left. */
 public class SettingsActivity extends Activity {
-    private EditText program, args, debug, env;
+    private EditText program, args, debug, env, scale;
+    private Spinner orientation;
+    private static final String[] ORIENTATIONS = {"landscape", "portrait", "auto"};
     private CheckBox fps, bubble, trace;
 
     @Override protected void onCreate(Bundle b) {
@@ -32,6 +36,18 @@ public class SettingsActivity extends Activity {
         l.addView(header("Custom program (the Custom button on the main screen)"));
         program = field(l, "Program: name (notepad), Windows path (C:\\game\\game.exe) or Unix path", p.program(), false);
         args = field(l, "Arguments (use \"double quotes\" around spaces)", p.args(), false);
+
+        l.addView(header("Display"));
+        scale = field(l, "Display scale, 25 to 100 (percent of the real screen: lower is faster and makes the Windows UI bigger)", String.valueOf(p.scale()), false);
+        scale.setInputType(InputType.TYPE_CLASS_NUMBER);
+        TextView ol = new TextView(this);
+        ol.setText("Orientation");
+        ol.setTextSize(12);
+        orientation = new Spinner(this);
+        orientation.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, ORIENTATIONS));
+        orientation.setSelection(Math.max(0, java.util.Arrays.asList(ORIENTATIONS).indexOf(p.orientation())));
+        l.addView(ol);
+        l.addView(orientation);
 
         l.addView(header("Developer"));
         debug = field(l, "WINEDEBUG", p.debug(), false);
@@ -62,6 +78,8 @@ public class SettingsActivity extends Activity {
                 .putString("program", program.getText().toString().trim())
                 .putString("args", args.getText().toString().trim())
                 .putString("debug", debug.getText().toString().trim())
+                .putString("scale", scale.getText().toString().trim())
+                .putString("orientation", ORIENTATIONS[orientation.getSelectedItemPosition()])
                 .putString("env", env.getText().toString())
                 .putBoolean("trace", trace.isChecked())
                 .putBoolean("fps", fps.isChecked())

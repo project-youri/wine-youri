@@ -15,6 +15,13 @@ final class Prefs {
     String env() { return sp.getString("env", ""); }
     boolean fps() { return sp.getBoolean("fps", true); }
     boolean bubble() { return sp.getBoolean("bubble", true); }
+    /** Wine's screen as a percentage of the real one: lower is faster and makes the Windows UI look bigger. */
+    int scale() {
+        try { return Math.max(25, Math.min(100, Integer.parseInt(sp.getString("scale", "100").trim()))); }
+        catch (NumberFormatException e) { return 100; }
+    }
+    /** "landscape", "portrait" or "auto" */
+    String orientation() { return sp.getString("orientation", "landscape"); }
     boolean trace() { return sp.getBoolean("trace", false); }
 
     /** KEY=VALUE lines for Wine's process: WINEDEBUG first, then the user's own lines (they win). */
