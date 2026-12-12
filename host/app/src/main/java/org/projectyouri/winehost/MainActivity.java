@@ -25,6 +25,7 @@ import java.util.concurrent.Callable;
 
 public class MainActivity extends Activity {
     private TextView log, runLog, busyText, status;
+    private CircularProgressIndicator ring;
     private View busy;
 
     @Override protected void onCreate(Bundle b) {
@@ -159,7 +160,7 @@ public class MainActivity extends Activity {
         l.setGravity(Gravity.CENTER_HORIZONTAL);
         int pad = Ui.dp(this, 24);
         l.setPadding(pad, pad, pad, pad);
-        CircularProgressIndicator ring = new CircularProgressIndicator(this);
+        ring = new CircularProgressIndicator(this);
         ring.setIndeterminate(true);
         l.addView(ring);
         busyText = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
@@ -184,6 +185,7 @@ public class MainActivity extends Activity {
             try { error = job.call(); }
             catch (Throwable t) { error = Log.getStackTraceString(t); }
             Installer.progress = null;
+            Installer.unpack = null;
             final String e = error;
             runOnUiThread(() -> {
                 busy.setVisibility(View.GONE);
@@ -196,8 +198,15 @@ public class MainActivity extends Activity {
     private void step(String what) {
         String text = what + "\nPlease wait, this is not an error";
         runOnUiThread(() -> busyText.setText(text));
+        runOnUiThread(() -> ring.setIndeterminate(true));
         Installer.progress = (mb, total) -> runOnUiThread(() ->
-                busyText.setText(text + "\n" + mb + (total > 0 ? " / " + total : "") + " MB"));
+                busyText.setText(text + "\nDownloading: " + mb + (total > 0 ? " / " + total : "") + " MB"));
+        Installer.unpack = (percent, file) -> runOnUiThread(() -> {
+            if (ring.isIndeterminate()) { ring.setVisibility(View.INVISIBLE); ring.setIndeterminate(false); ring.setVisibility(View.VISIBLE); }
+            ring.setProgress(percent);
+            String name = file.length() > 48 ? "..." + file.substring(file.length() - 45) : file;
+            busyText.setText(text + "\nUnpacking: " + percent + "%\n" + name);
+        });
     }
 
     private void error(String title, String details) {

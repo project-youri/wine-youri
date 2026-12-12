@@ -79,6 +79,18 @@ final class Installer {
     interface Progress { void downloaded(long megabytes, long totalMegabytes); }
     static volatile Progress progress;
 
+    /** Unpacking: percent of the archive read so far (0..100) and the file being written. */
+    interface Unpack { void unpacked(int percent, String file); }
+    static volatile Unpack unpack;
+
+    /** Counts the bytes read from the archive, to know how far unpacking is. */
+    private static final class Counting extends java.io.FilterInputStream {
+        long read;
+        Counting(InputStream in) { super(in); }
+        @Override public int read() throws java.io.IOException { int b = super.read(); if (b >= 0) read++; return b; }
+        @Override public int read(byte[] b, int o, int l) throws java.io.IOException { int n = super.read(b, o, l); if (n > 0) read += n; return n; }
+    }
+
     /**
      * Downloads to files/downloads/<name>.part and resumes where it stopped (Range + If-Range with the ETag, so a
      * newer release never gets glued to an older half). Retries with a pause: a phone's network drops now and then.
@@ -144,9 +156,17 @@ final class Installer {
     }
 
     private static void extractTarXz(File archive, File base, Mapper mapper) throws Exception {
-        try (InputStream in = new BufferedInputStream(new java.io.FileInputStream(archive)); TarArchiveInputStream tar = new TarArchiveInputStream(new XZCompressorInputStream(in))) {
+        final long total = Math.max(1, archive.length());
+        long lastReport = 0;
+        try (Counting in = new Counting(new BufferedInputStream(new java.io.FileInputStream(archive), 1 << 16)); TarArchiveInputStream tar = new TarArchiveInputStream(new XZCompressorInputStream(in))) {
             TarArchiveEntry e;
             while ((e = tar.getNextTarEntry()) != null) {
+                long now = System.currentTimeMillis();
+                Unpack u = unpack;
+                if (u != null && now - lastReport > 250) {
+                    lastReport = now;
+                    u.unpacked((int) Math.min(100, in.read * 100 / total), e.getName());
+                }
                 File out = mapper == null ? new File(base, e.getName()) : mapper.map(e.getName());
                 if (out == null || !inside(out, base)) continue;
                 if (e.isDirectory()) { out.mkdirs(); continue; }
