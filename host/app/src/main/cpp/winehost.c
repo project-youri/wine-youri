@@ -21,6 +21,7 @@
 
 static char g_root[512], g_exe[512];
 static void *g_android;
+static void (*p_set_surface)(ANativeWindow *, int);
 static void (*p_touch)(int, int, float, float);
 static void (*p_key)(int, int);
 
@@ -89,7 +90,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     if (!ntdll || !g_android) { LOG("dlopen failed: %s", dlerror()); }
     if (g_android)
     {
-        set_surface = dlsym(g_android, "wine_android_set_surface");
+        set_surface = p_set_surface = dlsym(g_android, "wine_android_set_surface");
         p_touch = dlsym(g_android, "wine_android_input_touch");
         p_key = dlsym(g_android, "wine_android_input_key");
         if (set_surface)
@@ -109,6 +110,14 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     (*env)->ReleaseStringUTFChars(env, prefix, p);
     (*env)->ReleaseStringUTFChars(env, tmp, t);
     (*env)->ReleaseStringUTFChars(env, exe, e);
+}
+
+/* a new Surface after the old one was destroyed (null = it is gone: Wine must let go of it) */
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_setSurface(JNIEnv *env, jclass cls, jobject surface)
+{
+    if (!p_set_surface) return;
+    p_set_surface(surface ? ANativeWindow_fromSurface(env, surface) : NULL, 0);
 }
 
 JNIEXPORT void JNICALL

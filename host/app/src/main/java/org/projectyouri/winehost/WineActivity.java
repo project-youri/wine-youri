@@ -38,6 +38,12 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         SurfaceView v = new SurfaceView(this);
         v.getHolder().addCallback(this);
+        v.setOnTouchListener((view, e) -> touch(e));
+        if (android.os.Build.VERSION.SDK_INT >= 28) {   // draw under the camera cutout: the Surface fills the screen
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
         FrameLayout screen = new FrameLayout(this);
         screen.addView(v);
         view = v;
@@ -49,7 +55,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     @Override public void surfaceCreated(SurfaceHolder h) {
-        if (started) return;
+        if (started) { Native.setSurface(h.getSurface()); return; }   // replaced Surface: hand it to Wine
         started = true;
         String abi = Installer.abi();
         File root = new File(getFilesDir(), "winedroid-" + abi + "/" + abi);
@@ -71,9 +77,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {}
-    @Override public void surfaceDestroyed(SurfaceHolder h) {}
+    @Override public void surfaceDestroyed(SurfaceHolder h) { if (started) Native.setSurface(null); }
 
-    @Override public boolean onTouchEvent(MotionEvent e) {
+    /** Touch on the SurfaceView itself: its coordinates are Surface pixels (the window has insets, e.g. a camera cutout). */
+    private boolean touch(MotionEvent e) {
         int a = e.getActionMasked(), i = e.getActionIndex();
         int act = (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) ? 0
                 : (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) ? 1
