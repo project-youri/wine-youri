@@ -29,14 +29,14 @@ final class Installer {
 
     /** Wine itself: extracted as is into files/winedroid-<abi>/. */
     static void installWinedroid(File files) throws Exception {
-        extractTarXz(open(ORG + "youri-winedroid/releases/latest/download/winedroid-" + abi() + ".tar.xz"), files, null);
+        extractTarXz(fetch(files, ORG + "youri-winedroid/releases/latest/download/winedroid-" + abi() + ".tar.xz"), files, null);
     }
 
     /** FEX (arm64 only): pe/*.dll and unix/*.so go next to Wine's own modules. */
     static void installFex(File files) throws Exception {
         if (!arm64()) throw new IllegalStateException("FEX is arm64 only");
         final File pe = new File(root(files), "lib/wine/aarch64-windows"), unix = new File(root(files), "lib/wine/aarch64-unix");
-        extractTarXz(open(ORG + "youri-FEX/releases/latest/download/fex-arm64.tar.xz"), files, name -> {
+        extractTarXz(fetch(files, ORG + "youri-FEX/releases/latest/download/fex-arm64.tar.xz"), files, name -> {
             if (name.startsWith("pe/")) return new File(pe, name.substring(3));
             if (name.startsWith("unix/")) return new File(unix, name.substring(5));
             return null;
@@ -46,13 +46,14 @@ final class Installer {
     /** DXVK: kept in files/components/dxvk/, copied into a prefix when it is created. */
     static void installDxvk(File files) throws Exception {
         final File d = new File(files, "components/dxvk");
-        extractTarXz(open(ORG + "yuri-dxvk/releases/latest/download/dxvk-android.tar.xz"), files, name -> new File(d, name));
+        extractTarXz(fetch(files, ORG + "yuri-dxvk/releases/latest/download/dxvk-android.tar.xz"), files, name -> new File(d, name));
     }
 
     /** Zink: files/components/zink/, outside the Wine tree. */
     static void installZink(File files) throws Exception {
         File d = new File(files, "components/zink"); d.mkdirs();
-        try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(open(ORG + "youri-zink/releases/latest/download/zink-android-arm64.zip")))) {
+        File zip = fetch(files, ORG + "youri-zink/releases/latest/download/zink-android-arm64.zip");
+        try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(new java.io.FileInputStream(zip)))) {
             ZipEntry e;
             while ((e = z.getNextEntry()) != null) {
                 File out = new File(d, e.getName());
@@ -61,6 +62,8 @@ final class Installer {
                 out.getParentFile().mkdirs();
                 copy(z, out);
             }
+        } finally {
+            zip.delete();
         }
     }
 
@@ -69,21 +72,55 @@ final class Installer {
     interface Progress { void downloaded(long megabytes, long totalMegabytes); }
     static volatile Progress progress;
 
-    private static InputStream open(String url) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setInstanceFollowRedirects(true);
-        InputStream in = c.getInputStream();
-        final long total = c.getContentLengthLong() >> 20;
-        return new BufferedInputStream(new java.io.FilterInputStream(in) {
-            private long done, shown = -1;
-            @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
-                int n = super.read(b, off, len);
-                if (n > 0) done += n;
-                Progress p = progress;
-                if (p != null && done >> 20 != shown) p.downloaded(shown = done >> 20, total);
-                return n;
+    /**
+     * Downloads to files/downloads/<name>.part and resumes where it stopped (Range + If-Range with the ETag, so a
+     * newer release never gets glued to an older half). Retries with a pause: a phone's network drops now and then.
+     */
+    private static File fetch(File files, String url) throws Exception {
+        File dir = new File(files, "downloads");
+        dir.mkdirs();
+        String name = url.substring(url.lastIndexOf('/') + 1);
+        File part = new File(dir, name + ".part"), etagFile = new File(dir, name + ".etag");
+        java.io.IOException last = null;
+        for (int attempt = 1; attempt <= 8; attempt++) {
+            try {
+                long have = part.length();
+                String etag = have > 0 && etagFile.exists() ? new String(java.nio.file.Files.readAllBytes(etagFile.toPath())) : null;
+                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                c.setInstanceFollowRedirects(true);
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                if (have > 0 && etag != null) {
+                    c.setRequestProperty("Range", "bytes=" + have + "-");
+                    c.setRequestProperty("If-Range", etag);
+                } else have = 0;
+                int code = c.getResponseCode();
+                if (code != 200 && code != 206) throw new java.io.IOException("HTTP " + code + " for " + url);
+                boolean resumed = code == 206;
+                if (!resumed) have = 0;
+                String newTag = c.getHeaderField("ETag");
+                if (newTag != null) java.nio.file.Files.write(etagFile.toPath(), newTag.getBytes());
+                long total = c.getContentLengthLong() < 0 ? -1 : have + c.getContentLengthLong();
+                long done = have, shown = -1;
+                try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part, resumed)) {
+                    byte[] buf = new byte[1 << 16];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        done += n;
+                        Progress p = progress;
+                        if (p != null && done >> 20 != shown) p.downloaded(shown = done >> 20, total >> 20);
+                    }
+                }
+                if (total >= 0 && done < total) throw new java.io.IOException("download cut short at " + done + " of " + total);
+                etagFile.delete();
+                return part;
+            } catch (java.io.IOException e) {
+                last = e;
+                if (attempt < 8) Thread.sleep(Math.min(20000L, 2000L * attempt));
             }
-        }, 1 << 16);
+        }
+        throw last;
     }
 
     private static boolean inside(File f, File dir) throws Exception {
@@ -99,8 +136,8 @@ final class Installer {
         out.setReadable(true, false);
     }
 
-    private static void extractTarXz(InputStream raw, File base, Mapper mapper) throws Exception {
-        try (InputStream in = raw; TarArchiveInputStream tar = new TarArchiveInputStream(new XZCompressorInputStream(in))) {
+    private static void extractTarXz(File archive, File base, Mapper mapper) throws Exception {
+        try (InputStream in = new BufferedInputStream(new java.io.FileInputStream(archive)); TarArchiveInputStream tar = new TarArchiveInputStream(new XZCompressorInputStream(in))) {
             TarArchiveEntry e;
             while ((e = tar.getNextTarEntry()) != null) {
                 File out = mapper == null ? new File(base, e.getName()) : mapper.map(e.getName());
@@ -110,6 +147,8 @@ final class Installer {
                 if (e.isSymbolicLink()) { out.delete(); Os.symlink(e.getLinkName(), out.getPath()); continue; }
                 copy(tar, out);
             }
+        } finally {
+            archive.delete();   // extracted (or broken): never keep hundreds of MB around
         }
     }
     private Installer() {}
