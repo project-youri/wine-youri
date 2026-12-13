@@ -364,7 +364,8 @@ static int scene(ANativeWindow *win, int surf_w, int surf_h, int *created_any, i
         else free(d);
         ST_APPLY(tx);
         ST_DELETE(tx);
-        if (submitted) frames++;
+        frames++;   /* every update that reached the system counts: new content, a move, a stacking change */
+        (void)submitted;
     }
     else free(d);
     return again;
