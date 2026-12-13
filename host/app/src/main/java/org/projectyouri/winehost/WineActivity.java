@@ -190,6 +190,13 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             fail(log);
             return;
         }
+        /* The SurfaceControl compositor draws in child surfaces, so PixelCopy of the view stays empty: a delivered frame is the sign */
+        if (Native.frames() > 0) {
+            ready = true;
+            preparing.setVisibility(View.GONE);
+            Logs.write(new File(Logs.tmp(this), "window-shown"), "");
+            return;
+        }
         if (++waited == 90) {
             status.setText("Taking longer than usual and no window yet\nCheck or copy the log");
             copyError.setVisibility(View.VISIBLE);
