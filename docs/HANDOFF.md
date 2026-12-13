@@ -40,3 +40,11 @@ Latest: commit 83416ea adds software window surfaces (`dlls/wineandroid.drv/wind
 - Soft keyboard: the KB button in `WineActivity` opens the Android keyboard; characters reach the driver as Unicode input (`wine_android_input_text`), hardware keys as scancodes.
 - Not built or tested yet (no NDK in the dev container): the driver changes from 2026-12-12 on; run `winedroid.yml` and test notepad.
 - Open: Vulkan/GL games and the compositor both want the Surface (hand-off missing), auto-maximize/fullscreen, window look (Material), audio.
+
+## Update 2026-12-13 (later)
+- Host compositor now has two back ends: `sc_compositor.c` (default on Android 10+: one SurfaceControl per window, three RGBA hardware buffers each, copy with R/B swap, one transaction per pass, no frame cap) and `compositor.c` (OpenGL ES fallback, also uncapped). `YOURI_GL` in the environment forces OpenGL. Not tested on the device yet.
+- Possible next step: let the Wine driver allocate the hardware buffers itself and send them over a unix socket, so the host copy disappears.
+- Winedroid: Windows 11 look in the USER layer (flat edges in `user32/uitools.c` and `win32u/defwnd.c`, rounded default button, slim scroll thumb, flat menus), colour table in `win32u/sysparams.c`, Roboto (Android system font) mapped over the Windows UI fonts in `loader/wine.inf.in` (applies to a new or updated prefix).
+- Startup noise removed: EGL_KHR_client_get_all_proc_addresses optional, dnsapi message quiet, /etc/machine-id silent, _r_debug silent, winebth device not installed.
+- Host: exit button (round red, above KB), quieter default WINEDEBUG (err only), shorter copied log.
+- The build for these changes has to be started by hand (winedroid.yml, Run workflow on main).
