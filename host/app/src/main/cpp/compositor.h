@@ -9,4 +9,5 @@ int comp_start(ANativeWindow *window, int width, int height, char *env_out, int 
 void comp_set_window(ANativeWindow *window);
 /* Frames swapped so far. */
 long comp_frames(void);
+int comp_kbd(void);   /* 1 when a text caret exists in Wine, 0 not, -1 unknown */
 #endif

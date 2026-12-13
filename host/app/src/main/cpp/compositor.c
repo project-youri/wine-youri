@@ -297,3 +297,4 @@ void comp_set_window(ANativeWindow *window)
 }
 
 long comp_frames(void) { return frames; }
+int comp_kbd(void) { return fb ? (int)__atomic_load_n(&fb->kbd, __ATOMIC_ACQUIRE) : -1; }

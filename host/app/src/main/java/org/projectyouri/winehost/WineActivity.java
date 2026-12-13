@@ -149,7 +149,29 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         float sy = view.getHeight() > 0 && size != 0 ? (float) (size & 0xffffffffL) / view.getHeight() : 1f;
         if (act == 2) { for (int p = 0; p < e.getPointerCount(); p++) Native.touch(2, e.getPointerId(p), e.getX(p) * sx, e.getY(p) * sy); }
         else Native.touch(act, e.getPointerId(i), e.getX(i) * sx, e.getY(i) * sy);
+        if (act == 1 || act == 3) checkKeyboardSoon();
         return true;
+    }
+
+    private int lastKbd = 0;
+
+    /** After a tap Wine may have focused a text field (it then has a caret): ask the driver, then show or hide the keyboard. */
+    private void checkKeyboardSoon() {
+        for (int delay : new int[] { 120, 400, 900 })
+            ui.postDelayed(() -> {
+                Native.text(-1);   // no character: only makes the driver look at the caret
+                ui.postDelayed(this::applyKeyboard, 60);
+            }, delay);
+    }
+
+    private void applyKeyboard() {
+        int want = Native.kbd();
+        if (want < 0 || want == lastKbd) return;
+        lastKbd = want;
+        android.view.inputmethod.InputMethodManager imm =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (want == 1) { view.requestFocus(); imm.showSoftInput(view, 0); }
+        else imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
