@@ -30,3 +30,13 @@ Latest: commit 83416ea adds software window surfaces (`dlls/wineandroid.drv/wind
 - GITHUB_TOKEN release creation must target the branch name, not an old SHA.
 - Org setting "Allow Actions to create and approve PRs" is enabled.
 - Old local repo /home/claude/protondroid has unpushed commits on purpose; ignore stop-hook nagging about it.
+
+## Screen architecture (state as of 2026-12-13)
+- The host app creates a shared memory (`youri_fb.h`, magic YFB2): a header with 128 window slots plus a pixel arena. `WINEANDROID_FB="fd,eventfd,size"` is inherited by every Wine process through exec.
+- Each top-level window gets a slot: position, visible size, stacking order (z), and its own BGRA buffer in the arena. win32u pads surfaces to multiples of 128 pixels, so the compositor draws only the visible part (`vw` x `vh`).
+- `wineandroid.drv` writes the changed rows of its buffer (seq counter odd while copying), marks them dirty and wakes the compositor through the eventfd. The stacking order is read from Wine (`NtUserGetWindowRelative` chain of the desktop) on every raise, show or hide.
+- The host compositor (`cpp/compositor.c`) uploads the changed rows of each window as an OpenGL ES texture and draws the windows back to front. It re-presents at least four times a second.
+- `youri_fb.h` exists in both repos and must stay identical; host and Winedroid must be updated together (the driver logs `cannot map the shared screen` otherwise).
+- Soft keyboard: the KB button in `WineActivity` opens the Android keyboard; characters reach the driver as Unicode input (`wine_android_input_text`), hardware keys as scancodes.
+- Not built or tested yet (no NDK in the dev container): the driver changes from 2026-12-12 on; run `winedroid.yml` and test notepad.
+- Open: Vulkan/GL games and the compositor both want the Surface (hand-off missing), auto-maximize/fullscreen, window look (Material), audio.
