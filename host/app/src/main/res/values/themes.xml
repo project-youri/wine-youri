@@ -17,11 +17,20 @@
         <item name="android:statusBarColor">@color/w11_bg</item>
         <item name="android:navigationBarColor">@color/w11_bg</item>
         <item name="android:windowLightStatusBar">@bool/w11_light_bars</item>
-        <item name="shapeAppearanceCornerSmall">4dp</item>
-        <item name="shapeAppearanceCornerMedium">8dp</item>
+        <item name="shapeAppearanceSmallComponent">@style/W11.Shape.Small</item>
+        <item name="shapeAppearanceMediumComponent">@style/W11.Shape.Medium</item>
         <item name="materialCardViewFilledStyle">@style/W11.Card</item>
         <item name="materialCardViewElevatedStyle">@style/W11.Card</item>
         <item name="textInputOutlinedStyle">@style/W11.Field</item>
+    </style>
+
+    <style name="W11.Shape.Small" parent="ShapeAppearance.Material3.SmallComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">4dp</item>
+    </style>
+    <style name="W11.Shape.Medium" parent="ShapeAppearance.Material3.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
     </style>
 
     <style name="W11.Card" parent="Widget.Material3.CardView.Filled">
