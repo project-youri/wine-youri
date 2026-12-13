@@ -188,6 +188,13 @@ Java_org_projectyouri_winehost_Native_displaySize(JNIEnv *env, jclass cls)
     return ((jlong)g_fw << 32) | (jlong)g_fh;
 }
 
+/* 1 while Wine has a text caret (the soft keyboard is wanted), 0 when not, -1 when unknown */
+JNIEXPORT jint JNICALL
+Java_org_projectyouri_winehost_Native_kbd(JNIEnv *env, jclass cls)
+{
+    return g_comp ? comp_kbd() : -1;
+}
+
 /* frames shown so far, or -1 when this Winedroid build has no counter */
 JNIEXPORT jlong JNICALL
 Java_org_projectyouri_winehost_Native_frames(JNIEnv *env, jclass cls)
