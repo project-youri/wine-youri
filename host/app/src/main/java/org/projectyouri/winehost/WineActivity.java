@@ -87,6 +87,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         if (getIntent().getBooleanExtra("bubble", true)) addLogBubble(screen);
         addFps(screen);
         addKeyboardButton(screen);
+        addExitButton(screen);
         setContentView(screen);
         v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
@@ -229,6 +230,27 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(48 * dp, 48 * dp, Gravity.BOTTOM | Gravity.LEFT);
         lp.setMargins(8 * dp, 0, 0, 8 * dp);
         screen.addView(kb, lp);
+    }
+
+    /** Round red button above the keyboard button: stops Wine and closes this screen. */
+    private void addExitButton(FrameLayout screen) {
+        int dp = (int) getResources().getDisplayMetrics().density;
+        TextView x = new TextView(this);
+        x.setText("\u2715");
+        x.setTextColor(0xffffffff);
+        x.setTextSize(18);
+        x.setGravity(Gravity.CENTER);
+        GradientDrawable round = new GradientDrawable();
+        round.setShape(GradientDrawable.OVAL);
+        round.setColor(0xccc42b1c);
+        x.setBackground(round);
+        x.setOnClickListener(v -> {
+            finishAndRemoveTask();
+            Dev.stopWine(this);
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(48 * dp, 48 * dp, Gravity.BOTTOM | Gravity.LEFT);
+        lp.setMargins(8 * dp, 0, 0, 64 * dp);
+        screen.addView(x, lp);
     }
 
     private void addLogBubble(FrameLayout screen) {

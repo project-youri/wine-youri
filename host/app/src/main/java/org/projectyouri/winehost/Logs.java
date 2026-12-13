@@ -35,16 +35,16 @@ final class Logs {
 
     /** Runs logcat: call from a background thread. */
     static String all(Context c) {
-        StringBuilder sb = new StringBuilder("---- wine.log (tail) ----\n").append(wine(c, 60000)).append("\n---- logcat ----\n");
+        StringBuilder sb = new StringBuilder("---- wine.log (tail) ----\n").append(wine(c, 16000)).append("\n---- logcat ----\n");
         try {
             String since = read(new File(tmp(c), "log-since"));
-            Process p = new ProcessBuilder("logcat", "-d", since.isEmpty() ? "-t" : "-T", since.isEmpty() ? "400" : since,
-                    "winehost:V", "DEBUG:V", "libc:V", "AndroidRuntime:E", "*:S").redirectErrorStream(true).start();
+            Process p = new ProcessBuilder("logcat", "-d", since.isEmpty() ? "-t" : "-T", since.isEmpty() ? "150" : since,
+                    "winehost:V", "compositor:V", "sc_compositor:V", "DEBUG:V", "AndroidRuntime:E", "*:S").redirectErrorStream(true).start();
             BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
             StringBuilder lc = new StringBuilder();
             String line;
             while ((line = r.readLine()) != null) lc.append(line).append('\n');
-            sb.append(lc.length() > 6000 ? lc.substring(lc.length() - 6000) : lc);
+            sb.append(lc.length() > 4000 ? lc.substring(lc.length() - 4000) : lc);
         } catch (Throwable t) { sb.append("logcat failed: ").append(t); }
         return sb.toString();
     }

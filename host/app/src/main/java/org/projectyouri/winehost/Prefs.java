@@ -11,7 +11,11 @@ final class Prefs {
 
     String program() { return sp.getString("program", "notepad"); }
     String args() { return sp.getString("args", ""); }
-    String debug() { return sp.getString("debug", "err+all,fixme-all,warn+androiddrv,+pid"); }
+    /** Quiet by default: only errors. (The old default with warn+androiddrv and +pid made the log very long.) */
+    String debug() {
+        String v = sp.getString("debug", "err+all,fixme-all").trim();
+        return v.isEmpty() || v.equals("err+all,fixme-all,warn+androiddrv,+pid") ? "err+all,fixme-all" : v;
+    }
     String env() { return sp.getString("env", ""); }
     boolean fps() { return sp.getBoolean("fps", true); }
     boolean bubble() { return sp.getBoolean("bubble", true); }
