@@ -43,7 +43,35 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                 : "auto".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        SurfaceView v = new SurfaceView(this);
+        SurfaceView v = new SurfaceView(this) {
+            @Override public boolean onCheckIsTextEditor() { return true; }
+            @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo out) {
+                // plain text, no suggestions or composing: every typed character goes straight to Wine
+                out.inputType = android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                        | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+                out.imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+                return new android.view.inputmethod.BaseInputConnection(this, false) {
+                    @Override public boolean commitText(CharSequence text, int newCursor) { type(text); return true; }
+                    @Override public boolean setComposingText(CharSequence text, int newCursor) { type(text); return true; }
+                    @Override public boolean deleteSurroundingText(int before, int after) {
+                        for (int k = 0; k < before; k++) tap(KeyEvent.KEYCODE_DEL);
+                        for (int k = 0; k < after; k++) tap(KeyEvent.KEYCODE_FORWARD_DEL);
+                        return true;
+                    }
+                    @Override public boolean sendKeyEvent(KeyEvent e) {
+                        if (e.getRepeatCount() == 0 || e.getAction() == KeyEvent.ACTION_UP)
+                            Native.key(e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN ? 1 : 0);
+                        return true;
+                    }
+                    private void type(CharSequence text) {
+                        for (int k = 0; k < text.length(); ) { int cp = Character.codePointAt(text, k); Native.text(cp); k += Character.charCount(cp); }
+                    }
+                    private void tap(int code) { Native.key(code, 1); Native.key(code, 0); }
+                };
+            }
+        };
+        v.setFocusable(true);
+        v.setFocusableInTouchMode(true);
         v.getHolder().addCallback(this);
         v.setOnTouchListener((view, e) -> touch(e));
         if (android.os.Build.VERSION.SDK_INT >= 28) {   // draw under the camera cutout: the Surface fills the screen
@@ -57,6 +85,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         addPreparing(screen);
         if (getIntent().getBooleanExtra("bubble", true)) addLogBubble(screen);
         addFps(screen);
+        addKeyboardButton(screen);
         setContentView(screen);
         v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
@@ -167,6 +196,28 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     /** Draggable bubble on the side; tapping it opens the live log. */
+    /** Small round button that shows or hides the Android keyboard for Wine. */
+    private void addKeyboardButton(FrameLayout screen) {
+        int dp = (int) getResources().getDisplayMetrics().density;
+        TextView kb = new TextView(this);
+        kb.setText("KB");
+        kb.setTextColor(0xffffffff);
+        kb.setGravity(Gravity.CENTER);
+        GradientDrawable round = new GradientDrawable();
+        round.setShape(GradientDrawable.OVAL);
+        round.setColor(0xcc2d4b7b);
+        kb.setBackground(round);
+        kb.setOnClickListener(x -> {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            view.requestFocus();
+            imm.toggleSoftInput(android.view.inputmethod.InputMethodManager.SHOW_FORCED, 0);
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(48 * dp, 48 * dp, Gravity.BOTTOM | Gravity.LEFT);
+        lp.setMargins(8 * dp, 0, 0, 8 * dp);
+        screen.addView(kb, lp);
+    }
+
     private void addLogBubble(FrameLayout screen) {
         int dp = (int) getResources().getDisplayMetrics().density;
         LinearLayout p = new LinearLayout(this);

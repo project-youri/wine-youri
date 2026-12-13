@@ -29,6 +29,7 @@ static void (*p_set_surface)(ANativeWindow *, int);
 static unsigned (*p_frames)(void);
 static void (*p_touch)(int, int, float, float);
 static void (*p_key)(int, int);
+static void (*p_text)(int);
 
 static void *wine_thread(void *arg)
 {
@@ -155,6 +156,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         p_frames = dlsym(g_android, "wine_android_frame_count");
         p_touch = dlsym(g_android, "wine_android_input_touch");
         p_key = dlsym(g_android, "wine_android_input_key");
+        p_text = dlsym(g_android, "wine_android_input_text");
         if (set_surface) set_surface(g_window, hz);
         else LOG("wine_android_set_surface not found");
     }
@@ -204,4 +206,10 @@ JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_key(JNIEnv *env, jclass cls, jint code, jint down)
 {
     if (p_key) p_key(code, down);
+}
+
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_text(JNIEnv *env, jclass cls, jint codepoint)
+{
+    if (p_text) p_text(codepoint);
 }
