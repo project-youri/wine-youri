@@ -12,7 +12,6 @@ import android.widget.Toast;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
-import com.google.android.material.color.DynamicColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputLayout;
@@ -29,7 +28,6 @@ public class SettingsActivity extends Activity {
     private MaterialSwitch fps, bubble, trace, frames;
 
     @Override protected void onCreate(Bundle b) {
-        DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(b);
         Prefs p = new Prefs(this);
 
@@ -61,7 +59,7 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams og = new LinearLayout.LayoutParams(-1, -2);
         og.setMargins(0, Ui.dp(this, 12), 0, 0);
         orientation.setLayoutParams(og);
-        frames = toggle("Windows window frames (title bar and borders)", p.frames());
+        frames = toggle("Windows title bar (name and buttons)", p.frames());
         content.addView(Ui.card(this, "Display", scale, hint, orientation, frames));
 
         debug = Ui.field(this, "WINEDEBUG", p.debug(), false);

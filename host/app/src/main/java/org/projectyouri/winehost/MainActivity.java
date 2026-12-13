@@ -16,7 +16,6 @@ import android.widget.TextView;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.color.DynamicColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 
@@ -29,7 +28,6 @@ public class MainActivity extends Activity {
     private View busy;
 
     @Override protected void onCreate(Bundle b) {
-        DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(b);
 
         MaterialToolbar bar = new MaterialToolbar(this);
@@ -125,7 +123,7 @@ public class MainActivity extends Activity {
         new File(Logs.tmp(this), "window-shown").delete();
         Logs.write(new File(Logs.tmp(this), "launched"), exe);
         Prefs p = new Prefs(this);
-        startActivity(new Intent(this, WineActivity.class).putExtra("exe", exe).putExtra("args", args)
+        startActivity(new Intent(this, WineActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("exe", exe).putExtra("args", args)
                 .putExtra("env", p.envBlock()).putExtra("scale", p.scale()).putExtra("orientation", p.orientation()).putExtra("fps", p.fps()).putExtra("bubble", p.bubble()));
     }
 

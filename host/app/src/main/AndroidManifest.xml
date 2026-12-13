@@ -12,6 +12,7 @@
         <activity android:name=".SettingsActivity" android:exported="false" />
         <!-- Wine runs inside this process (it exits when Wine exits), the launcher UI stays alive in the main one -->
         <activity android:name=".WineActivity" android:process=":wine" android:exported="false"
+                  android:label="Wine" android:taskAffinity="org.projectyouri.winehost.wine" android:launchMode="singleTask"
                   android:configChanges="orientation|screenSize|keyboardHidden|keyboard|smallestScreenSize|screenLayout"
                   android:theme="@style/Theme.Winehost.Wine" />
     </application>

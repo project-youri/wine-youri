@@ -43,6 +43,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                 : "auto".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        immersive();
         SurfaceView v = new SurfaceView(this) {
             @Override public boolean onCheckIsTextEditor() { return true; }
             @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo out) {
@@ -122,6 +123,18 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {}
     @Override public void surfaceDestroyed(SurfaceHolder h) { if (started) Native.setSurface(null); }
+
+    /** Fullscreen like a game: no status or navigation bar until the user swipes from the edge. */
+    private void immersive() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) immersive();
+    }
 
     /** Touch on the SurfaceView itself: its coordinates are Surface pixels (the window has insets, e.g. a camera cutout). */
     private boolean touch(MotionEvent e) {
