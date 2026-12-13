@@ -10,5 +10,6 @@ final class Native {
     static native void setSurface(Surface surface);
     static native void touch(int action, int id, float x, float y);
     static native void key(int code, int down);
+    static native void text(int codepoint);
     private Native() {}
 }
