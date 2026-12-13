@@ -1,4 +1,4 @@
-/* GPU compositor: draws every Wine window as a textured quad, back to front, on the Surface with OpenGL ES.
+/* OpenGL ES compositor (fallback when SurfaceControl is not available): draws every Wine window as a textured quad, back to front, on the Surface with OpenGL ES.
  * The Wine processes only write pixels into their own window buffers in the shared memory. */
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
@@ -17,25 +17,22 @@
 #include <unistd.h>
 
 #include "compositor.h"
-#include "youri_fb.h"
+#include "compositor_priv.h"
 
 #define CLOG(...) __android_log_print(ANDROID_LOG_INFO, "compositor", __VA_ARGS__)
 
-static struct youri_fb_header *fb;
-static uint8_t *arena;
-static int event_fd = -1;
+struct youri_fb_header *fb;
+uint8_t *arena;
+int event_fd = -1;
 
-static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t acked = PTHREAD_COND_INITIALIZER;
-static ANativeWindow *next_window;   /* set by comp_set_window, one reference owned by us */
-static int window_gen, acked_gen;
-static volatile long frames;
+pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t acked = PTHREAD_COND_INITIALIZER;
+ANativeWindow *next_window;   /* set by comp_set_window, one reference owned by us */
+int window_gen, acked_gen;
+volatile long frames;
 
-
-#define ARENA_BYTES (256u << 20)   /* address space only: pages exist once a window writes them */
-
-static void lock_fb(void) { while (__atomic_exchange_n(&fb->lock, 1, __ATOMIC_ACQUIRE)) usleep(50); }
-static void unlock_fb(void) { __atomic_store_n(&fb->lock, 0, __ATOMIC_RELEASE); }
+void lock_fb(void) { while (__atomic_exchange_n(&fb->lock, 1, __ATOMIC_ACQUIRE)) usleep(50); }
+void unlock_fb(void) { __atomic_store_n(&fb->lock, 0, __ATOMIC_RELEASE); }
 
 static GLuint compile(GLenum type, const char *src)
 {
@@ -173,6 +170,9 @@ static void *comp_thread(void *arg)
     GLuint prog = 0;
     static struct tex_slot ts[YOURI_MAX_WINDOWS];
 
+    if (sc_load() && !sc_thread()) return NULL;   /* sc_thread only returns when SurfaceControl cannot be used */
+    CLOG("OpenGL compositor");
+
     if (!eglInitialize(dpy, &major, &minor)) { CLOG("eglInitialize failed"); return NULL; }
     if (!eglChooseConfig(dpy, cfg_attribs, &cfg, 1, &n) || !n) { CLOG("no EGL config"); return NULL; }
     if ((ctx = eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, ctx_attribs)) == EGL_NO_CONTEXT) { CLOG("no EGL context"); return NULL; }
@@ -207,7 +207,7 @@ static void *comp_thread(void *arg)
                 if (surf == EGL_NO_SURFACE) CLOG("eglCreateWindowSurface failed: 0x%x", eglGetError());
                 else if (eglMakeCurrent(dpy, surf, surf, ctx))
                 {
-                    eglSwapInterval(dpy, 1);
+                    eglSwapInterval(dpy, 0);   /* no cap: Wine may draw faster than the screen refreshes */
                     if (!ready)
                     {
                         prog = make_program();
