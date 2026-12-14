@@ -1,8 +1,12 @@
 package org.projectyouri.winehost;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -33,8 +37,14 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private GameMenu menu;
     private boolean autoKbd = true;
     private int waited;
-    private TextView fps;
+    
+    // --- HUD Variables ---
+    private LinearLayout hudContainer;
+    private TextView fpsText, ramText;
     private long lastFrames, lastTime;
+    private boolean isHudVertical = true;
+    private float dX, dY;
+    // ---------------------
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -74,12 +84,12 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         v.setFocusableInTouchMode(true);
         v.getHolder().addCallback(this);
         v.setOnTouchListener((view, e) -> touch(e));
-        if (android.os.Build.VERSION.SDK_INT >= 28) {
+        if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
-        if (android.os.Build.VERSION.SDK_INT >= 29)
+        if (Build.VERSION.SDK_INT >= 29)
             v.addOnLayoutChangeListener((x, l, t, r, bt, ol, ot, or, ob) -> {
                 int h = bt - t, strip = Math.min(h, Ui.dp(this, 200));
                 v.setSystemGestureExclusionRects(java.util.Collections.singletonList(
@@ -89,7 +99,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         screen.addView(v);
         view = v;
         addPreparing(screen);
-        addFps(screen);
+        addHud(screen); // إضافة شاشة المعلومات الجديدة
         menu = new GameMenu(this, screen, getIntent().getBooleanExtra("bubble", true));
         setContentView(screen);
         v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -108,7 +118,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         if (exe == null || exe.isEmpty()) exe = "notepad";
         String args = getIntent().getStringExtra("args");
         
-        // --- تعديل الصوت: إجبار Wine على استخدام محرك الصوت الخاص بأندرويد ---
         String env = getIntent().getStringExtra("env");
         String audioEnv = "WINE_AUDIO_DRIVER=aaudio\nWINE_DEFAULT_VOLUME=1.0";
         if (env == null || env.isEmpty()) {
@@ -116,17 +125,13 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         } else {
             env = env + "\n" + audioEnv;
         }
-        // ----------------------------------------------------------------------
 
         int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
         try {
-            // a full path: a bare "notepad" is not found by Wine's loader, which then runs it through
-            // start.exe as a child process, and only this process has the Surface
             String path = exe;
             if (!exe.contains(":") && !exe.contains("\\") && !exe.contains("/"))
                 path = "C:\\windows\\system32\\" + (exe.toLowerCase().endsWith(".exe") ? exe : exe + ".exe");
             
-            // تشغيل اللعبة مباشرة بدون explorer /desktop لتجنب الانهيار
             String cmd = (path.contains(" ") ? "\"" + path + "\"" : path) + (args == null || args.isEmpty() ? "" : " " + args);
             
             Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, getIntent().getIntExtra("scale", 100));
@@ -135,7 +140,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             return;
         }
         ui.postDelayed(this::checkWindow, 1000);
-        ui.post(fpsTick);
+        ui.post(hudTick);
     }
 
     @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {}
@@ -189,8 +194,8 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
     boolean autoKeyboard() { return autoKbd; }
     void setAutoKeyboard(boolean on) { autoKbd = on; }
-    boolean fpsShown() { return fps.getVisibility() == View.VISIBLE; }
-    void showFps(boolean on) { fps.setVisibility(on ? View.VISIBLE : View.GONE); }
+    boolean hudShown() { return hudContainer.getVisibility() == View.VISIBLE; }
+    void showHud(boolean on) { hudContainer.setVisibility(on ? View.VISIBLE : View.GONE); }
 
     void toggleKeyboard() {
         android.view.inputmethod.InputMethodManager imm =
@@ -237,6 +242,112 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         screen.addView(preparing = l);
     }
 
+    // --- إضافة وتصميم شاشة المعلومات (HUD) ---
+    private void addHud(FrameLayout screen) {
+        hudContainer = new LinearLayout(this);
+        hudContainer.setOrientation(LinearLayout.VERTICAL); // يبدأ عمودياً
+        hudContainer.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
+        
+        // تصميم الخلفية (مستطيل داكن بحواف دائرية)
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xAA000000); // أسود بشفافية
+        bg.setCornerRadius(Ui.dp(this, 8));
+        hudContainer.setBackground(bg);
+
+        // نص الفريمات
+        fpsText = new TextView(this);
+        fpsText.setTextColor(0xFF00FF66); // أخضر
+        fpsText.setTextSize(11);
+        fpsText.setTypeface(android.graphics.Typeface.MONOSPACE);
+        fpsText.setText("FPS: --");
+        
+        // نص الرام
+        ramText = new TextView(this);
+        ramText.setTextColor(0xFFFFFFFF); // أبيض
+        ramText.setTextSize(11);
+        ramText.setTypeface(android.graphics.Typeface.MONOSPACE);
+        ramText.setText("RAM: --");
+        ramText.setPadding(0, Ui.dp(this, 2), 0, 0); // مسافة بين النصين
+
+        hudContainer.addView(fpsText);
+        hudContainer.addView(ramText);
+
+        // تحديد الموقع الافتراضي (أعلى اليسار)
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
+        flp.setMargins(Ui.dp(this, 16), Ui.dp(this, 16), 0, 0);
+        screen.addView(hudContainer, flp);
+
+        // إخفاء أو إظهار بناءً على الإعدادات
+        hudContainer.setVisibility(getIntent().getBooleanExtra("fps", true) ? View.VISIBLE : View.GONE);
+
+        // --- إضافة ميزة السحب (Drag & Drop) والضغط المطول ---
+        hudContainer.setOnTouchListener(new View.OnTouchListener() {
+            private long lastClickTime = 0;
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) v.getLayoutParams();
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        dX = params.leftMargin - event.getRawX();
+                        dY = params.topMargin - event.getRawY();
+                        
+                        // كشف الضغطة المطولة لتغيير الاتجاه
+                        long clickTime = System.currentTimeMillis();
+                        if (clickTime - lastClickTime < 300) { // Double tap
+                            if (isHudVertical) {
+                                hudContainer.setOrientation(LinearLayout.HORIZONTAL);
+                                ramText.setPadding(Ui.dp(WineActivity.this, 12), 0, 0, 0);
+                            } else {
+                                hudContainer.setOrientation(LinearLayout.VERTICAL);
+                                ramText.setPadding(0, Ui.dp(WineActivity.this, 2), 0, 0);
+                            }
+                            isHudVertical = !isHudVertical;
+                        }
+                        lastClickTime = clickTime;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        params.leftMargin = (int) (event.getRawX() + dX);
+                        params.topMargin = (int) (event.getRawY() + dY);
+                        // منع الخروج عن الشاشة
+                        params.leftMargin = Math.max(0, Math.min(params.leftMargin, screen.getWidth() - v.getWidth()));
+                        params.topMargin = Math.max(0, Math.min(params.topMargin, screen.getHeight() - v.getHeight()));
+                        v.setLayoutParams(params);
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    // تحديث الأرقام كل نصف ثانية
+    private final Runnable hudTick = new Runnable() {
+        @Override public void run() {
+            long f = Native.frames(), now = SystemClock.elapsedRealtime();
+            if (f < 0) fpsText.setText("FPS: N/A");
+            else {
+                if (lastTime != 0 && now > lastTime) {
+                    long currentFps = (long) ((f - lastFrames) * 1000f / (now - lastTime));
+                    fpsText.setText("FPS: " + currentFps);
+                }
+                lastFrames = f;
+                lastTime = now;
+            }
+            
+            // حساب استهلاك الرام
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+            ActivityManager activityManager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            if (activityManager != null) {
+                activityManager.getMemoryInfo(mi);
+                long usedMemInMB = (mi.totalMem - mi.availMem) / 1048576L;
+                long totalMemInMB = mi.totalMem / 1048576L;
+                int percent = (int) ((usedMemInMB * 100) / totalMemInMB);
+                ramText.setText("RAM: " + percent + "% (" + usedMemInMB + "MB)");
+            }
+            
+            ui.postDelayed(this, 500);
+        }
+    };
+
     private void checkWindow() {
         if (ready) return;
         String log = Logs.wine(this);
@@ -282,34 +393,4 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         b.setSingleLine(true);
         return b;
     }
-
-    private void addFps(FrameLayout screen) {
-        fps = new TextView(this);
-        fps.setTextColor(0xff00ff66);
-        fps.setTextSize(12);
-        GradientDrawable pill = new GradientDrawable();
-        pill.setColor(0xaa000000);
-        pill.setCornerRadius(Ui.dp(this, 12));
-        fps.setBackground(pill);
-        fps.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
-        fps.setText("-- FPS");
-        fps.setVisibility(getIntent().getBooleanExtra("fps", true) ? View.VISIBLE : View.GONE);
-        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
-        flp.setMargins(Ui.dp(this, 8), Ui.dp(this, 8), 0, 0);
-        screen.addView(fps, flp);
-    }
-
-    private final Runnable fpsTick = new Runnable() {
-        @Override public void run() {
-            long f = Native.frames(), now = SystemClock.elapsedRealtime();
-            if (f < 0) fps.setText("FPS n/a (update Winedroid)");
-            else {
-                if (lastTime != 0 && now > lastTime)
-                    fps.setText(String.format(java.util.Locale.US, "%.0f FPS", (f - lastFrames) * 1000f / (now - lastTime)));
-                lastFrames = f;
-                lastTime = now;
-            }
-            ui.postDelayed(this, 500);
-        }
-    };
 }
