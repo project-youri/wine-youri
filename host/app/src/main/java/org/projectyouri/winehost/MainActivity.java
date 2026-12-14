@@ -24,6 +24,7 @@ import android.widget.TextView;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 
@@ -39,13 +40,12 @@ public class MainActivity extends Activity {
     private TextView log, runLog, busyText, status;
     private CircularProgressIndicator ring;
     private View busy;
-    private LinearLayout gamesListContainer; // حاوية قائمة الألعاب
+    private LinearLayout gamesListContainer;
     private static final int PICK_FOLDER_REQUEST_CODE = 1001;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
 
-        // طلب صلاحية التخزين الكاملة
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Environment.isExternalStorageManager()) {
                 Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
@@ -61,35 +61,53 @@ public class MainActivity extends Activity {
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 24));
+        
         status = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        status.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFA0A4AE));
         
+        // قسم Winedroid
         content.addView(Ui.card(this, "Winedroid", status,
-                Ui.row(this, Ui.button(this, Ui.FILLED, "Download / update", v -> installWinedroid()),
-                        Ui.button(this, Ui.TONAL, "FEX, Zink, DXVK", v -> installComponents()))));
+                Ui.row(this, 
+                        Ui.button(this, Ui.FILLED, "Download / update", v -> installWinedroid()),
+                        Ui.button(this, Ui.TONAL, "Components", v -> installComponents())
+                )));
         
+        // قسم التشغيل
         content.addView(Ui.card(this, "Run",
-                Ui.row(this, Ui.button(this, Ui.FILLED, "notepad", v -> launch("notepad", "")),
-                        Ui.button(this, Ui.TONAL, "winemine", v -> launch("winemine", ""))),
-                Ui.row(this, Ui.button(this, Ui.OUTLINED, "Custom", v -> { Prefs p = new Prefs(this); launch(p.program(), p.args()); }),
-                        Ui.button(this, Ui.FILLED, "Select Game Folder", v -> pickGameFolder())), 
-                Ui.row(this, Ui.button(this, Ui.TEXT, "Stop Wine", v -> { Dev.stopWine(this); say("Wine stopped"); }))));
+                Ui.row(this, 
+                        Ui.button(this, Ui.FILLED, "notepad", v -> launch("notepad", "")),
+                        Ui.button(this, Ui.TONAL, "winemine", v -> launch("winemine", ""))
+                ),
+                Ui.row(this, 
+                        Ui.button(this, Ui.OUTLINED, "Custom", v -> { Prefs p = new Prefs(this); launch(p.program(), p.args()); }),
+                        Ui.button(this, Ui.FILLED, "Select Game Folder", v -> pickGameFolder())
+                ), 
+                Ui.row(this, 
+                        Ui.button(this, Ui.TEXT, "Stop Wine", v -> { Dev.stopWine(this); say("Wine stopped"); })
+                )));
 
-        // قسم قائمة الألعاب الجديد
+        // قسم قائمة الألعاب
         gamesListContainer = new LinearLayout(this);
         gamesListContainer.setOrientation(LinearLayout.VERTICAL);
-        gamesListContainer.setPadding(0, Ui.dp(this, 8), 0, 0);
         content.addView(Ui.card(this, "My Games", gamesListContainer));
-        refreshGamesList(); // تحميل الألعاب المحفوظة مسبقاً
+        refreshGamesList();
 
+        // قسم السجلات
         log = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
         runLog = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
         log.setTextIsSelectable(true);
         runLog.setTextIsSelectable(true);
         log.setTypeface(Typeface.MONOSPACE);
         runLog.setTypeface(Typeface.MONOSPACE);
+        log.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFA0A4AE));
+        
         content.addView(Ui.card(this, "Log",
-                Ui.row(this, Ui.button(this, Ui.TEXT, "Show", v -> showRunLog()), Ui.button(this, Ui.TEXT, "Copy", v -> copyAll()),
-                        Ui.button(this, Ui.TEXT, "Clear", v -> { Logs.clear(this); log.setText(""); runLog.setText(""); })),
+                Ui.row(this, 
+                        Ui.button(this, Ui.TEXT, "Show", v -> showRunLog()), 
+                        Ui.button(this, Ui.TEXT, "Copy", v -> copyAll()),
+                        Ui.button(this, Ui.TEXT, "Clear", v -> { Logs.clear(this); log.setText(""); runLog.setText(""); })
+                ),
                 log, runLog));
 
         ScrollView sv = new ScrollView(this);
@@ -98,15 +116,15 @@ public class MainActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.addView(bar);
         page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        
         FrameLayout screen = new FrameLayout(this);
         screen.addView(page);
         screen.addView(busy = busyScreen());
         setContentView(screen);
+        
         say("ABI: " + Installer.abi() + "\nFiles: " + getFilesDir());
     }
 
-    // --- دوال إدارة قائمة الألعاب (حفظ، عرض، حذف) ---
-    
     private void addGameToPrefs(String path) {
         SharedPreferences prefs = getSharedPreferences("games", MODE_PRIVATE);
         String json = prefs.getString("list", "[]");
@@ -134,7 +152,8 @@ public class MainActivity extends Activity {
         try {
             JSONArray array = new JSONArray(json);
             if (array.length() == 0) {
-                TextView empty = Ui.text(this, "No games added yet. Click 'Select Game Folder'", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+                TextView empty = Ui.text(this, "No games added yet.", com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+                empty.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFA0A4AE));
                 gamesListContainer.addView(empty);
                 return;
             }
@@ -146,7 +165,6 @@ public class MainActivity extends Activity {
                 MaterialButton btn = Ui.button(this, Ui.TONAL, name, v -> launch(path, ""));
                 btn.setSingleLine(true);
                 
-                // إضافة خيار الحذف عند الضغط المطول
                 btn.setOnLongClickListener(v -> {
                     new MaterialAlertDialogBuilder(this)
                         .setTitle("Remove Game")
@@ -158,7 +176,7 @@ public class MainActivity extends Activity {
                 });
                 
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                lp.setMargins(0, 0, 0, Ui.dp(this, 8));
+                lp.setMargins(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
                 gamesListContainer.addView(btn, lp);
             }
         } catch (JSONException e) { e.printStackTrace(); }
@@ -179,8 +197,6 @@ public class MainActivity extends Activity {
             refreshGamesList();
         } catch (JSONException e) { e.printStackTrace(); }
     }
-
-    // --- دوال اختيار المجلد والبحث ---
 
     private void pickGameFolder() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
@@ -237,10 +253,8 @@ public class MainActivity extends Activity {
         }
         
         if (exeFiles.size() == 1) {
-            // إذا كان هناك ملف واحد، أضفه للقائمة مباشرة
             addGameToPrefs(exeFiles.get(0).getAbsolutePath());
         } else {
-            // إذا كان هناك أكثر من ملف، اعرض قائمة ليختار المستخدم
             String[] fileNames = new String[exeFiles.size()];
             String folderPath = folder.getAbsolutePath() + "/";
             for (int i = 0; i < exeFiles.size(); i++) {
@@ -268,8 +282,6 @@ public class MainActivity extends Activity {
             }
         }
     }
-
-    // --- الدوال الأصلية الخاصة بالتطبيق ---
 
     private void installWinedroid() {
         work(() -> {
@@ -363,6 +375,8 @@ public class MainActivity extends Activity {
         busyText.setPadding(0, pad, 0, 0);
         l.addView(busyText);
         MaterialCardView card = new MaterialCardView(this, null, com.google.android.material.R.attr.materialCardViewElevatedStyle);
+        card.setCardBackgroundColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainer, 0xFF282A31));
+        card.setRadius(Ui.dp(this, 16));
         card.addView(l);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
         lp.setMargins(pad, pad, pad, pad);
