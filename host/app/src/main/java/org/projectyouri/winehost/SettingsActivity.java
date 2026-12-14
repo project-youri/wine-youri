@@ -25,7 +25,7 @@ public class SettingsActivity extends Activity {
     private TextInputLayout program, args, debug, env, scale;
     private MaterialButtonToggleGroup orientation;
     private final int[] orientationIds = new int[3];
-    private MaterialSwitch fps, bubble, trace, frames;
+    private MaterialSwitch fps, bubble, trace;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -59,8 +59,7 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams og = new LinearLayout.LayoutParams(-1, -2);
         og.setMargins(0, Ui.dp(this, 12), 0, 0);
         orientation.setLayoutParams(og);
-        frames = toggle("Windows title bar (name and buttons)", p.frames());
-        content.addView(Ui.card(this, "Display", scale, hint, orientation, frames));
+        content.addView(Ui.card(this, "Display", scale, hint, orientation));
 
         debug = Ui.field(this, "WINEDEBUG", p.debug(), false);
         env = Ui.field(this, "Extra environment, one KEY=VALUE per line", p.env(), true);
@@ -110,7 +109,6 @@ public class SettingsActivity extends Activity {
                 .putBoolean("trace", trace.isChecked())
                 .putBoolean("fps", fps.isChecked())
                 .putBoolean("bubble", bubble.isChecked())
-                .putBoolean("frames", frames.isChecked())
                 .apply();
     }
 

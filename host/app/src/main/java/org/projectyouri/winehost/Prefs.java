@@ -26,12 +26,10 @@ final class Prefs {
     }
     /** "landscape", "portrait" or "auto" */
     String orientation() { return sp.getString("orientation", "landscape"); }
-    /** Windows title bar with its text and buttons: off by default, the menu bar stays either way. */
-    boolean frames() { return sp.getBoolean("frames", false); }
     boolean trace() { return sp.getBoolean("trace", false); }
 
     /** KEY=VALUE lines for Wine's process: WINEDEBUG first, then the user's own lines (they win). */
     String envBlock() {
-        return "WINEDEBUG=" + debug() + (trace() ? ",trace+androiddrv" : "") + "\nWINEANDROID_FRAMES=" + (frames() ? "1" : "0") + "\n" + env();
+        return "WINEDEBUG=" + debug() + (trace() ? ",trace+androiddrv" : "") + "\n" + env();
     }
 }
