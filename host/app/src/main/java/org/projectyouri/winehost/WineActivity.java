@@ -26,7 +26,6 @@ import android.widget.TextView;
 
 import java.io.File;
 
-/** Runs in the ":wine" process: Wine lives (and dies) here. */
 public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private boolean started, ready;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -38,13 +37,11 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private boolean autoKbd = true;
     private int waited;
     
-    // --- HUD Variables ---
     private LinearLayout hudContainer;
     private TextView fpsText, ramText;
     private long lastFrames, lastTime;
     private boolean isHudVertical = true;
     private float dX, dY;
-    // ---------------------
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -99,7 +96,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         screen.addView(v);
         view = v;
         addPreparing(screen);
-        addHud(screen); // إضافة شاشة المعلومات الجديدة
+        addHud(screen);
         menu = new GameMenu(this, screen, getIntent().getBooleanExtra("bubble", true));
         setContentView(screen);
         v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -242,45 +239,38 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         screen.addView(preparing = l);
     }
 
-    // --- إضافة وتصميم شاشة المعلومات (HUD) ---
     private void addHud(FrameLayout screen) {
         hudContainer = new LinearLayout(this);
-        hudContainer.setOrientation(LinearLayout.VERTICAL); // يبدأ عمودياً
+        hudContainer.setOrientation(LinearLayout.VERTICAL);
         hudContainer.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
         
-        // تصميم الخلفية (مستطيل داكن بحواف دائرية)
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xAA000000); // أسود بشفافية
+        bg.setColor(0xCC000000); // أسود داكن جداً (Material Dark)
         bg.setCornerRadius(Ui.dp(this, 8));
         hudContainer.setBackground(bg);
 
-        // نص الفريمات
         fpsText = new TextView(this);
-        fpsText.setTextColor(0xFF00FF66); // أخضر
+        fpsText.setTextColor(0xFF00FF66);
         fpsText.setTextSize(11);
         fpsText.setTypeface(android.graphics.Typeface.MONOSPACE);
         fpsText.setText("FPS: --");
         
-        // نص الرام
         ramText = new TextView(this);
-        ramText.setTextColor(0xFFFFFFFF); // أبيض
+        ramText.setTextColor(0xFFFFFFFF);
         ramText.setTextSize(11);
         ramText.setTypeface(android.graphics.Typeface.MONOSPACE);
         ramText.setText("RAM: --");
-        ramText.setPadding(0, Ui.dp(this, 2), 0, 0); // مسافة بين النصين
+        ramText.setPadding(0, Ui.dp(this, 2), 0, 0);
 
         hudContainer.addView(fpsText);
         hudContainer.addView(ramText);
 
-        // تحديد الموقع الافتراضي (أعلى اليسار)
         FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
         flp.setMargins(Ui.dp(this, 16), Ui.dp(this, 16), 0, 0);
         screen.addView(hudContainer, flp);
 
-        // إخفاء أو إظهار بناءً على الإعدادات
         hudContainer.setVisibility(getIntent().getBooleanExtra("fps", true) ? View.VISIBLE : View.GONE);
 
-        // --- إضافة ميزة السحب (Drag & Drop) والضغط المطول ---
         hudContainer.setOnTouchListener(new View.OnTouchListener() {
             private long lastClickTime = 0;
             @Override
@@ -291,9 +281,8 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                         dX = params.leftMargin - event.getRawX();
                         dY = params.topMargin - event.getRawY();
                         
-                        // كشف الضغطة المطولة لتغيير الاتجاه
                         long clickTime = System.currentTimeMillis();
-                        if (clickTime - lastClickTime < 300) { // Double tap
+                        if (clickTime - lastClickTime < 300) { 
                             if (isHudVertical) {
                                 hudContainer.setOrientation(LinearLayout.HORIZONTAL);
                                 ramText.setPadding(Ui.dp(WineActivity.this, 12), 0, 0, 0);
@@ -308,7 +297,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                     case MotionEvent.ACTION_MOVE:
                         params.leftMargin = (int) (event.getRawX() + dX);
                         params.topMargin = (int) (event.getRawY() + dY);
-                        // منع الخروج عن الشاشة
                         params.leftMargin = Math.max(0, Math.min(params.leftMargin, screen.getWidth() - v.getWidth()));
                         params.topMargin = Math.max(0, Math.min(params.topMargin, screen.getHeight() - v.getHeight()));
                         v.setLayoutParams(params);
@@ -319,7 +307,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         });
     }
 
-    // تحديث الأرقام كل نصف ثانية
     private final Runnable hudTick = new Runnable() {
         @Override public void run() {
             long f = Native.frames(), now = SystemClock.elapsedRealtime();
@@ -333,7 +320,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                 lastTime = now;
             }
             
-            // حساب استهلاك الرام
             ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
             ActivityManager activityManager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
             if (activityManager != null) {
@@ -341,9 +327,8 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                 long usedMemInMB = (mi.totalMem - mi.availMem) / 1048576L;
                 long totalMemInMB = mi.totalMem / 1048576L;
                 int percent = (int) ((usedMemInMB * 100) / totalMemInMB);
-                ramText.setText("RAM: " + percent + "% (" + usedMemInMB + "MB)");
+                ramText.setText("RAM: " + percent + "%");
             }
-            
             ui.postDelayed(this, 500);
         }
     };
