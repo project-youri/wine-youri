@@ -420,8 +420,21 @@ int sc_thread(void)
         last_changes = changes;
         last_pass = ms;
         force = 0;
+        struct timespec pass_start = t;
 
         again = scene(cur, ANativeWindow_getWidth(cur), ANativeWindow_getHeight(cur), &created_any, &failed);
+        if (fps_limit > 0)   /* frame limit: the next pass starts no sooner than one frame time after this one began */
+        {
+            struct timespec now;
+            long spent, frame_ns = 1000000000L / fps_limit;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            spent = (now.tv_sec - pass_start.tv_sec) * 1000000000L + (now.tv_nsec - pass_start.tv_nsec);
+            if (spent < frame_ns)
+            {
+                struct timespec nap = { 0, frame_ns - spent };
+                nanosleep(&nap, NULL);
+            }
+        }
         if (failed && !created_any)   /* the system refuses SurfaceControls for this Surface: use OpenGL instead */
         {
             drop_all();

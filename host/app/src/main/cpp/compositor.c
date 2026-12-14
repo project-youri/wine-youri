@@ -26,6 +26,7 @@ uint8_t *arena;
 int event_fd = -1;
 
 pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+volatile int fps_limit;
 pthread_cond_t acked = PTHREAD_COND_INITIALIZER;
 ANativeWindow *next_window;   /* set by comp_set_window, one reference owned by us */
 int window_gen, acked_gen;

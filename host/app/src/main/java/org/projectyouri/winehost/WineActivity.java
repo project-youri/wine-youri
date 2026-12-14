@@ -38,8 +38,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private int waited;
     
     private LinearLayout hudContainer;
-    private TextView fpsText, ramText;
-    private long lastFrames, lastTime;
+    private TextView fpsText, ramText, cpuText, batText;
+    private android.content.SharedPreferences hudPrefs;
+    private long lastFrames, lastTime, lastTicks, lastTicksTime;
+    boolean haptic;
     private boolean isHudVertical = true;
     private float dX, dY;
 
@@ -136,6 +138,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             fail(android.util.Log.getStackTraceString(t));
             return;
         }
+        Native.setFpsLimit(fpsLimit());
         ui.postDelayed(this::checkWindow, 1000);
         ui.post(hudTick);
     }
@@ -165,6 +168,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         float sy = view.getHeight() > 0 && size != 0 ? (float) (size & 0xffffffffL) / view.getHeight() : 1f;
         if (act == 2) { for (int p = 0; p < e.getPointerCount(); p++) Native.touch(2, e.getPointerId(p), e.getX(p) * sx, e.getY(p) * sy); }
         else Native.touch(act, e.getPointerId(i), e.getX(i) * sx, e.getY(i) * sy);
+        if (haptic && act == 0) view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
         if (act == 1 || act == 3) checkKeyboardSoon();
         return true;
     }
@@ -192,7 +196,39 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     boolean autoKeyboard() { return autoKbd; }
     void setAutoKeyboard(boolean on) { autoKbd = on; }
     boolean hudShown() { return hudContainer.getVisibility() == View.VISIBLE; }
-    void showHud(boolean on) { hudContainer.setVisibility(on ? View.VISIBLE : View.GONE); }
+    void showHud(boolean on) { hudPrefs.edit().putBoolean("on", on).apply(); hudContainer.setVisibility(on ? View.VISIBLE : View.GONE); }
+
+    boolean hudOpt(String k, boolean def) { return hudPrefs.getBoolean("hud_" + k, def); }
+    void setHudOpt(String k, boolean v) { hudPrefs.edit().putBoolean("hud_" + k, v).apply(); applyHud(); }
+    int hudInt(String k, int def) { return hudPrefs.getInt("hud_" + k, def); }
+    void setHudInt(String k, int v) { hudPrefs.edit().putInt("hud_" + k, v).apply(); applyHud(); }
+    void resetHud() {
+        hudPrefs.edit().remove("hud_fps").remove("hud_ram").remove("hud_cpu").remove("hud_bat").remove("hud_size").remove("hud_opacity").apply();
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) hudContainer.getLayoutParams();
+        lp.leftMargin = lp.topMargin = Ui.dp(this, 16);
+        hudContainer.setLayoutParams(lp);
+        applyHud();
+    }
+
+    int fpsLimit() { return hudPrefs.getInt("fps_limit", 0); }
+    void setFpsLimit(int n) { hudPrefs.edit().putInt("fps_limit", n).apply(); Native.setFpsLimit(n); }
+
+    /** 0 landscape, 1 portrait, 2 follow the sensor */
+    void setOrientationMode(int mode) {
+        setRequestedOrientation(mode == 0 ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : mode == 1 ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+    }
+
+    private void applyHud() {
+        fpsText.setVisibility(hudOpt("fps", true) ? View.VISIBLE : View.GONE);
+        ramText.setVisibility(hudOpt("ram", true) ? View.VISIBLE : View.GONE);
+        cpuText.setVisibility(hudOpt("cpu", false) ? View.VISIBLE : View.GONE);
+        batText.setVisibility(hudOpt("bat", false) ? View.VISIBLE : View.GONE);
+        float size = hudInt("size", 11);
+        for (TextView t : new TextView[] { fpsText, ramText, cpuText, batText }) t.setTextSize(size);
+        hudContainer.setAlpha(hudInt("opacity", 100) / 100f);
+    }
 
     void toggleKeyboard() {
         android.view.inputmethod.InputMethodManager imm =
@@ -239,37 +275,45 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         screen.addView(preparing = l);
     }
 
+    private TextView hudLine(int color) {
+        TextView t = new TextView(this);
+        t.setTextColor(color);
+        t.setTextSize(11);
+        t.setTypeface(android.graphics.Typeface.MONOSPACE);
+        t.setPadding(0, Ui.dp(this, 1), Ui.dp(this, 10), Ui.dp(this, 1));
+        return t;
+    }
+
     private void addHud(FrameLayout screen) {
+        hudPrefs = getSharedPreferences("hud", MODE_PRIVATE);
         hudContainer = new LinearLayout(this);
         hudContainer.setOrientation(LinearLayout.VERTICAL);
-        hudContainer.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
-        
+        hudContainer.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 6));
+
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xCC000000); // أسود داكن جداً (Material Dark)
+        bg.setColor(0xCC000000);
         bg.setCornerRadius(Ui.dp(this, 8));
         hudContainer.setBackground(bg);
 
-        fpsText = new TextView(this);
-        fpsText.setTextColor(0xFF00FF66);
-        fpsText.setTextSize(11);
-        fpsText.setTypeface(android.graphics.Typeface.MONOSPACE);
+        fpsText = hudLine(0xFF00FF66);
         fpsText.setText("FPS: --");
-        
-        ramText = new TextView(this);
-        ramText.setTextColor(0xFFFFFFFF);
-        ramText.setTextSize(11);
-        ramText.setTypeface(android.graphics.Typeface.MONOSPACE);
+        ramText = hudLine(0xFFFFFFFF);
         ramText.setText("RAM: --");
-        ramText.setPadding(0, Ui.dp(this, 2), 0, 0);
-
+        cpuText = hudLine(0xFFFFD866);
+        cpuText.setText("CPU: --");
+        batText = hudLine(0xFFFF9E66);
+        batText.setText("BAT: --");
         hudContainer.addView(fpsText);
         hudContainer.addView(ramText);
+        hudContainer.addView(cpuText);
+        hudContainer.addView(batText);
 
         FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
         flp.setMargins(Ui.dp(this, 16), Ui.dp(this, 16), 0, 0);
         screen.addView(hudContainer, flp);
 
-        hudContainer.setVisibility(getIntent().getBooleanExtra("fps", true) ? View.VISIBLE : View.GONE);
+        hudContainer.setVisibility(hudPrefs.getBoolean("on", getIntent().getBooleanExtra("fps", true)) ? View.VISIBLE : View.GONE);
+        applyHud();
 
         hudContainer.setOnTouchListener(new View.OnTouchListener() {
             private long lastClickTime = 0;
@@ -280,16 +324,9 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                     case MotionEvent.ACTION_DOWN:
                         dX = params.leftMargin - event.getRawX();
                         dY = params.topMargin - event.getRawY();
-                        
                         long clickTime = System.currentTimeMillis();
-                        if (clickTime - lastClickTime < 300) { 
-                            if (isHudVertical) {
-                                hudContainer.setOrientation(LinearLayout.HORIZONTAL);
-                                ramText.setPadding(Ui.dp(WineActivity.this, 12), 0, 0, 0);
-                            } else {
-                                hudContainer.setOrientation(LinearLayout.VERTICAL);
-                                ramText.setPadding(0, Ui.dp(WineActivity.this, 2), 0, 0);
-                            }
+                        if (clickTime - lastClickTime < 300) {   // double tap: lines side by side or stacked
+                            hudContainer.setOrientation(isHudVertical ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
                             isHudVertical = !isHudVertical;
                         }
                         lastClickTime = clickTime;
@@ -312,22 +349,34 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             long f = Native.frames(), now = SystemClock.elapsedRealtime();
             if (f < 0) fpsText.setText("FPS: N/A");
             else {
-                if (lastTime != 0 && now > lastTime) {
-                    long currentFps = (long) ((f - lastFrames) * 1000f / (now - lastTime));
-                    fpsText.setText("FPS: " + currentFps);
-                }
+                if (lastTime != 0 && now > lastTime)
+                    fpsText.setText("FPS: " + (long) ((f - lastFrames) * 1000f / (now - lastTime)));
                 lastFrames = f;
                 lastTime = now;
             }
-            
-            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-            ActivityManager activityManager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-            if (activityManager != null) {
-                activityManager.getMemoryInfo(mi);
-                long usedMemInMB = (mi.totalMem - mi.availMem) / 1048576L;
-                long totalMemInMB = mi.totalMem / 1048576L;
-                int percent = (int) ((usedMemInMB * 100) / totalMemInMB);
-                ramText.setText("RAM: " + percent + "%");
+            if (hudContainer.getVisibility() == View.VISIBLE) {
+                if (ramText.getVisibility() == View.VISIBLE) {
+                    ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                    ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+                    if (am != null) {
+                        am.getMemoryInfo(mi);
+                        ramText.setText("RAM: " + (int) ((mi.totalMem - mi.availMem) * 100 / mi.totalMem) + "%");
+                    }
+                }
+                if (cpuText.getVisibility() == View.VISIBLE) {   // CPU used by Wine's processes, as a share of all cores
+                    long ticks = Procs.totalTicks(Procs.list());
+                    if (lastTicksTime != 0 && now > lastTicksTime) {
+                        float pct = (ticks - lastTicks) * 10f / (now - lastTicksTime) * 100f / Runtime.getRuntime().availableProcessors();
+                        cpuText.setText("CPU: " + Math.max(0, Math.min(100, Math.round(pct))) + "%");
+                    }
+                    lastTicks = ticks;
+                    lastTicksTime = now;
+                } else lastTicksTime = 0;
+                if (batText.getVisibility() == View.VISIBLE) {
+                    android.content.Intent bi = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+                    int t = bi == null ? -1 : bi.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1);
+                    batText.setText(t < 0 ? "BAT: --" : String.format(java.util.Locale.US, "BAT: %.1f C", t / 10f));
+                }
             }
             ui.postDelayed(this, 500);
         }
