@@ -33,6 +33,8 @@ static void (*p_set_surface)(ANativeWindow *, int);
 static unsigned (*p_frames)(void);
 static void (*p_touch)(int, int, float, float);
 static void (*p_key)(int, int);
+static void (*p_button)(int, int, float, float);
+static float g_last_x, g_last_y;   /* where the pointer last was: a mouse button click lands there */
 static void (*p_text)(int);
 
 /* Why a library did not load: the linker's message, or what is wrong with the file (missing, empty, cut short). */
@@ -174,6 +176,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         p_frames = dlsym(g_android, "wine_android_frame_count");
         p_touch = dlsym(g_android, "wine_android_input_touch");
         p_key = dlsym(g_android, "wine_android_input_key");
+        p_button = dlsym(g_android, "wine_android_input_button");
         p_text = dlsym(g_android, "wine_android_input_text");
         if (set_surface) set_surface(g_window, hz);
         else LOG("wine_android_set_surface not found");
@@ -231,6 +234,7 @@ Java_org_projectyouri_winehost_Native_frames(JNIEnv *env, jclass cls)
 JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_touch(JNIEnv *env, jclass cls, jint action, jint id, jfloat x, jfloat y)
 {
+    g_last_x = x; g_last_y = y;
     if (p_touch) p_touch(action, id, x, y);
 }
 
@@ -267,6 +271,12 @@ Java_org_projectyouri_winehost_Native_padOff(JNIEnv *env, jclass cls)
 {
     if (pad_connected && p_pdisc) p_pdisc(0);
     pad_connected = 0;
+}
+
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_mouseButton(JNIEnv *env, jclass cls, jint button, jint down)
+{
+    if (p_button) p_button(button, down, g_last_x, g_last_y);
 }
 
 JNIEXPORT void JNICALL

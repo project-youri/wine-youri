@@ -16,23 +16,18 @@ import android.view.View;
  * A touch that lands on no control is not taken, so it goes on to Wine as mouse.
  */
 final class Pad extends View {
-    static final String[] PRESETS = { "Arrows + Z X C", "Arrows + Enter Esc", "WASD + Space E", "Xbox gamepad" };
-    private static final int GAMEPAD = 3;
+    static final String[] PRESETS = { "Keyboard + stick", "Keyboard list", "Xbox gamepad" };
+    private static final int GAMEPAD = 2;
 
     // gamepad bits (see HOST_API)
     private static final int A = 1, B = 2, X = 4, Y = 8, LB = 16, RB = 32, BACK = 64, START = 128, L3 = 256, R3 = 512,
             UP = 1024, RIGHT = 2048, DOWN = 4096, LEFT = 8192;
 
-    private static final int[][] KEYS = {   // up, down, left, right, 4 buttons (top, left, right, bottom)
-        { KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-          KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_X },
-        { KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-          KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_ESCAPE },
-        { KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_D,
-          KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_E },
-    };
-    private static final String[][] LABELS = {
-        { "C", "SHIFT", "Z", "X" }, { "SPACE", "SHIFT", "ENTER", "ESC" }, { "Q", "SHIFT", "SPACE", "E" } };
+    // Movement is sent three ways at once (WASD, arrow keys and the gamepad), so whatever a game listens to works.
+    private static final int[][] DIR_KEYS = {
+        { KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_W }, { KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_S },
+        { KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_A }, { KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_D } };
+    private static final int[] DIR_BITS = { UP, DOWN, LEFT, RIGHT };
 
     private static final int KEY_RECT = 0, CIRCLE = 1, PETAL = 2, STICK = 3, PILL = 4, TRIGGER = 5;
 
@@ -40,7 +35,10 @@ final class Pad extends View {
         int kind, dir;            // petal: 0 up 1 down 2 left 3 right; pill: 0 back 1 menu; stick/trigger: 0 left, 1 right
         float x, y, w, h;         // centre and size, in screen pixels
         String label = "";
-        int key = -1, bit;        // a keyboard key, or a gamepad bit (0 when none)
+        int[] keys = {};          // keyboard keys sent while it is held
+        int bit;                  // a gamepad bit (0 when none)
+        int mouse = -1;           // a mouse button: 0 left, 1 right, 2 middle
+        boolean[] stickDir = new boolean[4];   // a stick holding up, down, left, right
         float sx, sy;             // stick deflection -1..1
         int pointer = -1;
         boolean down;
@@ -56,14 +54,12 @@ final class Pad extends View {
     Pad(Context c) { super(c); }
 
     void configure(int preset, int sizePercent, int opacityPercent) {
-        boolean wasPad = this.preset == GAMEPAD;
         this.preset = Math.max(0, Math.min(PRESETS.length - 1, preset));
         this.sizePercent = sizePercent;
         setAlpha(opacityPercent / 100f);
         releaseAll();
-        if (wasPad && this.preset != GAMEPAD) Native.padOff();
         build();
-        if (this.preset == GAMEPAD) sendPad();
+        sendPad();
         invalidate();
     }
 
@@ -75,10 +71,15 @@ final class Pad extends View {
         float s = getHeight() / 720f, k = sizePercent / 100f;
         Ctl c = new Ctl();
         c.kind = kind; c.x = x * getWidth() / 1612f; c.y = y * s; c.w = w * s * k; c.h = h * s * k;
-        c.label = label; c.key = key; c.bit = bit; c.dir = dir;
+        c.label = label; c.bit = bit; c.dir = dir;
+        if (key >= 0) c.keys = new int[] { key };
         ctls.add(c);
         return c;
     }
+
+    private void key(float x, float y, String label, int code) { add(KEY_RECT, x, y, 82, 82, label, code, 0, 0); }
+
+    private void mouse(float x, float y, String label, int button) { add(KEY_RECT, x, y, 82, 82, label, -1, 0, 0).mouse = button; }
 
     private void build() {
         ctls.clear();
@@ -92,41 +93,70 @@ final class Pad extends View {
             add(CIRCLE, 1503, 368, 78, 78, "R3", -1, R3, 0);
             add(STICK, 240, 528, 195, 195, "", -1, 0, 0);
             add(STICK, 1103, 528, 195, 195, "", -1, 0, 1);
-            petals(496, 528, -1, UP, DOWN, LEFT, RIGHT);
+            petals(496, 528);
             add(CIRCLE, 1393, 432, 98, 98, "Y", -1, Y, 0);
             add(CIRCLE, 1301, 528, 98, 98, "X", -1, X, 0);
             add(CIRCLE, 1489, 528, 98, 98, "B", -1, B, 0);
             add(CIRCLE, 1393, 624, 98, 98, "A", -1, A, 0);
             add(PILL, 750, 655, 90, 46, "", -1, BACK, 0);
             add(PILL, 860, 655, 90, 46, "", -1, START, 1);
+        } else if (preset == 0) {
+            petals(255, 128);
+            add(STICK, 335, 464, 195, 195, "", -1, 0, 0);
+            key(47, 192, "TAB", KeyEvent.KEYCODE_TAB);
+            key(47, 288, "DEL", KeyEvent.KEYCODE_FORWARD_DEL);
+            for (int i = 0; i < 4; i++) key(47, 384 + 96 * i, "F" + (i + 1), KeyEvent.KEYCODE_F1 + i);
+            mouse(221, 680, "MRB", 1);
+            mouse(317, 680, "MMB", 2);
+            mouse(411, 680, "MLB", 0);
+            key(750, 680, "ESC", KeyEvent.KEYCODE_ESCAPE);
+            key(864, 680, "ENTER", KeyEvent.KEYCODE_ENTER);
+            key(1392, 48, "L ALT", KeyEvent.KEYCODE_ALT_LEFT);
+            key(1310, 128, "L SHIFT", KeyEvent.KEYCODE_SHIFT_LEFT);
+            key(1472, 128, "L CTRL", KeyEvent.KEYCODE_CTRL_LEFT);
+            key(1392, 208, "SPACE", KeyEvent.KEYCODE_SPACE);
+            for (int i = 0; i < 3; i++) key(1552, 496 - 96 * i, String.valueOf(i + 1), KeyEvent.KEYCODE_1 + i);
+            String top = "RQMTV", bottom = "EFGHC";
+            for (int i = 0; i < 5; i++) {
+                key(1168 + 96 * i, 592, String.valueOf(top.charAt(i)), KeyEvent.KEYCODE_A + top.charAt(i) - 'A');
+                key(1168 + 96 * i, 680, String.valueOf(bottom.charAt(i)), KeyEvent.KEYCODE_A + bottom.charAt(i) - 'A');
+            }
         } else {
-            int[] k = KEYS[preset];
-            String[] l = LABELS[preset];
-            petals(255, 128, 0, k[0], k[1], k[2], k[3]);
-            // four keys in a diamond, wide enough for a word
-            add(KEY_RECT, 1440, 430, 150, 84, l[0], k[4], 0, 0);
-            add(KEY_RECT, 1300, 540, 150, 84, l[1], k[5], 0, 0);
-            add(KEY_RECT, 1580, 540, 150, 84, l[2], k[6], 0, 0);
-            add(KEY_RECT, 1440, 650, 150, 84, l[3], k[7], 0, 0);
-            add(KEY_RECT, 750, 680, 82, 80, "ESC", KeyEvent.KEYCODE_ESCAPE, 0, 0);
-            add(KEY_RECT, 864, 680, 82, 80, "ENTER", KeyEvent.KEYCODE_ENTER, 0, 0);
+            for (int i = 0; i < 6; i++) {
+                add(KEY_RECT, 90 + 64 * i, 64, 64, 64, String.valueOf(i + 1), KeyEvent.KEYCODE_1 + i, 0, 0);
+                add(KEY_RECT, 1189 + 64 * i, 64, 64, 64, String.valueOf((char) ('A' + i)), KeyEvent.KEYCODE_A + i, 0, 0);
+            }
+            key(109, 256, "ESC", KeyEvent.KEYCODE_ESCAPE);
+            key(203, 256, "DEL", KeyEvent.KEYCODE_FORWARD_DEL);
+            key(109, 352, "TAB", KeyEvent.KEYCODE_TAB);
+            dirKey(203, 352, "\u2191", 0);
+            dirKey(109, 448, "\u2190", 2);
+            dirKey(203, 448, "\u2192", 3);
+            key(109, 544, "L SHIFT", KeyEvent.KEYCODE_SHIFT_LEFT);
+            dirKey(203, 544, "\u2193", 1);
+            key(109, 640, "L CTRL", KeyEvent.KEYCODE_CTRL_LEFT);
+            key(203, 640, "L ALT", KeyEvent.KEYCODE_ALT_LEFT);
+            mouse(1395, 544, "MRB", 1);
+            key(1489, 544, "BKSP", KeyEvent.KEYCODE_DEL);
+            key(1395, 640, "SPACE", KeyEvent.KEYCODE_SPACE);
+            key(1489, 640, "ENTER", KeyEvent.KEYCODE_ENTER);
         }
     }
 
-    /** The four petals of a direction pad around (cx, cy): keys when preset != gamepad, otherwise gamepad bits. */
-    private void petals(float cx, float cy, int mode, int up, int down, int left, int right) {
+    /** An arrow key of the list layout: it sends the arrow, W A S D and the gamepad's direction together. */
+    private void dirKey(float x, float y, String label, int dir) {
+        Ctl c = add(KEY_RECT, x, y, 82, 82, label, -1, DIR_BITS[dir], 0);
+        c.keys = DIR_KEYS[dir];
+    }
+
+    /** The four petals of a direction pad around (cx, cy). */
+    private void petals(float cx, float cy) {
         float d = 78;
-        if (mode < 0) {
-            add(PETAL, cx, cy - d, 56, 100, "", -1, up, 0);
-            add(PETAL, cx, cy + d, 56, 100, "", -1, down, 1);
-            add(PETAL, cx - d, cy, 100, 56, "", -1, left, 2);
-            add(PETAL, cx + d, cy, 100, 56, "", -1, right, 3);
-        } else {
-            add(PETAL, cx, cy - d, 90, 100, "", up, 0, 0);
-            add(PETAL, cx, cy + d, 90, 100, "", down, 0, 1);
-            add(PETAL, cx - d, cy, 100, 90, "", left, 0, 2);
-            add(PETAL, cx + d, cy, 100, 90, "", right, 0, 3);
-        }
+        Ctl u = add(PETAL, cx, cy - d, 90, 100, "", -1, UP, 0);
+        Ctl dn = add(PETAL, cx, cy + d, 90, 100, "", -1, DOWN, 1);
+        Ctl l = add(PETAL, cx - d, cy, 100, 90, "", -1, LEFT, 2);
+        Ctl r = add(PETAL, cx + d, cy, 100, 90, "", -1, RIGHT, 3);
+        u.keys = DIR_KEYS[0]; dn.keys = DIR_KEYS[1]; l.keys = DIR_KEYS[2]; r.keys = DIR_KEYS[3];
     }
 
     // ---- input
@@ -143,15 +173,27 @@ final class Pad extends View {
 
     private void releaseAll() {
         java.util.Arrays.fill(byPointer, null);
-        for (Ctl c : ctls) { c.pointer = -1; c.sx = c.sy = 0; if (c.down) press(c, false); }
-        if (preset == GAMEPAD) sendPad();
+        for (Ctl c : ctls) { c.pointer = -1; c.sx = c.sy = 0; stickKeys(c); if (c.down) press(c, false); }
+        sendPad();
     }
 
     private void press(Ctl c, boolean on) {
         if (c.down == on) return;
         c.down = on;
-        if (c.key >= 0) Native.key(c.key, on ? 1 : 0);
+        for (int k : c.keys) Native.key(k, on ? 1 : 0);
+        if (c.mouse >= 0) Native.mouseButton(c.mouse, on ? 1 : 0);
         if (on) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+
+    /** A stick also holds the four direction keys while it is pushed past a third of its travel. */
+    private void stickKeys(Ctl c) {
+        if (c.dir != 0) return;   // only the left stick moves
+        boolean[] now = { c.sy < -0.35f, c.sy > 0.35f, c.sx < -0.35f, c.sx > 0.35f };
+        for (int d = 0; d < 4; d++) {
+            if (now[d] == c.stickDir[d]) continue;
+            c.stickDir[d] = now[d];
+            for (int k : DIR_KEYS[d]) Native.key(k, now[d] ? 1 : 0);
+        }
     }
 
     private void sendPad() {
@@ -181,7 +223,7 @@ final class Pad extends View {
             int id = e.getPointerId(ai) & 15;
             Ctl c = byPointer[id];
             byPointer[id] = null;
-            if (c != null) { c.pointer = -1; c.sx = c.sy = 0; }
+            if (c != null) { c.pointer = -1; c.sx = c.sy = 0; stickKeys(c); }
         }
         // every pointer: sticks follow the finger, keys slide to the neighbour under it
         boolean[] want = new boolean[ctls.size()];
@@ -194,6 +236,7 @@ final class Pad extends View {
                 float r = c.w / 2, dx = (e.getX(i) - c.x) / r, dy = (e.getY(i) - c.y) / r, len = (float) Math.hypot(dx, dy);
                 if (len > 1) { dx /= len; dy /= len; }
                 c.sx = dx; c.sy = dy;
+                stickKeys(c);
             } else {
                 Ctl n = hit(e.getX(i), e.getY(i));
                 if (n != null && n.kind != STICK && n != c) { c.pointer = -1; byPointer[id] = n; n.pointer = id; c = n; }
@@ -201,7 +244,7 @@ final class Pad extends View {
             want[ctls.indexOf(c)] = c.kind != STICK;
         }
         for (int i = 0; i < ctls.size(); i++) press(ctls.get(i), want[i]);
-        if (preset == GAMEPAD) sendPad();
+        sendPad();   // every layout also drives the virtual gamepad
         invalidate();
         return true;
     }
