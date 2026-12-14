@@ -234,6 +234,41 @@ Java_org_projectyouri_winehost_Native_touch(JNIEnv *env, jclass cls, jint action
     if (p_touch) p_touch(action, id, x, y);
 }
 
+/* The virtual gamepad: winebus.so is loaded by Wine itself, so it is only looked up (never loaded here) and only once it exists. */
+static void (*p_pconn)(int, const char *), (*p_pdisc)(int), (*p_pstate)(int, unsigned, int, int, int, int, int, int);
+static int pad_connected;
+
+static int bus_resolve(void)
+{
+    char buf[1024];
+    void *h;
+    if (p_pstate) return 1;
+    snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/winebus.so", g_root);
+    if (!(h = dlopen(buf, RTLD_NOW | RTLD_NOLOAD))) return 0;
+    p_pconn = dlsym(h, "wine_android_gamepad_connect");
+    p_pdisc = dlsym(h, "wine_android_gamepad_disconnect");
+    p_pstate = dlsym(h, "wine_android_gamepad_state");
+    return p_pstate != NULL;
+}
+
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_padState(JNIEnv *env, jclass cls, jint buttons, jint lx, jint ly, jint rx, jint ry, jint lt, jint rt)
+{
+    if (!pad_connected) {
+        if (!bus_resolve()) return;
+        if (p_pconn) p_pconn(0, "Youri Gamepad");
+        pad_connected = 1;
+    }
+    p_pstate(0, (unsigned)buttons, lx, ly, rx, ry, lt, rt);
+}
+
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_padOff(JNIEnv *env, jclass cls)
+{
+    if (pad_connected && p_pdisc) p_pdisc(0);
+    pad_connected = 0;
+}
+
 JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_key(JNIEnv *env, jclass cls, jint code, jint down)
 {

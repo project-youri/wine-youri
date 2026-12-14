@@ -171,20 +171,27 @@ final class GameMenu {
         r.setOrientation(LinearLayout.VERTICAL);
         r.setBackgroundColor(RAIL);
         r.setGravity(Gravity.CENTER_HORIZONTAL);
-        r.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
+        r.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 6));
+        // the icons scroll when the screen is short; Exit stays at the bottom, always reachable
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setGravity(Gravity.CENTER_HORIZONTAL);
+        ScrollView sv = new ScrollView(a);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(list);
+        r.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         for (int i = 0; i < ICONS.length; i++) {
             final int n = i;
-            if (i == EXIT_PAGE) r.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1));
             FrameLayout cell = new FrameLayout(a);
             ImageView icon = new ImageView(a);
             icon.setImageResource(ICONS[i]);
             icon.setImageTintList(ColorStateList.valueOf(i == EXIT_PAGE ? EXIT : TEXT));
-            cell.addView(icon, new FrameLayout.LayoutParams(Ui.dp(a, 26), Ui.dp(a, 26), Gravity.CENTER));
+            cell.addView(icon, new FrameLayout.LayoutParams(Ui.dp(a, 24), Ui.dp(a, 24), Gravity.CENTER));
             cell.setOnClickListener(v -> select(n));
             tabs[i] = cell;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(a, 56), Ui.dp(a, 48));
-            lp.setMargins(0, Ui.dp(a, 3), 0, Ui.dp(a, 3));
-            r.addView(cell, lp);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(a, 54), Ui.dp(a, 46));
+            lp.setMargins(0, Ui.dp(a, 2), 0, Ui.dp(a, 2));
+            (i == EXIT_PAGE ? r : list).addView(cell, lp);
         }
         return r;
     }
