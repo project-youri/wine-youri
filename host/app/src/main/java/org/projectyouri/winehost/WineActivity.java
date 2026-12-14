@@ -38,7 +38,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private int waited;
     
     private LinearLayout hudContainer;
-    private TextView fpsText, ramText, cpuText, batText;
+    private TextView fpsText, ramText, cpuText, gpuText, batText;
     private android.content.SharedPreferences hudPrefs;
     private long lastFrames, lastTime, lastTicks, lastTicksTime;
     boolean haptic;
@@ -98,6 +98,9 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         screen.addView(v);
         view = v;
         addPreparing(screen);
+        pad = new Pad(this);
+        screen.addView(pad, new FrameLayout.LayoutParams(-1, -1));
+        applyPad();
         addHud(screen);
         menu = new GameMenu(this, screen, getIntent().getBooleanExtra("bubble", true));
         setContentView(screen);
@@ -118,12 +121,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         String args = getIntent().getStringExtra("args");
         
         String env = getIntent().getStringExtra("env");
-        String audioEnv = "WINE_AUDIO_DRIVER=aaudio\nWINE_DEFAULT_VOLUME=1.0";
-        if (env == null || env.isEmpty()) {
-            env = audioEnv;
-        } else {
-            env = env + "\n" + audioEnv;
-        }
+        if (env == null) env = "";
 
         int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
         try {
@@ -203,11 +201,22 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     int hudInt(String k, int def) { return hudPrefs.getInt("hud_" + k, def); }
     void setHudInt(String k, int v) { hudPrefs.edit().putInt("hud_" + k, v).apply(); applyHud(); }
     void resetHud() {
-        hudPrefs.edit().remove("hud_fps").remove("hud_ram").remove("hud_cpu").remove("hud_bat").remove("hud_size").remove("hud_opacity").apply();
+        hudPrefs.edit().remove("hud_fps").remove("hud_ram").remove("hud_cpu").remove("hud_gpu").remove("hud_bat").remove("hud_size").remove("hud_opacity").apply();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) hudContainer.getLayoutParams();
         lp.leftMargin = lp.topMargin = Ui.dp(this, 16);
         hudContainer.setLayoutParams(lp);
         applyHud();
+    }
+
+    private Pad pad;
+
+    boolean padOn() { return hudPrefs.getBoolean("pad_on", false); }
+    void setPadOn(boolean on) { hudPrefs.edit().putBoolean("pad_on", on).apply(); applyPad(); }
+    int padInt(String k, int def) { return hudPrefs.getInt("pad_" + k, def); }
+    void setPadInt(String k, int v) { hudPrefs.edit().putInt("pad_" + k, v).apply(); applyPad(); }
+    private void applyPad() {
+        pad.setVisibility(padOn() ? View.VISIBLE : View.GONE);
+        pad.configure(padInt("preset", 0), padInt("size", 100), padInt("opacity", 80));
     }
 
     int fpsLimit() { return hudPrefs.getInt("fps_limit", 0); }
@@ -224,9 +233,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         fpsText.setVisibility(hudOpt("fps", true) ? View.VISIBLE : View.GONE);
         ramText.setVisibility(hudOpt("ram", true) ? View.VISIBLE : View.GONE);
         cpuText.setVisibility(hudOpt("cpu", false) ? View.VISIBLE : View.GONE);
+        gpuText.setVisibility(hudOpt("gpu", false) ? View.VISIBLE : View.GONE);
         batText.setVisibility(hudOpt("bat", false) ? View.VISIBLE : View.GONE);
         float size = hudInt("size", 11);
-        for (TextView t : new TextView[] { fpsText, ramText, cpuText, batText }) t.setTextSize(size);
+        for (TextView t : new TextView[] { fpsText, ramText, cpuText, gpuText, batText }) t.setTextSize(size);
         hudContainer.setAlpha(hudInt("opacity", 100) / 100f);
     }
 
@@ -235,6 +245,12 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                 (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         view.requestFocus();
         imm.toggleSoftInput(android.view.inputmethod.InputMethodManager.SHOW_FORCED, 0);
+    }
+
+    /** Wine cannot be started twice in one process, so the process always goes away with the screen. */
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        android.os.Process.killProcess(android.os.Process.myPid());
     }
 
     void exitWine() {
@@ -301,11 +317,14 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         ramText.setText("RAM: --");
         cpuText = hudLine(0xFFFFD866);
         cpuText.setText("CPU: --");
+        gpuText = hudLine(0xFF8AB4FF);
+        gpuText.setText("GPU: --");
         batText = hudLine(0xFFFF9E66);
         batText.setText("BAT: --");
         hudContainer.addView(fpsText);
         hudContainer.addView(ramText);
         hudContainer.addView(cpuText);
+        hudContainer.addView(gpuText);
         hudContainer.addView(batText);
 
         FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
@@ -372,6 +391,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                     lastTicks = ticks;
                     lastTicksTime = now;
                 } else lastTicksTime = 0;
+                if (gpuText.getVisibility() == View.VISIBLE) gpuText.setText("GPU: " + Gpu.text());
                 if (batText.getVisibility() == View.VISIBLE) {
                     android.content.Intent bi = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
                     int t = bi == null ? -1 : bi.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1);
