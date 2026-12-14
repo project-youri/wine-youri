@@ -2,6 +2,7 @@
  * See android/HOST_API.md in youri-winedroid. */
 #include <jni.h>
 #include <dlfcn.h>
+#include <dirent.h>
 #include <errno.h>
 #include <sys/stat.h>
 #include <pthread.h>
@@ -155,6 +156,33 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     snprintf(logf, sizeof(logf), "%s/wine.log", t);
     FILE *f = fopen(logf, "w"); if (f) fclose(f);
     freopen(logf, "a", stdout); freopen(logf, "a", stderr); setvbuf(stderr, NULL, _IONBF, 0);
+    /* Zink (desktop OpenGL on Vulkan): Android's linker finds a library's own dependencies only when they are
+     * already loaded, so Mesa's pieces next to WINE_EGL_LIBRARY are loaded first, deepest dependency first */
+    {
+        const char *egl = getenv("WINE_EGL_LIBRARY");
+        if (egl && strchr(egl, '/'))
+        {
+            char dir[512], so[600];
+            DIR *d;
+            struct dirent *de;
+            snprintf(dir, sizeof(dir), "%s", egl);
+            *strrchr(dir, '/') = 0;
+            if ((d = opendir(dir)))
+            {
+                while ((de = readdir(d)))
+                    if (!strncmp(de->d_name, "libgallium", 10))
+                    {
+                        snprintf(so, sizeof(so), "%s/%s", dir, de->d_name);
+                        if (!dlopen(so, RTLD_NOW | RTLD_GLOBAL)) LOG("%s", dl_why(so));
+                    }
+                closedir(d);
+            }
+            snprintf(so, sizeof(so), "%s/libGLESv2_zink.so", dir);
+            if (access(so, R_OK) == 0 && !dlopen(so, RTLD_NOW | RTLD_GLOBAL)) LOG("%s", dl_why(so));
+            if (!dlopen(egl, RTLD_NOW | RTLD_GLOBAL)) LOG("%s", dl_why(egl));
+            else LOG("Zink loaded from %s", dir);
+        }
+    }
 
     /* load ntdll first, then the Android display driver, so its symbols resolve */
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/ntdll.so", g_root);

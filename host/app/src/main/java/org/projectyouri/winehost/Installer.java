@@ -35,6 +35,7 @@ final class Installer {
         extractTarXz(archive, files, null);
         // the tree was replaced: put FEX back from its own copy, so updating Wine never loses it
         if (arm64() && new File(files, "components/fex").exists()) applyFex(files);
+        applyDxvk(files);
     }
 
     /** FEX (arm64 only): pe/*.dll and unix/*.so go next to Wine's own modules. */
@@ -67,6 +68,39 @@ final class Installer {
         File archive = fetch(files, ORG + "yuri-dxvk/releases/latest/download/dxvk-android.tar.xz");
         Dev.deleteTree(d);
         extractTarXz(archive, files, name -> new File(d, name));
+        applyDxvk(files);
+    }
+
+    /** First folder called name under dir (two levels deep at most), or null. */
+    private static File findDir(File dir, String name, int depth) {
+        File[] l = dir.listFiles();
+        if (l == null) return null;
+        for (File f : l) if (f.isDirectory() && f.getName().equals(name)) return f;
+        if (depth > 0) for (File f : l) if (f.isDirectory()) { File r = findDir(f, name, depth - 1); if (r != null) return r; }
+        return null;
+    }
+
+    /**
+     * DXVK replaces Wine's own Direct3D modules (d3d8, d3d9, d3d10core, d3d11, dxgi) in Wine's module folders, the way
+     * FEX is put there: Wine then loads them as its builtin Direct3D, in every prefix, with nothing to copy into a prefix.
+     * arm64x goes with the ARM64 modules, x32 with the 32-bit ones, x64 with the 64-bit ones when Wine has those.
+     */
+    static void applyDxvk(File files) throws Exception {
+        File keep = new File(files, "components/dxvk"), r = root(files);
+        if (!keep.exists()) return;
+        String[][] map = { { "arm64x", "aarch64-windows" }, { "x32", "i386-windows" }, { "x64", "x86_64-windows" } };
+        for (String[] m : map) {
+            File from = findDir(keep, m[0], 2), to = new File(r, "lib/wine/" + m[1]);
+            if (from != null && to.isDirectory()) copyDir(from, to);
+        }
+    }
+
+    /** True when Wine's d3d11 is already DXVK's (same size as the kept one). */
+    static boolean dxvkApplied(File files) {
+        File from = findDir(new File(files, "components/dxvk"), "arm64x", 2);
+        if (from == null) return true;   // nothing to apply
+        File a = new File(from, "d3d11.dll"), b = new File(root(files), "lib/wine/aarch64-windows/d3d11.dll");
+        return a.exists() && b.exists() && a.length() == b.length();
     }
 
     /** Zink: files/components/zink/, outside the Wine tree. */

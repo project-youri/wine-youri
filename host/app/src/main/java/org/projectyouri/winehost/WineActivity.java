@@ -126,6 +126,12 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
         String env = getIntent().getStringExtra("env");
         if (env == null) env = "";
+        // DXVK is applied once, and again after every Wine update (Installer.installWinedroid does that too)
+        try { if (!Installer.dxvkApplied(getFilesDir())) Installer.applyDxvk(getFilesDir()); } catch (Exception e) { android.util.Log.w("winehost", "DXVK not applied: " + e); }
+        // Zink gives Wine desktop OpenGL (Android's own EGL has GLES only); the user's own lines win
+        File zink = new File(getFilesDir(), "components/zink/libEGL_zink.so");
+        if (zink.exists() && !env.contains("WINE_EGL_LIBRARY="))
+            env += "\nWINE_EGL_LIBRARY=" + zink.getPath() + (env.contains("MESA_LOADER_DRIVER_OVERRIDE=") ? "" : "\nMESA_LOADER_DRIVER_OVERRIDE=zink");
 
         int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
         try {
