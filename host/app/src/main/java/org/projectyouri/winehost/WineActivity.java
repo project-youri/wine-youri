@@ -36,7 +36,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private GameMenu menu;
     private boolean autoKbd = true;
     private int waited;
-    
+
     private LinearLayout hudContainer;
     private TextView fpsText, ramText, cpuText, gpuText, batText;
     private android.content.SharedPreferences hudPrefs;
@@ -47,6 +47,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+
+        // ✅ تهيئة hudPrefs قبل أي استدعاء لـ applyPad أو applyHud
+        hudPrefs = getSharedPreferences("hud", MODE_PRIVATE);
+
         String o = getIntent().getStringExtra("orientation");
         setRequestedOrientation("portrait".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                 : "auto".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
@@ -119,7 +123,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         String exe = getIntent().getStringExtra("exe");
         if (exe == null || exe.isEmpty()) exe = "notepad";
         String args = getIntent().getStringExtra("args");
-        
+
         String env = getIntent().getStringExtra("env");
         if (env == null) env = "";
 
@@ -128,9 +132,9 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             String path = exe;
             if (!exe.contains(":") && !exe.contains("\\") && !exe.contains("/"))
                 path = "C:\\windows\\system32\\" + (exe.toLowerCase().endsWith(".exe") ? exe : exe + ".exe");
-            
+
             String cmd = (path.contains(" ") ? "\"" + path + "\"" : path) + (args == null || args.isEmpty() ? "" : " " + args);
-            
+
             Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, getIntent().getIntExtra("scale", 100));
         } catch (Throwable t) {
             fail(android.util.Log.getStackTraceString(t));
@@ -301,7 +305,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void addHud(FrameLayout screen) {
-        hudPrefs = getSharedPreferences("hud", MODE_PRIVATE);
+        if (hudPrefs == null) hudPrefs = getSharedPreferences("hud", MODE_PRIVATE);
         hudContainer = new LinearLayout(this);
         hudContainer.setOrientation(LinearLayout.VERTICAL);
         hudContainer.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 6));
@@ -344,7 +348,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                         dX = params.leftMargin - event.getRawX();
                         dY = params.topMargin - event.getRawY();
                         long clickTime = System.currentTimeMillis();
-                        if (clickTime - lastClickTime < 300) {   // double tap: lines side by side or stacked
+                        if (clickTime - lastClickTime < 300) {
                             hudContainer.setOrientation(isHudVertical ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
                             isHudVertical = !isHudVertical;
                         }
@@ -382,7 +386,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                         ramText.setText("RAM: " + (int) ((mi.totalMem - mi.availMem) * 100 / mi.totalMem) + "%");
                     }
                 }
-                if (cpuText.getVisibility() == View.VISIBLE) {   // CPU used by Wine's processes, as a share of all cores
+                if (cpuText.getVisibility() == View.VISIBLE) {
                     long ticks = Procs.totalTicks(Procs.list());
                     if (lastTicksTime != 0 && now > lastTicksTime) {
                         float pct = (ticks - lastTicks) * 10f / (now - lastTicksTime) * 100f / Runtime.getRuntime().availableProcessors();
