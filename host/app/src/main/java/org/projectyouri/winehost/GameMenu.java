@@ -489,7 +489,7 @@ final class GameMenu {
         l.addView(title("Controls"));
         l.addView(switchRow("On-screen controls", a.padOn(), a::setPadOn));
         l.addView(section("LAYOUT"));
-        final int cur = a.padInt("preset", 0);
+        final int cur = Math.min(a.padInt("preset", 0), Pad.PRESETS.length - 1);
         final MaterialButton[] bs = new MaterialButton[Pad.PRESETS.length];
         for (int i = 0; i < bs.length; i++) {
             final int n = i;
