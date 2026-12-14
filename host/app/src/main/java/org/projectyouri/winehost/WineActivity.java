@@ -127,7 +127,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         String env = getIntent().getStringExtra("env");
         if (env == null) env = "";
         // DXVK is applied once, and again after every Wine update (Installer.installWinedroid does that too)
-        try { if (!Installer.dxvkApplied(getFilesDir())) Installer.applyDxvk(getFilesDir()); } catch (Exception e) { android.util.Log.w("winehost", "DXVK not applied: " + e); }
+        try { if (!dxvkOn()) Installer.restoreD3d(getFilesDir()); else if (!Installer.dxvkApplied(getFilesDir())) Installer.applyDxvk(getFilesDir()); } catch (Exception e) { android.util.Log.w("winehost", "DXVK not applied: " + e); }
         // Zink gives Wine desktop OpenGL (Android's own EGL has GLES only); the user's own lines win
         File zink = new File(getFilesDir(), "components/zink/libEGL_zink.so");
         if (zink.exists() && !env.contains("WINE_EGL_LIBRARY="))
@@ -217,6 +217,9 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         hudContainer.setLayoutParams(lp);
         applyHud();
     }
+
+    boolean dxvkOn() { return hudPrefs.getBoolean("dxvk_on", true); }
+    void setDxvkOn(boolean on) { hudPrefs.edit().putBoolean("dxvk_on", on).apply(); }
 
     private Pad pad;
 

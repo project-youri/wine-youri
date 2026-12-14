@@ -430,6 +430,8 @@ final class GameMenu {
         st.addView(infoRow("DXVK", status.contains("DXVK: yes") ? value("Installed", GREEN) : value("Not installed", DIM)));
         st.addView(infoRow("Zink", status.contains("Zink: yes") ? value("Installed", GREEN) : value("Not installed", DIM)));
         l.addView(st, lp(4, 8));
+        l.addView(switchRow("DXVK (Direct3D on Vulkan)", a.dxvkOn(), a::setDxvkOn));
+        l.addView(note("Applies the next time a game starts. Off uses Wine's own Direct3D."));
 
         LinearLayout lim = column();
         int limit = a.fpsLimit();
