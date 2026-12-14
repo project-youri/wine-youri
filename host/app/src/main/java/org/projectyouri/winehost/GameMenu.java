@@ -27,7 +27,7 @@ final class GameMenu {
     private final FrameLayout root;
     private final LinearLayout card;
     private final FrameLayout content;
-    private final TextView[] tabs = new TextView[NAMES.length]; // تم التغيير إلى TextView بدلاً من LinearLayout
+    private final TextView[] tabs = new TextView[NAMES.length];
     private int cardWidth;
     private long lastFrames, lastTime;
     private int page;
@@ -41,15 +41,15 @@ final class GameMenu {
     GameMenu(WineActivity activity, FrameLayout screen, boolean showHandle) {
         a = activity;
         root = new FrameLayout(a);
-        root.setBackgroundColor(0x99000000);
+        root.setBackgroundColor(0x99000000); // Dim background
         root.setClickable(true);
         root.setOnClickListener(v -> close());
         root.setVisibility(View.GONE);
 
+        // Main Card
         card = new LinearLayout(a);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setClickable(true);
-        // استخدام لون السطح الديناميكي
         card.setBackground(createRoundDrawable(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY), 24));
         card.setClipToOutline(true);
         card.setElevation(Ui.dp(a, 16));
@@ -144,7 +144,6 @@ final class GameMenu {
     private View createRail() {
         LinearLayout rail = new LinearLayout(a);
         rail.setOrientation(LinearLayout.VERTICAL);
-        // لون خلفية الشريط الجانبي
         rail.setBackgroundColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurface, Color.BLACK));
         rail.setGravity(Gravity.CENTER_HORIZONTAL);
         rail.setPadding(0, Ui.dp(a, 16), 0, Ui.dp(a, 16));
@@ -160,7 +159,6 @@ final class GameMenu {
             tab.setOnClickListener(v -> select(index));
             tabs[i] = tab;
 
-            // تصميم الزر (Pill Shape)
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(a, 72), Ui.dp(a, 44));
             lp.setMargins(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
             
@@ -176,7 +174,6 @@ final class GameMenu {
     private void select(int n) {
         page = n;
         
-        // جلب الألوان من سمة Material 3 الخاصة بالجهاز
         int activeBg = MaterialColors.getColor(a, com.google.android.material.R.attr.colorSecondaryContainer, Color.DKGRAY);
         int activeText = MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSecondaryContainer, Color.WHITE);
         int inactiveText = MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY);
@@ -310,7 +307,10 @@ final class GameMenu {
         lp.setMargins(0, Ui.dp(a, 8), 0, Ui.dp(a, 16));
         l.addView(infoCard, lp);
         
-        l.addView(switchRow("FPS counter", a.fpsShown(), a::showFps));
+        // تم التعديل هنا ليتحكم في الـ HUD الجديد (FPS & RAM)
+        l.addView(switchRow("Show HUD (FPS & RAM)", a.hudShown(), a::showHud));
+        
+        l.addView(note("You can drag the HUD anywhere on the screen. Double-tap the HUD to change its orientation (Horizontal/Vertical)."));
         l.addView(note("The display scale is set in Settings (it applies when Wine starts)."));
         refreshInfo();
         return scroll(l);
