@@ -1,5 +1,6 @@
 package org.projectyouri.winehost;
 
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -15,35 +16,18 @@ import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
-/**
- * A Material 3 redesigned overlay menu for Wine.
- */
 final class GameMenu {
-    // Material You Dark Palette
-    private static final int CARD_BG = 0xFF282A31;
-    private static final int RAIL_BG = 0xFF1E1E24;
-    private static final int SURFACE_LIGHT = 0xFF353740;
-    private static final int TEXT_PRIMARY = 0xFFE2E2E9;
-    private static final int TEXT_SECONDARY = 0xFFA0A4AE;
-    private static final int ACCENT_BLUE = 0xFFA8C7FA;
-    private static final int RED = 0xFFFFB4AB;
-    
     private static final String[] NAMES = {"Screen", "Input", "Debug", "Exit"};
-    private static final int[] ICONS = {
-            android.R.drawable.ic_menu_view,      // Screen
-            android.R.drawable.ic_menu_edit,      // Input
-            android.R.drawable.ic_menu_manage,    // Debug (Tools)
-            android.R.drawable.ic_menu_close_clear_cancel // Exit
-    };
 
     private final WineActivity a;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final FrameLayout root;
     private final LinearLayout card;
     private final FrameLayout content;
-    private final LinearLayout[] tabs = new LinearLayout[NAMES.length];
+    private final TextView[] tabs = new TextView[NAMES.length]; // تم التغيير إلى TextView بدلاً من LinearLayout
     private int cardWidth;
     private long lastFrames, lastTime;
     private int page;
@@ -57,28 +41,28 @@ final class GameMenu {
     GameMenu(WineActivity activity, FrameLayout screen, boolean showHandle) {
         a = activity;
         root = new FrameLayout(a);
-        root.setBackgroundColor(0x99000000); // Dim background
+        root.setBackgroundColor(0x99000000);
         root.setClickable(true);
         root.setOnClickListener(v -> close());
         root.setVisibility(View.GONE);
 
-        // Main Card
         card = new LinearLayout(a);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setClickable(true);
-        card.setBackground(createRoundDrawable(CARD_BG, 24));
+        // استخدام لون السطح الديناميكي
+        card.setBackground(createRoundDrawable(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY), 24));
         card.setClipToOutline(true);
         card.setElevation(Ui.dp(a, 16));
 
-        // Navigation Rail
-        card.addView(createRail(), new LinearLayout.LayoutParams(Ui.dp(a, 88), -1));
+        // Navigation Rail (بدون أيقونات)
+        card.addView(createRail(), new LinearLayout.LayoutParams(Ui.dp(a, 90), -1));
 
         // Content Area
         content = new FrameLayout(a);
-        content.setPadding(Ui.dp(a, 20), Ui.dp(a, 16), Ui.dp(a, 20), Ui.dp(a, 16));
+        content.setPadding(Ui.dp(a, 20), Ui.dp(a, 20), Ui.dp(a, 20), Ui.dp(a, 20));
         card.addView(content, new LinearLayout.LayoutParams(0, -1, 1));
 
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Ui.dp(a, 380), -1, Gravity.LEFT);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Ui.dp(a, 400), -1, Gravity.LEFT);
         clp.setMargins(Ui.dp(a, 12), Ui.dp(a, 12), 0, Ui.dp(a, 12));
         root.addView(card, clp);
         screen.addView(root, new FrameLayout.LayoutParams(-1, -1));
@@ -95,7 +79,7 @@ final class GameMenu {
     void open() {
         if (open) return;
         open = true;
-        cardWidth = Math.min(Ui.dp(a, 440), Math.round(a.getResources().getDisplayMetrics().widthPixels * 0.6f));
+        cardWidth = Math.min(Ui.dp(a, 420), Math.round(a.getResources().getDisplayMetrics().widthPixels * 0.6f));
         card.getLayoutParams().width = cardWidth;
         lastFrames = lastTime = 0;
         select(page);
@@ -135,8 +119,6 @@ final class GameMenu {
         }
     }
 
-    // ---- UI Building Blocks
-
     private GradientDrawable createRoundDrawable(int color, int radiusDp) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
@@ -162,32 +144,24 @@ final class GameMenu {
     private View createRail() {
         LinearLayout rail = new LinearLayout(a);
         rail.setOrientation(LinearLayout.VERTICAL);
-        rail.setBackgroundColor(RAIL_BG);
+        // لون خلفية الشريط الجانبي
+        rail.setBackgroundColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurface, Color.BLACK));
         rail.setGravity(Gravity.CENTER_HORIZONTAL);
         rail.setPadding(0, Ui.dp(a, 16), 0, Ui.dp(a, 16));
 
         for (int i = 0; i < NAMES.length; i++) {
             final int index = i;
-            LinearLayout tab = new LinearLayout(a);
-            tab.setOrientation(LinearLayout.VERTICAL);
+            TextView tab = new TextView(a);
+            tab.setText(NAMES[i]);
+            tab.setTextSize(13);
+            tab.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             tab.setGravity(Gravity.CENTER);
             
-            android.widget.ImageView icon = new android.widget.ImageView(a);
-            icon.setImageResource(ICONS[i]);
-            icon.setColorFilter(TEXT_SECONDARY); // Default color
-            tab.addView(icon, new LinearLayout.LayoutParams(Ui.dp(a, 24), Ui.dp(a, 24)));
-
-            TextView text = new TextView(a);
-            text.setText(NAMES[i]);
-            text.setTextSize(11);
-            text.setTextColor(TEXT_SECONDARY);
-            text.setPadding(0, Ui.dp(a, 4), 0, 0);
-            tab.addView(text);
-
             tab.setOnClickListener(v -> select(index));
             tabs[i] = tab;
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(a, 72), Ui.dp(a, 64));
+            // تصميم الزر (Pill Shape)
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(a, 72), Ui.dp(a, 44));
             lp.setMargins(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
             
             if (i == NAMES.length - 1) {
@@ -201,19 +175,25 @@ final class GameMenu {
 
     private void select(int n) {
         page = n;
+        
+        // جلب الألوان من سمة Material 3 الخاصة بالجهاز
+        int activeBg = MaterialColors.getColor(a, com.google.android.material.R.attr.colorSecondaryContainer, Color.DKGRAY);
+        int activeText = MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSecondaryContainer, Color.WHITE);
+        int inactiveText = MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY);
+        int errorText = MaterialColors.getColor(a, com.google.android.material.R.attr.colorError, Color.RED);
+
         for (int i = 0; i < tabs.length; i++) {
             boolean isSelected = (i == n);
-            int color = (i == tabs.length - 1) ? RED : (isSelected ? ACCENT_BLUE : TEXT_SECONDARY);
+            boolean isExit = (i == tabs.length - 1);
             
-            LinearLayout tab = tabs[i];
-            ((android.widget.ImageView) tab.getChildAt(0)).setColorFilter(color);
-            ((TextView) tab.getChildAt(1)).setTextColor(color);
+            TextView tab = tabs[i];
 
-            // Material 3 Pill Indicator
             if (isSelected) {
-                tab.setBackground(createRoundDrawable((i == tabs.length - 1) ? 0x33FFB4AB : SURFACE_LIGHT, 16));
+                tab.setBackground(createRoundDrawable(activeBg, 16));
+                tab.setTextColor(isExit ? errorText : activeText);
             } else {
                 tab.setBackground(null);
+                tab.setTextColor(isExit ? errorText : inactiveText);
             }
         }
         
@@ -232,30 +212,26 @@ final class GameMenu {
     private TextView title(String s) {
         TextView t = new TextView(a);
         t.setText(s);
-        t.setTextColor(TEXT_PRIMARY);
-        t.setTextSize(22);
+        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setPadding(Ui.dp(a, 4), 0, 0, Ui.dp(a, 16));
+        t.setPadding(0, 0, 0, Ui.dp(a, 16));
         return t;
     }
 
     private TextView note(String s) {
         TextView t = new TextView(a);
         t.setText(s);
-        t.setTextColor(TEXT_SECONDARY);
-        t.setTextSize(13);
-        t.setPadding(Ui.dp(a, 8), Ui.dp(a, 8), Ui.dp(a, 8), Ui.dp(a, 12));
+        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        t.setTextColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY));
+        t.setPadding(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 12));
         t.setLineSpacing(0, 1.2f);
         return t;
     }
 
-    // Using a MaterialCardView for rows gives it that elevated look from your screenshots
     private View switchRow(String label, boolean on, java.util.function.Consumer<Boolean> change) {
-        MaterialCardView card = new MaterialCardView(a);
-        card.setCardBackgroundColor(SURFACE_LIGHT);
+        MaterialCardView card = new MaterialCardView(a, null, com.google.android.material.R.attr.materialCardViewFilledStyle);
+        card.setCardBackgroundColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurfaceVariant, Color.GRAY));
         card.setRadius(Ui.dp(a, 16));
-        card.setCardElevation(0);
-        card.setStrokeWidth(0);
 
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -263,8 +239,7 @@ final class GameMenu {
         
         TextView t = new TextView(a);
         t.setText(label);
-        t.setTextColor(TEXT_PRIMARY);
-        t.setTextSize(15);
+        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         
         MaterialSwitch s = new MaterialSwitch(a);
@@ -275,7 +250,7 @@ final class GameMenu {
         card.addView(row);
         
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, Ui.dp(a, 6), 0, Ui.dp(a, 6));
+        lp.setMargins(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
         card.setLayoutParams(lp);
         return card;
     }
@@ -283,27 +258,22 @@ final class GameMenu {
     private View infoRow(String label, TextView value) {
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(a, 16), Ui.dp(a, 10), Ui.dp(a, 16), Ui.dp(a, 10));
+        row.setPadding(Ui.dp(a, 16), Ui.dp(a, 12), Ui.dp(a, 16), Ui.dp(a, 12));
         
         TextView t = new TextView(a);
         t.setText(label);
-        t.setTextColor(TEXT_SECONDARY);
-        t.setTextSize(14);
+        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        t.setTextColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY));
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         
         value.setSingleLine(true);
-        value.setPadding(Ui.dp(a, 8), 0, 0, 0);
-        value.setTextColor(TEXT_PRIMARY);
-        value.setTextSize(14);
-        value.setTypeface(Typeface.MONOSPACE); // Tech look for values
+        value.setTextColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurface, Color.WHITE));
         row.addView(value);
         return row;
     }
 
     private View button(int style, String text, Runnable r) {
         MaterialButton b = (MaterialButton) Ui.button(a, style, text, v -> r.run());
-        b.setCornerRadius(Ui.dp(a, 12));
-        b.setPadding(Ui.dp(a, 16), Ui.dp(a, 12), Ui.dp(a, 16), Ui.dp(a, 12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
         b.setLayoutParams(lp);
@@ -317,8 +287,6 @@ final class GameMenu {
         return s;
     }
 
-    // ---- Pages
-
     private View screenPage() {
         LinearLayout l = column();
         l.addView(title("Screen"));
@@ -328,10 +296,9 @@ final class GameMenu {
         TextView hz = new TextView(a);
         hz.setText(String.format(java.util.Locale.US, "%.0f Hz", a.getWindowManager().getDefaultDisplay().getRefreshRate()));
         
-        MaterialCardView infoCard = new MaterialCardView(a);
-        infoCard.setCardBackgroundColor(SURFACE_LIGHT);
+        MaterialCardView infoCard = new MaterialCardView(a, null, com.google.android.material.R.attr.materialCardViewFilledStyle);
+        infoCard.setCardBackgroundColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurfaceVariant, Color.GRAY));
         infoCard.setRadius(Ui.dp(a, 16));
-        infoCard.setCardElevation(0);
         
         LinearLayout info = column();
         info.addView(infoRow("Wine display", size));
@@ -379,13 +346,13 @@ final class GameMenu {
         l.addView(st);
         
         logText = new TextView(a);
-        logText.setTextColor(0xFFA0A4AE);
+        logText.setTextColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY));
         logText.setTextSize(10);
         logText.setTypeface(Typeface.MONOSPACE);
         logText.setPadding(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12));
         
         logScroll = new ScrollView(a);
-        logScroll.setBackground(createRoundDrawable(0xFF1E1E24, 12));
+        logScroll.setBackground(createRoundDrawable(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurfaceVariant, Color.DKGRAY), 12));
         logScroll.addView(logText);
         l.addView(logScroll, new LinearLayout.LayoutParams(-1, 0, 1));
         return l;
@@ -396,16 +363,14 @@ final class GameMenu {
         l.addView(title("Exit"));
         l.addView(note("Stops Wine and closes this screen. Unsaved work in Windows programs is lost."));
         
-        View stop = button(Ui.FILLED, "Stop Wine and exit", a::exitWine);
-        ((MaterialButton) stop).setBackgroundTintList(android.content.res.ColorStateList.valueOf(RED));
-        ((MaterialButton) stop).setTextColor(Color.BLACK); // Ensure text is readable on red
+        MaterialButton stop = (MaterialButton) button(Ui.FILLED, "Stop Wine and exit", a::exitWine);
+        stop.setBackgroundTintList(ColorStateList.valueOf(MaterialColors.getColor(a, com.google.android.material.R.attr.colorErrorContainer, Color.RED)));
+        stop.setTextColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnErrorContainer, Color.BLACK));
         l.addView(stop);
         
         l.addView(button(Ui.OUTLINED, "Cancel", () -> select(0)));
         return l;
     }
-
-    // ---- Live values
 
     private void refreshInfo() {
         if (size != null) {
