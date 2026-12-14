@@ -2,6 +2,8 @@
  * See android/HOST_API.md in youri-winedroid. */
 #include <jni.h>
 #include <dlfcn.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,6 +33,19 @@ static void (*p_touch)(int, int, float, float);
 static void (*p_key)(int, int);
 static void (*p_text)(int);
 
+/* Why a library did not load: the linker's message, or what is wrong with the file (missing, empty, cut short). */
+static const char *dl_why(const char *path)
+{
+    static char msg[900];
+    const char *e = dlerror();
+    struct stat st;
+
+    if (stat(path, &st) != 0) snprintf(msg, sizeof(msg), "file missing (%s): reinstall Winedroid", strerror(errno));
+    else if (st.st_size < 4096) snprintf(msg, sizeof(msg), "file is only %lld bytes: damaged install, reinstall Winedroid", (long long)st.st_size);
+    else snprintf(msg, sizeof(msg), "%s (%lld bytes)", e ? e : "no linker message", (long long)st.st_size);
+    return msg;
+}
+
 static void *wine_thread(void *arg)
 {
     char path[640], loader[640];
@@ -40,7 +55,7 @@ static void *wine_thread(void *arg)
     int argc = 1;
 
     snprintf(path, sizeof(path), "%s/lib/wine/" UNIX_DIR "/ntdll.so", g_root);
-    if (!(ntdll = dlopen(path, RTLD_NOW | RTLD_GLOBAL))) { LOG("ntdll.so: %s", dlerror()); return NULL; }
+    if (!(ntdll = dlopen(path, RTLD_NOW | RTLD_GLOBAL))) { LOG("ntdll.so: %s", dl_why(path)); return NULL; }
     if (!(wine_main = dlsym(ntdll, "__wine_main"))) { LOG("no __wine_main: %s", dlerror()); return NULL; }
 
     snprintf(loader, sizeof(loader), "%s/bin/wine", g_root);
@@ -140,16 +155,17 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     /* load ntdll first, then the Android display driver, so its symbols resolve */
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/ntdll.so", g_root);
     ntdll = dlopen(buf, RTLD_NOW | RTLD_GLOBAL);
+    if (!ntdll) LOG("ntdll.so: %s", dl_why(buf));
     /* Android's linker does not look next to the loading library: DT_NEEDED "win32u.so" of
      * wineandroid.so (and winevulkan.so, ...) is only found if it is already loaded */
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/win32u.so", g_root);
-    if (!dlopen(buf, RTLD_NOW | RTLD_GLOBAL)) LOG("win32u.so: %s", dlerror());
+    if (!dlopen(buf, RTLD_NOW | RTLD_GLOBAL)) LOG("win32u.so: %s", dl_why(buf));
     /* Wine dlopen()s "libfreetype.so" by soname: it is found only if already loaded (same linker rule) */
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/libfreetype.so", g_root);
-    if (!dlopen(buf, RTLD_NOW | RTLD_GLOBAL)) LOG("libfreetype.so: %s", dlerror());
+    if (!dlopen(buf, RTLD_NOW | RTLD_GLOBAL)) LOG("libfreetype.so: %s", dl_why(buf));
     snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR "/wineandroid.so", g_root);
     g_android = dlopen(buf, RTLD_LAZY | RTLD_GLOBAL);
-    if (!ntdll || !g_android) { LOG("dlopen failed: %s", dlerror()); }
+    if (!g_android) LOG("wineandroid.so: %s", dl_why(buf));
     if (g_android)
     {
         set_surface = p_set_surface = dlsym(g_android, "wine_android_set_surface");
