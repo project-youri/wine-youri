@@ -13,10 +13,12 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
+import android.widget.AdapterView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
 final class GameMenu {
@@ -41,28 +43,25 @@ final class GameMenu {
     GameMenu(WineActivity activity, FrameLayout screen, boolean showHandle) {
         a = activity;
         root = new FrameLayout(a);
-        root.setBackgroundColor(0x99000000); // Dim background
+        root.setBackgroundColor(0x99000000);
         root.setClickable(true);
         root.setOnClickListener(v -> close());
         root.setVisibility(View.GONE);
 
-        // Main Card
         card = new LinearLayout(a);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setClickable(true);
-        card.setBackground(createRoundDrawable(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY), 24));
+        card.setBackground(createRoundDrawable(Ui.COLOR_CARD, 24));
         card.setClipToOutline(true);
         card.setElevation(Ui.dp(a, 16));
 
-        // Navigation Rail (بدون أيقونات)
         card.addView(createRail(), new LinearLayout.LayoutParams(Ui.dp(a, 90), -1));
 
-        // Content Area
         content = new FrameLayout(a);
         content.setPadding(Ui.dp(a, 20), Ui.dp(a, 20), Ui.dp(a, 20), Ui.dp(a, 20));
         card.addView(content, new LinearLayout.LayoutParams(0, -1, 1));
 
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Ui.dp(a, 400), -1, Gravity.LEFT);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Ui.dp(a, 420), -1, Gravity.LEFT);
         clp.setMargins(Ui.dp(a, 12), Ui.dp(a, 12), 0, Ui.dp(a, 12));
         root.addView(card, clp);
         screen.addView(root, new FrameLayout.LayoutParams(-1, -1));
@@ -79,7 +78,7 @@ final class GameMenu {
     void open() {
         if (open) return;
         open = true;
-        cardWidth = Math.min(Ui.dp(a, 420), Math.round(a.getResources().getDisplayMetrics().widthPixels * 0.6f));
+        cardWidth = Math.min(Ui.dp(a, 440), Math.round(a.getResources().getDisplayMetrics().widthPixels * 0.6f));
         card.getLayoutParams().width = cardWidth;
         lastFrames = lastTime = 0;
         select(page);
@@ -144,7 +143,7 @@ final class GameMenu {
     private View createRail() {
         LinearLayout rail = new LinearLayout(a);
         rail.setOrientation(LinearLayout.VERTICAL);
-        rail.setBackgroundColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurface, Color.BLACK));
+        rail.setBackgroundColor(Ui.COLOR_SURFACE);
         rail.setGravity(Gravity.CENTER_HORIZONTAL);
         rail.setPadding(0, Ui.dp(a, 16), 0, Ui.dp(a, 16));
 
@@ -173,12 +172,6 @@ final class GameMenu {
 
     private void select(int n) {
         page = n;
-        
-        int activeBg = MaterialColors.getColor(a, com.google.android.material.R.attr.colorSecondaryContainer, Color.DKGRAY);
-        int activeText = MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSecondaryContainer, Color.WHITE);
-        int inactiveText = MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY);
-        int errorText = MaterialColors.getColor(a, com.google.android.material.R.attr.colorError, Color.RED);
-
         for (int i = 0; i < tabs.length; i++) {
             boolean isSelected = (i == n);
             boolean isExit = (i == tabs.length - 1);
@@ -186,11 +179,11 @@ final class GameMenu {
             TextView tab = tabs[i];
 
             if (isSelected) {
-                tab.setBackground(createRoundDrawable(activeBg, 16));
-                tab.setTextColor(isExit ? errorText : activeText);
+                tab.setBackground(createRoundDrawable(0xFF4A4458, 16));
+                tab.setTextColor(isExit ? 0xFFF2B8B5 : Ui.COLOR_PRIMARY);
             } else {
                 tab.setBackground(null);
-                tab.setTextColor(isExit ? errorText : inactiveText);
+                tab.setTextColor(isExit ? 0xFFF2B8B5 : Ui.COLOR_TEXT_DIM);
             }
         }
         
@@ -209,8 +202,9 @@ final class GameMenu {
     private TextView title(String s) {
         TextView t = new TextView(a);
         t.setText(s);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
+        t.setTextSize(22);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTextColor(Ui.COLOR_TEXT);
         t.setPadding(0, 0, 0, Ui.dp(a, 16));
         return t;
     }
@@ -218,8 +212,8 @@ final class GameMenu {
     private TextView note(String s) {
         TextView t = new TextView(a);
         t.setText(s);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
-        t.setTextColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY));
+        t.setTextSize(13);
+        t.setTextColor(Ui.COLOR_TEXT_DIM);
         t.setPadding(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 12));
         t.setLineSpacing(0, 1.2f);
         return t;
@@ -227,7 +221,7 @@ final class GameMenu {
 
     private View switchRow(String label, boolean on, java.util.function.Consumer<Boolean> change) {
         MaterialCardView card = new MaterialCardView(a, null, com.google.android.material.R.attr.materialCardViewFilledStyle);
-        card.setCardBackgroundColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurfaceVariant, Color.GRAY));
+        card.setCardBackgroundColor(Ui.COLOR_SURFACE);
         card.setRadius(Ui.dp(a, 16));
 
         LinearLayout row = new LinearLayout(a);
@@ -236,7 +230,8 @@ final class GameMenu {
         
         TextView t = new TextView(a);
         t.setText(label);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+        t.setTextSize(15);
+        t.setTextColor(Ui.COLOR_TEXT);
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         
         MaterialSwitch s = new MaterialSwitch(a);
@@ -259,12 +254,12 @@ final class GameMenu {
         
         TextView t = new TextView(a);
         t.setText(label);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
-        t.setTextColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY));
+        t.setTextSize(14);
+        t.setTextColor(Ui.COLOR_TEXT_DIM);
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         
         value.setSingleLine(true);
-        value.setTextColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurface, Color.WHITE));
+        value.setTextColor(Ui.COLOR_TEXT);
         row.addView(value);
         return row;
     }
@@ -294,7 +289,7 @@ final class GameMenu {
         hz.setText(String.format(java.util.Locale.US, "%.0f Hz", a.getWindowManager().getDefaultDisplay().getRefreshRate()));
         
         MaterialCardView infoCard = new MaterialCardView(a, null, com.google.android.material.R.attr.materialCardViewFilledStyle);
-        infoCard.setCardBackgroundColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurfaceVariant, Color.GRAY));
+        infoCard.setCardBackgroundColor(Ui.COLOR_SURFACE);
         infoCard.setRadius(Ui.dp(a, 16));
         
         LinearLayout info = column();
@@ -307,21 +302,44 @@ final class GameMenu {
         lp.setMargins(0, Ui.dp(a, 8), 0, Ui.dp(a, 16));
         l.addView(infoCard, lp);
         
-        // تم التعديل هنا ليتحكم في الـ HUD الجديد (FPS & RAM)
         l.addView(switchRow("Show HUD (FPS & RAM)", a.hudShown(), a::showHud));
-        
-        l.addView(note("You can drag the HUD anywhere on the screen. Double-tap the HUD to change its orientation (Horizontal/Vertical)."));
-        l.addView(note("The display scale is set in Settings (it applies when Wine starts)."));
+        l.addView(note("You can drag the HUD anywhere on the screen. Double-tap the HUD to change its orientation."));
         refreshInfo();
         return scroll(l);
     }
 
+    // --- صفحة الإدخال الجديدة (تحتوي على قوائم التحكم شكلياً) ---
     private View inputPage() {
         LinearLayout l = column();
         l.addView(title("Input"));
-        l.addView(switchRow("Keyboard opens when a text field is tapped", a.autoKeyboard(), a::setAutoKeyboard));
+
+        // قائمة منسدلة لاختيار نوع التحكم (مثل الصورة)
+        TextView label = new TextView(a);
+        label.setText("Control Mode");
+        label.setTextColor(Ui.COLOR_TEXT_DIM);
+        label.setTextSize(13);
+        label.setPadding(Ui.dp(a,4), 0, 0, Ui.dp(a,8));
+        l.addView(label);
+
+        Spinner spinner = new Spinner(a);
+        String[] modes = {"-- Disabled --", "PC Gamepad", "RTS", "Virtual Gamepad"};
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(a, android.R.layout.simple_spinner_item, modes);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        spinner.setBackgroundColor(Ui.COLOR_SURFACE);
+        
+        LinearLayout.LayoutParams spinnerLp = new LinearLayout.LayoutParams(-1, Ui.dp(a, 50));
+        spinnerLp.setMargins(0, 0, 0, Ui.dp(a, 16));
+        l.addView(spinner, spinnerLp);
+
+        l.addView(switchRow("Show Touchscreen Controls", false, b -> {}));
+        l.addView(switchRow("Enable Haptic Feedback", false, b -> {}));
+        
+        l.addView(title("Keyboard"));
+        l.addView(switchRow("Auto-open on text field tap", a.autoKeyboard(), a::setAutoKeyboard));
         l.addView(button(Ui.OUTLINED, "Show / hide keyboard", () -> { close(); a.toggleKeyboard(); }));
-        l.addView(note("Touch is sent to Wine as it is: tap to click, drag to move or select."));
+        
+        l.addView(note("Note: Visual layout only. Mapping gamepad buttons requires native C++ touch injection."));
         return scroll(l);
     }
 
@@ -346,13 +364,13 @@ final class GameMenu {
         l.addView(st);
         
         logText = new TextView(a);
-        logText.setTextColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY));
+        logText.setTextColor(Ui.COLOR_TEXT_DIM);
         logText.setTextSize(10);
         logText.setTypeface(Typeface.MONOSPACE);
         logText.setPadding(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12));
         
         logScroll = new ScrollView(a);
-        logScroll.setBackground(createRoundDrawable(MaterialColors.getColor(a, com.google.android.material.R.attr.colorSurfaceVariant, Color.DKGRAY), 12));
+        logScroll.setBackground(createRoundDrawable(Ui.COLOR_SURFACE, 12));
         logScroll.addView(logText);
         l.addView(logScroll, new LinearLayout.LayoutParams(-1, 0, 1));
         return l;
@@ -364,8 +382,8 @@ final class GameMenu {
         l.addView(note("Stops Wine and closes this screen. Unsaved work in Windows programs is lost."));
         
         MaterialButton stop = (MaterialButton) button(Ui.FILLED, "Stop Wine and exit", a::exitWine);
-        stop.setBackgroundTintList(ColorStateList.valueOf(MaterialColors.getColor(a, com.google.android.material.R.attr.colorErrorContainer, Color.RED)));
-        stop.setTextColor(MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnErrorContainer, Color.BLACK));
+        stop.setBackgroundTintList(ColorStateList.valueOf(0xFFF2B8B5)); // لون خطأ Material 3
+        stop.setTextColor(0xFF601410);
         l.addView(stop);
         
         l.addView(button(Ui.OUTLINED, "Cancel", () -> select(0)));
