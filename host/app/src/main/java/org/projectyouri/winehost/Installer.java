@@ -33,17 +33,32 @@ final class Installer {
         // the download is complete: remove the previous version so no stale files survive (the prefix is elsewhere)
         Dev.deleteTree(new File(files, "winedroid-" + abi()));
         extractTarXz(archive, files, null);
+        // the tree was replaced: put FEX back from its own copy, so updating Wine never loses it
+        if (arm64() && new File(files, "components/fex").exists()) applyFex(files);
     }
 
     /** FEX (arm64 only): pe/*.dll and unix/*.so go next to Wine's own modules. */
     static void installFex(File files) throws Exception {
         if (!arm64()) throw new IllegalStateException("FEX is arm64 only");
-        final File pe = new File(root(files), "lib/wine/aarch64-windows"), unix = new File(root(files), "lib/wine/aarch64-unix");
-        extractTarXz(fetch(files, ORG + "youri-FEX/releases/latest/download/fex-arm64.tar.xz"), files, name -> {
-            if (name.startsWith("pe/")) return new File(pe, name.substring(3));
-            if (name.startsWith("unix/")) return new File(unix, name.substring(5));
-            return null;
-        });
+        final File keep = new File(files, "components/fex");
+        File archive = fetch(files, ORG + "youri-FEX/releases/latest/download/fex-arm64.tar.xz");
+        Dev.deleteTree(keep);
+        extractTarXz(archive, files, name -> (name.startsWith("pe/") || name.startsWith("unix/")) ? new File(keep, name) : null);
+        applyFex(files);
+    }
+
+    /** Copies the kept FEX files (components/fex/pe and unix) into Wine's module folders. */
+    static void applyFex(File files) throws Exception {
+        File keep = new File(files, "components/fex"), r = root(files);
+        copyDir(new File(keep, "pe"), new File(r, "lib/wine/aarch64-windows"));
+        copyDir(new File(keep, "unix"), new File(r, "lib/wine/aarch64-unix"));
+    }
+
+    private static void copyDir(File from, File to) throws Exception {
+        File[] l = from.listFiles();
+        if (l == null) return;
+        to.mkdirs();
+        for (File f : l) if (f.isFile()) try (InputStream in = new java.io.FileInputStream(f)) { copy(in, new File(to, f.getName())); }
     }
 
     /** DXVK: kept in files/components/dxvk/, copied into a prefix when it is created. */
