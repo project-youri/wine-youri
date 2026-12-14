@@ -1,12 +1,15 @@
 package org.projectyouri.winehost;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
@@ -19,22 +22,30 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Callable;
 
 public class MainActivity extends Activity {
     private TextView log, runLog, busyText, status;
     private CircularProgressIndicator ring;
     private View busy;
+    private LinearLayout gamesListContainer; // حاوية قائمة الألعاب
+    private static final int PICK_FOLDER_REQUEST_CODE = 1001;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
 
-        // --- طلب صلاحية التخزين الكاملة ---
+        // طلب صلاحية التخزين الكاملة
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Environment.isExternalStorageManager()) {
                 Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
@@ -51,6 +62,7 @@ public class MainActivity extends Activity {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         status = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        
         content.addView(Ui.card(this, "Winedroid", status,
                 Ui.row(this, Ui.button(this, Ui.FILLED, "Download / update", v -> installWinedroid()),
                         Ui.button(this, Ui.TONAL, "FEX, Zink, DXVK", v -> installComponents()))));
@@ -59,9 +71,15 @@ public class MainActivity extends Activity {
                 Ui.row(this, Ui.button(this, Ui.FILLED, "notepad", v -> launch("notepad", "")),
                         Ui.button(this, Ui.TONAL, "winemine", v -> launch("winemine", ""))),
                 Ui.row(this, Ui.button(this, Ui.OUTLINED, "Custom", v -> { Prefs p = new Prefs(this); launch(p.program(), p.args()); }),
-                        // --- الزر الجديد لاختيار لعبة من مجلد التنزيلات ---
-                        Ui.button(this, Ui.FILLED, "Games (Downloads)", v -> showDownloadedGames())), 
+                        Ui.button(this, Ui.FILLED, "Select Game Folder", v -> pickGameFolder())), 
                 Ui.row(this, Ui.button(this, Ui.TEXT, "Stop Wine", v -> { Dev.stopWine(this); say("Wine stopped"); }))));
+
+        // قسم قائمة الألعاب الجديد
+        gamesListContainer = new LinearLayout(this);
+        gamesListContainer.setOrientation(LinearLayout.VERTICAL);
+        gamesListContainer.setPadding(0, Ui.dp(this, 8), 0, 0);
+        content.addView(Ui.card(this, "My Games", gamesListContainer));
+        refreshGamesList(); // تحميل الألعاب المحفوظة مسبقاً
 
         log = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
         runLog = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
@@ -87,44 +105,171 @@ public class MainActivity extends Activity {
         say("ABI: " + Installer.abi() + "\nFiles: " + getFilesDir());
     }
 
-    // --- الدالة المسؤولة عن البحث عن الألعاب في مجلد التنزيلات ---
-    private void showDownloadedGames() {
+    // --- دوال إدارة قائمة الألعاب (حفظ، عرض، حذف) ---
+    
+    private void addGameToPrefs(String path) {
+        SharedPreferences prefs = getSharedPreferences("games", MODE_PRIVATE);
+        String json = prefs.getString("list", "[]");
+        try {
+            JSONArray array = new JSONArray(json);
+            boolean exists = false;
+            for (int i = 0; i < array.length(); i++) {
+                if (array.getString(i).equals(path)) { exists = true; break; }
+            }
+            if (!exists) {
+                array.put(path);
+                prefs.edit().putString("list", array.toString()).apply();
+                say("Game added to list.");
+                refreshGamesList();
+            } else {
+                say("Game is already in the list.");
+            }
+        } catch (JSONException e) { e.printStackTrace(); }
+    }
+
+    private void refreshGamesList() {
+        gamesListContainer.removeAllViews();
+        SharedPreferences prefs = getSharedPreferences("games", MODE_PRIVATE);
+        String json = prefs.getString("list", "[]");
+        try {
+            JSONArray array = new JSONArray(json);
+            if (array.length() == 0) {
+                TextView empty = Ui.text(this, "No games added yet. Click 'Select Game Folder'", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+                gamesListContainer.addView(empty);
+                return;
+            }
+            for (int i = 0; i < array.length(); i++) {
+                String path = array.getString(i);
+                File f = new File(path);
+                String name = f.getName();
+                
+                MaterialButton btn = Ui.button(this, Ui.TONAL, name, v -> launch(path, ""));
+                btn.setSingleLine(true);
+                
+                // إضافة خيار الحذف عند الضغط المطول
+                btn.setOnLongClickListener(v -> {
+                    new MaterialAlertDialogBuilder(this)
+                        .setTitle("Remove Game")
+                        .setMessage("Do you want to remove " + name + " from the list?")
+                        .setPositiveButton("Yes", (d, w) -> removeGame(path))
+                        .setNegativeButton("No", null)
+                        .show();
+                    return true;
+                });
+                
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+                lp.setMargins(0, 0, 0, Ui.dp(this, 8));
+                gamesListContainer.addView(btn, lp);
+            }
+        } catch (JSONException e) { e.printStackTrace(); }
+    }
+
+    private void removeGame(String path) {
+        SharedPreferences prefs = getSharedPreferences("games", MODE_PRIVATE);
+        String json = prefs.getString("list", "[]");
+        try {
+            JSONArray array = new JSONArray(json);
+            JSONArray newArray = new JSONArray();
+            for (int i = 0; i < array.length(); i++) {
+                if (!array.getString(i).equals(path)) {
+                    newArray.put(array.getString(i));
+                }
+            }
+            prefs.edit().putString("list", newArray.toString()).apply();
+            refreshGamesList();
+        } catch (JSONException e) { e.printStackTrace(); }
+    }
+
+    // --- دوال اختيار المجلد والبحث ---
+
+    private void pickGameFolder() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
-            say("Please grant 'All files access' permission first from Settings.");
+            say("Please grant 'All files access' permission first.");
             return;
         }
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        startActivityForResult(intent, PICK_FOLDER_REQUEST_CODE);
+    }
 
-        File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        if (!downloads.exists() || !downloads.isDirectory()) {
-            say("Downloads folder not found.");
-            return;
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_FOLDER_REQUEST_CODE && resultCode == RESULT_OK) {
+            if (data != null && data.getData() != null) {
+                Uri uri = data.getData();
+                String path = getPathFromUri(this, uri);
+                if (path != null) {
+                    File folder = new File(path);
+                    say("Selected folder: " + folder.getAbsolutePath());
+                    scanFolderForExe(folder);
+                } else {
+                    say("Failed to resolve folder path.");
+                }
+            }
         }
+    }
 
-        // البحث عن ملفات exe فقط
-        File[] files = downloads.listFiles((dir, name) -> name.toLowerCase().endsWith(".exe"));
+    private String getPathFromUri(Context context, Uri uri) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && DocumentsContract.isTreeUri(uri)) {
+            String documentId = DocumentsContract.getTreeDocumentId(uri);
+            String[] split = documentId.split(":");
+            if (split.length >= 2) {
+                String type = split[0];
+                String path = split[1];
+                if ("primary".equalsIgnoreCase(type)) {
+                    return Environment.getExternalStorageDirectory() + "/" + path;
+                } else {
+                    return "/storage/" + type + "/" + path;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void scanFolderForExe(File folder) {
+        List<File> exeFiles = new ArrayList<>();
+        findExeFiles(folder, exeFiles);
         
-        if (files == null || files.length == 0) {
-            say("No .exe files found in Downloads folder.");
+        if (exeFiles.isEmpty()) {
+            say("No .exe files found in the selected folder.");
             return;
         }
-
-        String[] fileNames = new String[files.length];
-        for (int i = 0; i < files.length; i++) {
-            fileNames[i] = files[i].getName();
-        }
-
-        // عرض قائمة بالألعاب التي تم العثور عليها
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Select Game from Downloads")
+        
+        if (exeFiles.size() == 1) {
+            // إذا كان هناك ملف واحد، أضفه للقائمة مباشرة
+            addGameToPrefs(exeFiles.get(0).getAbsolutePath());
+        } else {
+            // إذا كان هناك أكثر من ملف، اعرض قائمة ليختار المستخدم
+            String[] fileNames = new String[exeFiles.size()];
+            String folderPath = folder.getAbsolutePath() + "/";
+            for (int i = 0; i < exeFiles.size(); i++) {
+                fileNames[i] = exeFiles.get(i).getAbsolutePath().replace(folderPath, "");
+            }
+            
+            new MaterialAlertDialogBuilder(this)
+                .setTitle("Select Game Executable to Add")
                 .setItems(fileNames, (dialog, which) -> {
-                    String selectedPath = files[which].getAbsolutePath();
-                    say("Launching: " + fileNames[which]);
-                    // تشغيل اللعبة بإستخدام المسار الكامل
-                    launch(selectedPath, "");
+                    addGameToPrefs(exeFiles.get(which).getAbsolutePath());
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+        }
     }
+
+    private void findExeFiles(File dir, List<File> foundFiles) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            if (file.isDirectory()) {
+                findExeFiles(file, foundFiles);
+            } else if (file.getName().toLowerCase().endsWith(".exe")) {
+                foundFiles.add(file);
+            }
+        }
+    }
+
+    // --- الدوال الأصلية الخاصة بالتطبيق ---
 
     private void installWinedroid() {
         work(() -> {
