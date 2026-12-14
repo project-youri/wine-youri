@@ -1,6 +1,8 @@
 package org.projectyouri.winehost;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.InputType;
 import android.view.Gravity;
@@ -11,14 +13,21 @@ import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
-/** Small Material 3 builders, so the screens stay short. */
 final class Ui {
     static final int FILLED = R.layout.button_filled, TONAL = R.layout.button_tonal,
             OUTLINED = R.layout.button_outlined, TEXT = R.layout.button_text;
+
+    // ألوان Material 3 الداكنة القسرية
+    public static final int COLOR_BG = 0xFF141218;
+    public static final int COLOR_SURFACE = 0xFF1D1B20;
+    public static final int COLOR_CARD = 0xFF2B2930;
+    public static final int COLOR_PRIMARY = 0xFFD0BCFF;
+    public static final int COLOR_ON_PRIMARY = 0xFF381E72;
+    public static final int COLOR_TEXT = 0xFFE6E0E9;
+    public static final int COLOR_TEXT_DIM = 0xFF938F99;
 
     static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
@@ -27,15 +36,26 @@ final class Ui {
         b.setText(text);
         b.setOnClickListener(l);
         
-        // توحيد الحواف الدائرية (Material 3 Shape)
         b.setCornerRadius(dp(c, 12));
-        // توحيد الخط
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setAllCaps(false);
+        
+        if (style == FILLED) {
+            b.setBackgroundTintList(ColorStateList.valueOf(COLOR_PRIMARY));
+            b.setTextColor(COLOR_ON_PRIMARY);
+        } else if (style == TONAL) {
+            b.setBackgroundTintList(ColorStateList.valueOf(0xFF4A4458)); // Tonal dark
+            b.setTextColor(COLOR_PRIMARY);
+        } else if (style == OUTLINED) {
+            b.setTextColor(COLOR_PRIMARY);
+            b.setStrokeColor(ColorStateList.valueOf(0xFF49454F));
+            b.setStrokeWidth(dp(c, 1));
+        } else {
+            b.setTextColor(COLOR_PRIMARY);
+        }
         return b;
     }
 
-    /** Buttons side by side, same width. */
     static LinearLayout row(Context c, View... views) {
         LinearLayout r = new LinearLayout(c);
         r.setOrientation(LinearLayout.HORIZONTAL);
@@ -52,14 +72,13 @@ final class Ui {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextAppearance(appearance);
-        t.setTextColor(MaterialColors.getColor(c, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
+        t.setTextColor(COLOR_TEXT);
         return t;
     }
 
     static MaterialCardView card(Context c, String title, View... content) {
-        // بطاقة Material 3 ديناميكية
         MaterialCardView card = new MaterialCardView(c, null, com.google.android.material.R.attr.materialCardViewFilledStyle);
-        card.setCardBackgroundColor(MaterialColors.getColor(c, com.google.android.material.R.attr.colorSurfaceContainer, 0xFF282A31));
+        card.setCardBackgroundColor(COLOR_CARD); // لون داكن
         card.setRadius(dp(c, 16));
         card.setCardElevation(0);
         card.setStrokeWidth(0);
@@ -85,9 +104,11 @@ final class Ui {
     static TextInputLayout field(Context c, String hint, String value, boolean multiline) {
         TextInputLayout til = new TextInputLayout(c, null, com.google.android.material.R.attr.textInputOutlinedStyle);
         til.setHint(hint);
+        til.setBoxBackgroundColor(COLOR_SURFACE);
         
         TextInputEditText e = new TextInputEditText(til.getContext());
         e.setText(value);
+        e.setTextColor(COLOR_TEXT);
         
         if (multiline) {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
