@@ -18,7 +18,6 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
@@ -29,9 +28,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceView view;
     private View preparing;
-    private TextView status, logText;
+    private TextView status;
     private Button copyError;
-    private View panel;
+    private GameMenu menu;
+    private boolean autoKbd = true;
     private int waited;
     private TextView fps;
     private long lastFrames, lastTime;
@@ -80,14 +80,18 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
+        if (android.os.Build.VERSION.SDK_INT >= 29)   // the Back gesture must not steal the edge swipe that opens the menu
+            v.addOnLayoutChangeListener((x, l, t, r, bt, ol, ot, or, ob) -> {
+                int h = bt - t, strip = Math.min(h, Ui.dp(this, 200));
+                v.setSystemGestureExclusionRects(java.util.Collections.singletonList(
+                        new android.graphics.Rect(0, (h - strip) / 2, Ui.dp(this, 32), (h + strip) / 2)));
+            });
         FrameLayout screen = new FrameLayout(this);
         screen.addView(v);
         view = v;
         addPreparing(screen);
-        if (getIntent().getBooleanExtra("bubble", true)) addLogBubble(screen);
         addFps(screen);
-        addKeyboardButton(screen);
-        addExitButton(screen);
+        menu = new GameMenu(this, screen, getIntent().getBooleanExtra("bubble", true));
         setContentView(screen);
         v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
@@ -139,6 +143,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
     /** Touch on the SurfaceView itself: its coordinates are Surface pixels (the window has insets, e.g. a camera cutout). */
     private boolean touch(MotionEvent e) {
+        if (menu.edgeSwipe(e)) return true;   // a swipe from the left edge opens the menu, Wine does not see it
         int a = e.getActionMasked(), i = e.getActionIndex();
         int act = (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) ? 0
                 : (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) ? 1
@@ -166,7 +171,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
     private void applyKeyboard() {
         int want = Native.kbd();
-        if (want < 0 || want == lastKbd) return;
+        if (!autoKbd || want < 0 || want == lastKbd) return;
         lastKbd = want;
         android.view.inputmethod.InputMethodManager imm =
                 (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
@@ -174,7 +179,28 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         else imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
     }
 
+    boolean autoKeyboard() { return autoKbd; }
+    void setAutoKeyboard(boolean on) { autoKbd = on; }
+    boolean fpsShown() { return fps.getVisibility() == View.VISIBLE; }
+    void showFps(boolean on) { fps.setVisibility(on ? View.VISIBLE : View.GONE); }
+
+    void toggleKeyboard() {
+        android.view.inputmethod.InputMethodManager imm =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        view.requestFocus();
+        imm.toggleSoftInput(android.view.inputmethod.InputMethodManager.SHOW_FORCED, 0);
+    }
+
+    void exitWine() {
+        finishAndRemoveTask();
+        Dev.stopWine(this);
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {   // Back opens and closes the menu
+            if (e.getAction() == KeyEvent.ACTION_UP) menu.toggle();
+            return true;
+        }
         if (e.getRepeatCount() == 0 || e.getAction() == KeyEvent.ACTION_UP)
             Native.key(e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN ? 1 : 0);
         return true;
@@ -238,125 +264,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         copyError.setVisibility(View.VISIBLE);
     }
 
-    /** Draggable bubble on the side; tapping it opens the live log. */
-    /** Small round button that shows or hides the Android keyboard for Wine. */
-    private void addKeyboardButton(FrameLayout screen) {
-        int dp = (int) getResources().getDisplayMetrics().density;
-        TextView kb = new TextView(this);
-        kb.setText("KB");
-        kb.setTextColor(0xffffffff);
-        kb.setGravity(Gravity.CENTER);
-        GradientDrawable round = new GradientDrawable();
-        round.setShape(GradientDrawable.OVAL);
-        round.setColor(0xcc2d4b7b);
-        kb.setBackground(round);
-        kb.setOnClickListener(x -> {
-            android.view.inputmethod.InputMethodManager imm =
-                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-            view.requestFocus();
-            imm.toggleSoftInput(android.view.inputmethod.InputMethodManager.SHOW_FORCED, 0);
-        });
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(48 * dp, 48 * dp, Gravity.BOTTOM | Gravity.LEFT);
-        lp.setMargins(8 * dp, 0, 0, 8 * dp);
-        screen.addView(kb, lp);
-    }
-
-    /** Round red button above the keyboard button: stops Wine and closes this screen. */
-    private void addExitButton(FrameLayout screen) {
-        int dp = (int) getResources().getDisplayMetrics().density;
-        TextView x = new TextView(this);
-        x.setText("\u2715");
-        x.setTextColor(0xffffffff);
-        x.setTextSize(18);
-        x.setGravity(Gravity.CENTER);
-        GradientDrawable round = new GradientDrawable();
-        round.setShape(GradientDrawable.OVAL);
-        round.setColor(0xccc42b1c);
-        x.setBackground(round);
-        x.setOnClickListener(v -> {
-            finishAndRemoveTask();
-            Dev.stopWine(this);
-        });
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(48 * dp, 48 * dp, Gravity.BOTTOM | Gravity.LEFT);
-        lp.setMargins(8 * dp, 0, 0, 64 * dp);
-        screen.addView(x, lp);
-    }
-
-    private void addLogBubble(FrameLayout screen) {
-        int dp = (int) getResources().getDisplayMetrics().density;
-        LinearLayout p = new LinearLayout(this);
-        p.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable pbg = new GradientDrawable();
-        pbg.setColor(0xe6101014);
-        pbg.setCornerRadii(new float[] {16 * dp, 16 * dp, 0, 0, 0, 0, 16 * dp, 16 * dp});
-        p.setBackground(pbg);
-        p.setClickable(true);   // touches on the panel do not reach Wine
-        LinearLayout buttons = new LinearLayout(this);
-        // equal width, small insets: "Close" no longer wraps into "Clos e"
-        View[] bs = {button("Copy", this::copyLog),
-                button("Clear", () -> { Logs.clear(this); logText.setText(""); }),
-                button("FPS", () -> fps.setVisibility(fps.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)),
-                button("Close", () -> panel.setVisibility(View.GONE))};
-        for (View v : bs) {
-            ((com.google.android.material.button.MaterialButton) v).setInsetTop(0);
-            ((com.google.android.material.button.MaterialButton) v).setInsetBottom(0);
-            ((com.google.android.material.button.MaterialButton) v).setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1);
-            lp.setMargins(Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4));
-            buttons.addView(v, lp);
-        }
-        p.addView(buttons);
-        logText = new TextView(this);
-        logText.setTextColor(0xffdddddd);
-        logText.setTextSize(10);
-        ScrollView sv = new ScrollView(this);
-        sv.addView(logText);
-        p.addView(sv);
-        p.setVisibility(View.GONE);
-        screen.addView(panel = p, new FrameLayout.LayoutParams(
-                getResources().getDisplayMetrics().widthPixels / 2, -1, Gravity.RIGHT));
-
-        TextView bubble = new TextView(this);
-        bubble.setText("LOG");
-        bubble.setTextColor(0xffffffff);
-        bubble.setGravity(Gravity.CENTER);
-        GradientDrawable round = new GradientDrawable();
-        round.setShape(GradientDrawable.OVAL);
-        round.setColor(0xcc7b2d3b);
-        bubble.setBackground(round);
-        bubble.setOnTouchListener(new View.OnTouchListener() {
-            float dx, dy, downX, downY;
-            boolean moved;
-            @Override public boolean onTouch(View v, MotionEvent e) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                    downX = e.getRawX(); downY = e.getRawY();
-                    dx = v.getX() - downX; dy = v.getY() - downY;
-                    moved = false;
-                } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
-                    moved |= Math.hypot(e.getRawX() - downX, e.getRawY() - downY) > 8 * dp;
-                    if (moved) { v.setX(e.getRawX() + dx); v.setY(e.getRawY() + dy); }
-                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && !moved) {
-                    boolean open = panel.getVisibility() != View.VISIBLE;
-                    panel.setVisibility(open ? View.VISIBLE : View.GONE);
-                    ui.removeCallbacks(refresh);
-                    if (open) refresh.run();
-                }
-                return true;
-            }
-        });
-        screen.addView(bubble, new FrameLayout.LayoutParams(52 * dp, 52 * dp, Gravity.LEFT | Gravity.CENTER_VERTICAL));
-    }
-
-    private final Runnable refresh = new Runnable() {
-        @Override public void run() {
-            if (panel.getVisibility() != View.VISIBLE) return;
-            String now = Logs.wine(WineActivity.this);
-            if (!now.contentEquals(logText.getText())) logText.setText(now);
-            ui.postDelayed(this, 1000);
-        }
-    };
-
-    private void copyLog() {
+    void copyLog() {
         new Thread(() -> {
             String all = Logs.all(this);
             runOnUiThread(() -> Logs.copy(this, all));

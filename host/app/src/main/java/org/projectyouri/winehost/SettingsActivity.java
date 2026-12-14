@@ -66,7 +66,7 @@ public class SettingsActivity extends Activity {
         env = Ui.field(this, "Extra environment, one KEY=VALUE per line", p.env(), true);
         trace = toggle("Driver trace (verbose)", p.trace());
         fps = toggle("FPS counter", p.fps());
-        bubble = toggle("Log bubble over the Wine screen", p.bubble());
+        bubble = toggle("Menu handle on the left edge (swiping in from the edge always works)", p.bubble());
         content.addView(Ui.card(this, "Developer", debug, env, trace, fps, bubble));
 
         content.addView(Ui.card(this, "Tools",
