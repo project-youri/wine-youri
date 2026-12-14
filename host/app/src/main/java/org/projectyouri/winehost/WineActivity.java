@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -47,7 +48,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         SurfaceView v = new SurfaceView(this) {
             @Override public boolean onCheckIsTextEditor() { return true; }
             @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo out) {
-                // plain text, no suggestions or composing: every typed character goes straight to Wine
                 out.inputType = android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
                         | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
                 out.imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI;
@@ -75,12 +75,12 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         v.setFocusableInTouchMode(true);
         v.getHolder().addCallback(this);
         v.setOnTouchListener((view, e) -> touch(e));
-        if (android.os.Build.VERSION.SDK_INT >= 28) {   // draw under the camera cutout: the Surface fills the screen
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
-        if (android.os.Build.VERSION.SDK_INT >= 29)   // the Back gesture must not steal the edge swipe that opens the menu
+        if (android.os.Build.VERSION.SDK_INT >= 29)
             v.addOnLayoutChangeListener((x, l, t, r, bt, ol, ot, or, ob) -> {
                 int h = bt - t, strip = Math.min(h, Ui.dp(this, 200));
                 v.setSystemGestureExclusionRects(java.util.Collections.singletonList(
@@ -98,7 +98,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     @Override public void surfaceCreated(SurfaceHolder h) {
-        if (started) { Native.setSurface(h.getSurface()); return; }   // replaced Surface: hand it to Wine
+        if (started) { Native.setSurface(h.getSurface()); return; }
         started = true;
         String abi = Installer.abi();
         File root = new File(getFilesDir(), "winedroid-" + abi + "/" + abi);
@@ -108,15 +108,33 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         String exe = getIntent().getStringExtra("exe");
         if (exe == null || exe.isEmpty()) exe = "notepad";
         String args = getIntent().getStringExtra("args");
+        
+        // --- 1. إصلاح الصوت: إجبار Wine على استخدام AAudio ---
         String env = getIntent().getStringExtra("env");
+        String audioEnv = "WINE_AUDIO_DRIVER=aaudio\nWINE_DEFAULT_VOLUME=1.0";
+        if (env == null || env.isEmpty()) {
+            env = audioEnv;
+        } else {
+            env = env + "\n" + audioEnv;
+        }
+
         int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
         try {
-            // a full path: a bare "notepad" is not found by Wine's loader, which then runs it through
-            // start.exe as a child process, and only this process has the Surface
             String path = exe;
             if (!exe.contains(":") && !exe.contains("\\") && !exe.contains("/"))
                 path = "C:\\windows\\system32\\" + (exe.toLowerCase().endsWith(".exe") ? exe : exe + ".exe");
-            String cmd = (path.contains(" ") ? "\"" + path + "\"" : path) + (args == null || args.isEmpty() ? "" : " " + args);
+            
+            // --- 2. إصلاح الشاشة: إجبار اللعبة على العمل داخل Virtual Desktop بأبعاد الهاتف ---
+            DisplayMetrics metrics = new DisplayMetrics();
+            getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
+            int screenWidth = metrics.widthPixels;
+            int screenHeight = metrics.heightPixels;
+
+            String gamePath = (path.contains(" ") ? "\"" + path + "\"" : path) + (args == null || args.isEmpty() ? "" : " " + args);
+            
+            // نقوم بتغليف اللعبة داخل explorer /desktop لملء الشاشة
+            String cmd = "explorer /desktop=shell," + screenWidth + "x" + screenHeight + " " + gamePath;
+
             Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, getIntent().getIntExtra("scale", 100));
         } catch (Throwable t) {
             fail(android.util.Log.getStackTraceString(t));
@@ -129,7 +147,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {}
     @Override public void surfaceDestroyed(SurfaceHolder h) { if (started) Native.setSurface(null); }
 
-    /** Fullscreen like a game: no status or navigation bar until the user swipes from the edge. */
     private void immersive() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -141,14 +158,12 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         if (focus) immersive();
     }
 
-    /** Touch on the SurfaceView itself: its coordinates are Surface pixels (the window has insets, e.g. a camera cutout). */
     private boolean touch(MotionEvent e) {
-        if (menu.edgeSwipe(e)) return true;   // a swipe from the left edge opens the menu, Wine does not see it
+        if (menu.edgeSwipe(e)) return true;
         int a = e.getActionMasked(), i = e.getActionIndex();
         int act = (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) ? 0
                 : (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) ? 1
                 : a == MotionEvent.ACTION_CANCEL ? 3 : 2;
-        // Wine's screen can be smaller than the view (Display scale): map view pixels to Wine pixels
         long size = Native.displaySize();
         float sx = view.getWidth() > 0 && size != 0 ? (float) (size >> 32) / view.getWidth() : 1f;
         float sy = view.getHeight() > 0 && size != 0 ? (float) (size & 0xffffffffL) / view.getHeight() : 1f;
@@ -160,11 +175,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
     private int lastKbd = 0;
 
-    /** After a tap Wine may have focused a text field (it then has a caret): ask the driver, then show or hide the keyboard. */
     private void checkKeyboardSoon() {
         for (int delay : new int[] { 120, 400, 900 })
             ui.postDelayed(() -> {
-                Native.text(-1);   // no character: only makes the driver look at the caret
+                Native.text(-1);
                 ui.postDelayed(this::applyKeyboard, 60);
             }, delay);
     }
@@ -197,7 +211,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
-        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {   // Back opens and closes the menu
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_UP) menu.toggle();
             return true;
         }
@@ -206,7 +220,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         return true;
     }
 
-    /** Light screen over the black Surface until Wine posts its first frame. */
     private void addPreparing(FrameLayout screen) {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
@@ -230,7 +243,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         screen.addView(preparing = l);
     }
 
-    /** PixelCopy succeeds only once something was posted to the Surface. */
     private void checkWindow() {
         if (ready) return;
         String log = Logs.wine(this);
@@ -238,7 +250,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             fail(log);
             return;
         }
-        /* The SurfaceControl compositor draws in child surfaces, so PixelCopy of the view stays empty: a delivered frame is the sign */
         if (Native.frames() > 0) {
             ready = true;
             preparing.setVisibility(View.GONE);
@@ -278,7 +289,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         return b;
     }
 
-    /** Frames shown per second, counted by the display driver (software and OpenGL; Vulkan is not counted yet). */
     private void addFps(FrameLayout screen) {
         fps = new TextView(this);
         fps.setTextColor(0xff00ff66);
