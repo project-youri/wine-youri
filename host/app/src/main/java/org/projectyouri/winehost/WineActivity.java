@@ -7,7 +7,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -109,7 +108,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         if (exe == null || exe.isEmpty()) exe = "notepad";
         String args = getIntent().getStringExtra("args");
         
-        // --- 1. إصلاح الصوت: إجبار Wine على استخدام AAudio ---
+        // --- تعديل الصوت: إجبار Wine على استخدام محرك الصوت الخاص بأندرويد ---
         String env = getIntent().getStringExtra("env");
         String audioEnv = "WINE_AUDIO_DRIVER=aaudio\nWINE_DEFAULT_VOLUME=1.0";
         if (env == null || env.isEmpty()) {
@@ -117,24 +116,19 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         } else {
             env = env + "\n" + audioEnv;
         }
+        // ----------------------------------------------------------------------
 
         int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
         try {
+            // a full path: a bare "notepad" is not found by Wine's loader, which then runs it through
+            // start.exe as a child process, and only this process has the Surface
             String path = exe;
             if (!exe.contains(":") && !exe.contains("\\") && !exe.contains("/"))
                 path = "C:\\windows\\system32\\" + (exe.toLowerCase().endsWith(".exe") ? exe : exe + ".exe");
             
-            // --- 2. إصلاح الشاشة: إجبار اللعبة على العمل داخل Virtual Desktop بأبعاد الهاتف ---
-            DisplayMetrics metrics = new DisplayMetrics();
-            getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
-            int screenWidth = metrics.widthPixels;
-            int screenHeight = metrics.heightPixels;
-
-            String gamePath = (path.contains(" ") ? "\"" + path + "\"" : path) + (args == null || args.isEmpty() ? "" : " " + args);
+            // تشغيل اللعبة مباشرة بدون explorer /desktop لتجنب الانهيار
+            String cmd = (path.contains(" ") ? "\"" + path + "\"" : path) + (args == null || args.isEmpty() ? "" : " " + args);
             
-            // نقوم بتغليف اللعبة داخل explorer /desktop لملء الشاشة
-            String cmd = "explorer /desktop=shell," + screenWidth + "x" + screenHeight + " " + gamePath;
-
             Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, getIntent().getIntExtra("scale", 100));
         } catch (Throwable t) {
             fail(android.util.Log.getStackTraceString(t));
