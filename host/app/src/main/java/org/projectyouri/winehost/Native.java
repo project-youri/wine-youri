@@ -6,6 +6,7 @@ final class Native {
     static { System.loadLibrary("winehost"); }
     static native void start(Surface surface, String root, String prefix, String tmp, String exe, int hz, String env, int scale);
     static native long frames();
+    static native void setFpsLimit(int perSecond);
     static native int kbd();
     static native long displaySize();
     static native void setSurface(Surface surface);

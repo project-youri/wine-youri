@@ -19,6 +19,7 @@ extern pthread_cond_t acked;
 extern ANativeWindow *next_window; /* set by comp_set_window, one reference owned by whoever takes it */
 extern int window_gen, acked_gen;
 extern volatile long frames;
+extern volatile int fps_limit;   /* 0 = no limit, else the most frames per second sent to the system */
 
 void lock_fb(void);
 void unlock_fb(void);

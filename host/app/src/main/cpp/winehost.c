@@ -14,6 +14,8 @@
 
 #include "compositor.h"
 
+extern volatile int fps_limit;   /* compositor.c */
+
 #define TAG "winehost"
 #define LOG(...) do { __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__); fprintf(stderr, "winehost: "); fprintf(stderr, __VA_ARGS__); fputc(10, stderr); } while (0)
 
@@ -212,6 +214,13 @@ Java_org_projectyouri_winehost_Native_kbd(JNIEnv *env, jclass cls)
 }
 
 /* frames shown so far, or -1 when this Winedroid build has no counter */
+/* 0 = no limit, else the most frames per second shown */
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_setFpsLimit(JNIEnv *env, jclass cls, jint n)
+{
+    fps_limit = n > 0 ? n : 0;
+}
+
 JNIEXPORT jlong JNICALL
 Java_org_projectyouri_winehost_Native_frames(JNIEnv *env, jclass cls)
 {

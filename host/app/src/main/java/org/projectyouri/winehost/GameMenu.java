@@ -1,7 +1,8 @@
 package org.projectyouri.winehost;
 
+import android.app.ActivityManager;
+import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -9,84 +10,102 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.ArrayAdapter;
-import android.widget.Spinner;
-import android.widget.AdapterView;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.slider.Slider;
 
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The control panel over the Wine screen. Swipe in from the left edge (or tap the small handle, or press Back).
+ * A rail of icons on the left picks the page: Rendering, Screen, Input, HUD, Task Manager, Debug, and Exit at the bottom.
+ * Touches on the panel never reach Wine. Every control does something real.
+ */
 final class GameMenu {
-    private static final String[] NAMES = {"Screen", "Input", "Debug", "Exit"};
+    private static final int BG = 0xff0f1115, RAIL = 0xff0a0b0e, ROW = 0xff1a1d23, SELECTED = 0xff2a2d34, LINE = 0xff23262c,
+            TEXT = 0xffffffff, DIM = 0xff9a9ea8, GREEN = 0xff8be0a4, EXIT = 0xffff8a80, OUTLINE = 0xffd3d6dc;
+    private static final int[] ICONS = { R.drawable.ic_desktop, R.drawable.ic_gear, R.drawable.ic_mouse, R.drawable.ic_speed,
+            R.drawable.ic_pulse, R.drawable.ic_code, R.drawable.ic_power };
+    private static final int EXIT_PAGE = 6;
 
     private final WineActivity a;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final FrameLayout root;
-    private final LinearLayout card;
+    private final FrameLayout root;     // scrim + panel, hidden until opened
+    private final LinearLayout panel;
     private final FrameLayout content;
-    private final TextView[] tabs = new TextView[NAMES.length];
-    private int cardWidth;
-    private long lastFrames, lastTime;
+    private final FrameLayout[] tabs = new FrameLayout[ICONS.length];
+    private int panelWidth;
     private int page;
     private boolean open;
-    private TextView logText, frames, size;
-    private ScrollView logScroll;
 
+    // values refreshed once a second while the panel is open
+    private TextView logText, frames, size, cpu, mem, procCount;
+    private ScrollView logScroll, procScroll;
+    private LinearLayout procList;
+    private long lastFrames, lastTime, lastTicks, lastTicksTime;
+
+    // edge swipe on the Wine surface
     private boolean edge, swallow;
     private float startX;
 
     GameMenu(WineActivity activity, FrameLayout screen, boolean showHandle) {
         a = activity;
         root = new FrameLayout(a);
-        root.setBackgroundColor(0x99000000);
+        root.setBackgroundColor(0x80000000);
         root.setClickable(true);
         root.setOnClickListener(v -> close());
         root.setVisibility(View.GONE);
 
-        card = new LinearLayout(a);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setClickable(true);
-        card.setBackground(createRoundDrawable(Ui.COLOR_CARD, 24));
-        card.setClipToOutline(true);
-        card.setElevation(Ui.dp(a, 16));
-
-        card.addView(createRail(), new LinearLayout.LayoutParams(Ui.dp(a, 90), -1));
-
+        panel = new LinearLayout(a);
+        panel.setOrientation(LinearLayout.HORIZONTAL);
+        panel.setClickable(true);
+        GradientDrawable bg = round(BG, 28);
+        bg.setStroke(Ui.dp(a, 1), LINE);
+        panel.setBackground(bg);
+        panel.setClipToOutline(true);
+        panel.setElevation(Ui.dp(a, 16));
+        panel.addView(rail(), new LinearLayout.LayoutParams(Ui.dp(a, 84), -1));
+        View divider = new View(a);
+        divider.setBackgroundColor(LINE);
+        panel.addView(divider, new LinearLayout.LayoutParams(Ui.dp(a, 1), -1));
         content = new FrameLayout(a);
-        content.setPadding(Ui.dp(a, 20), Ui.dp(a, 20), Ui.dp(a, 20), Ui.dp(a, 20));
-        card.addView(content, new LinearLayout.LayoutParams(0, -1, 1));
-
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Ui.dp(a, 420), -1, Gravity.LEFT);
-        clp.setMargins(Ui.dp(a, 12), Ui.dp(a, 12), 0, Ui.dp(a, 12));
-        root.addView(card, clp);
+        content.setPadding(Ui.dp(a, 18), Ui.dp(a, 14), Ui.dp(a, 18), Ui.dp(a, 8));
+        panel.addView(content, new LinearLayout.LayoutParams(0, -1, 1));
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(Ui.dp(a, 400), -1, Gravity.LEFT);
+        plp.setMargins(Ui.dp(a, 10), Ui.dp(a, 10), 0, Ui.dp(a, 10));
+        root.addView(panel, plp);
         screen.addView(root, new FrameLayout.LayoutParams(-1, -1));
 
-        if (showHandle) {
-            screen.addView(handle(), new FrameLayout.LayoutParams(Ui.dp(a, 12), Ui.dp(a, 80), Gravity.LEFT | Gravity.CENTER_VERTICAL));
-        }
+        if (showHandle) screen.addView(handle(), new FrameLayout.LayoutParams(Ui.dp(a, 14), Ui.dp(a, 80), Gravity.LEFT | Gravity.CENTER_VERTICAL));
         select(0);
     }
 
     boolean isOpen() { return open; }
+
     void toggle() { if (open) close(); else open(); }
 
     void open() {
         if (open) return;
         open = true;
-        cardWidth = Math.min(Ui.dp(a, 440), Math.round(a.getResources().getDisplayMetrics().widthPixels * 0.6f));
-        card.getLayoutParams().width = cardWidth;
-        lastFrames = lastTime = 0;
+        // measured now, not when the Activity was created: it may still have been portrait then
+        panelWidth = Math.min(Ui.dp(a, 470), Math.round(a.getResources().getDisplayMetrics().widthPixels * 0.66f));
+        panel.getLayoutParams().width = panelWidth;
+        lastFrames = lastTime = lastTicks = lastTicksTime = 0;
         select(page);
         root.setVisibility(View.VISIBLE);
-        card.setTranslationX(-cardWidth);
-        card.animate().translationX(0).setDuration(250).start();
+        panel.setTranslationX(-panelWidth);
+        panel.animate().translationX(0).setDuration(200).start();
         root.setAlpha(0f);
-        root.animate().alpha(1f).setDuration(250).start();
+        root.animate().alpha(1f).setDuration(200).start();
         ui.post(refresh);
     }
 
@@ -94,10 +113,14 @@ final class GameMenu {
         if (!open) return;
         open = false;
         ui.removeCallbacks(refresh);
-        card.animate().translationX(-cardWidth).setDuration(200).withEndAction(() -> root.setVisibility(View.GONE)).start();
-        root.animate().alpha(0f).setDuration(200).start();
+        panel.animate().translationX(-panelWidth).setDuration(160).withEndAction(() -> root.setVisibility(View.GONE)).start();
+        root.animate().alpha(0f).setDuration(160).start();
     }
 
+    /**
+     * Called first for every touch on the Wine surface. A swipe that starts at the left edge opens the panel and is
+     * kept away from Wine, including everything up to its finger-up.
+     */
     boolean edgeSwipe(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -118,80 +141,76 @@ final class GameMenu {
         }
     }
 
-    private GradientDrawable createRoundDrawable(int color, int radiusDp) {
+    // ---- frame: handle and rail
+
+    private GradientDrawable round(int color, int dp) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
-        g.setCornerRadius(Ui.dp(a, radiusDp));
+        g.setCornerRadius(Ui.dp(a, dp));
         return g;
     }
 
+    /** Small tab on the left edge: tap or drag it to open the panel. */
     private View handle() {
         View h = new View(a);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0x66FFFFFF);
-        g.setCornerRadii(new float[] {0, 0, Ui.dp(a, 6), Ui.dp(a, 6), Ui.dp(a, 6), Ui.dp(a, 6), 0, 0});
+        g.setColor(0x66ffffff);
+        g.setCornerRadii(new float[] { 0, 0, Ui.dp(a, 7), Ui.dp(a, 7), Ui.dp(a, 7), Ui.dp(a, 7), 0, 0 });
         h.setBackground(g);
         h.setOnTouchListener((v, e) -> {
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) startX = e.getRawX();
-            else if (e.getActionMasked() == MotionEvent.ACTION_UP || (e.getActionMasked() == MotionEvent.ACTION_MOVE && e.getRawX() - startX > Ui.dp(a, 24)))
+            else if (e.getActionMasked() == MotionEvent.ACTION_UP
+                    || (e.getActionMasked() == MotionEvent.ACTION_MOVE && e.getRawX() - startX > Ui.dp(a, 24)))
                 open();
             return true;
         });
         return h;
     }
 
-    private View createRail() {
-        LinearLayout rail = new LinearLayout(a);
-        rail.setOrientation(LinearLayout.VERTICAL);
-        rail.setBackgroundColor(Ui.COLOR_SURFACE);
-        rail.setGravity(Gravity.CENTER_HORIZONTAL);
-        rail.setPadding(0, Ui.dp(a, 16), 0, Ui.dp(a, 16));
-
-        for (int i = 0; i < NAMES.length; i++) {
-            final int index = i;
-            TextView tab = new TextView(a);
-            tab.setText(NAMES[i]);
-            tab.setTextSize(13);
-            tab.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            tab.setGravity(Gravity.CENTER);
-            
-            tab.setOnClickListener(v -> select(index));
-            tabs[i] = tab;
-
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(a, 72), Ui.dp(a, 44));
-            lp.setMargins(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
-            
-            if (i == NAMES.length - 1) {
-                LinearLayout.LayoutParams spacer = new LinearLayout.LayoutParams(1, 0, 1);
-                rail.addView(new View(a), spacer);
-            }
-            rail.addView(tab, lp);
+    private View rail() {
+        LinearLayout r = new LinearLayout(a);
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setBackgroundColor(RAIL);
+        r.setGravity(Gravity.CENTER_HORIZONTAL);
+        r.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
+        for (int i = 0; i < ICONS.length; i++) {
+            final int n = i;
+            if (i == EXIT_PAGE) r.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1));
+            FrameLayout cell = new FrameLayout(a);
+            ImageView icon = new ImageView(a);
+            icon.setImageResource(ICONS[i]);
+            icon.setImageTintList(ColorStateList.valueOf(i == EXIT_PAGE ? EXIT : TEXT));
+            cell.addView(icon, new FrameLayout.LayoutParams(Ui.dp(a, 26), Ui.dp(a, 26), Gravity.CENTER));
+            cell.setOnClickListener(v -> select(n));
+            tabs[i] = cell;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(a, 56), Ui.dp(a, 48));
+            lp.setMargins(0, Ui.dp(a, 3), 0, Ui.dp(a, 3));
+            r.addView(cell, lp);
         }
-        return rail;
+        return r;
     }
 
     private void select(int n) {
         page = n;
-        for (int i = 0; i < tabs.length; i++) {
-            boolean isSelected = (i == n);
-            boolean isExit = (i == tabs.length - 1);
-            
-            TextView tab = tabs[i];
-
-            if (isSelected) {
-                tab.setBackground(createRoundDrawable(0xFF4A4458, 16));
-                tab.setTextColor(isExit ? 0xFFF2B8B5 : Ui.COLOR_PRIMARY);
-            } else {
-                tab.setBackground(null);
-                tab.setTextColor(isExit ? 0xFFF2B8B5 : Ui.COLOR_TEXT_DIM);
-            }
-        }
-        
+        for (int i = 0; i < tabs.length; i++) tabs[i].setBackground(i == n ? round(i == EXIT_PAGE ? 0x55c42b1c : SELECTED, 16) : null);
         content.removeAllViews();
         logText = null;
-        View v = n == 0 ? screenPage() : n == 1 ? inputPage() : n == 2 ? debugPage() : exitPage();
+        frames = size = cpu = mem = procCount = null;
+        procList = null;
+        View v;
+        switch (n) {
+            case 0: v = renderingPage(); break;
+            case 1: v = screenPage(); break;
+            case 2: v = inputPage(); break;
+            case 3: v = hudPage(); break;
+            case 4: v = tasksPage(); break;
+            case 5: v = debugPage(); break;
+            default: v = exitPage(); break;
+        }
         content.addView(v, new FrameLayout.LayoutParams(-1, -1));
     }
+
+    // ---- building blocks
 
     private LinearLayout column() {
         LinearLayout l = new LinearLayout(a);
@@ -199,178 +218,328 @@ final class GameMenu {
         return l;
     }
 
+    private LinearLayout.LayoutParams lp(int top, int bottom) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, Ui.dp(a, top), 0, Ui.dp(a, bottom));
+        return p;
+    }
+
     private TextView title(String s) {
         TextView t = new TextView(a);
         t.setText(s);
-        t.setTextSize(22);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setTextColor(Ui.COLOR_TEXT);
-        t.setPadding(0, 0, 0, Ui.dp(a, 16));
+        t.setTextColor(TEXT);
+        t.setTextSize(26);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(Ui.dp(a, 2), 0, 0, Ui.dp(a, 10));
+        return t;
+    }
+
+    private TextView section(String s) {
+        TextView t = new TextView(a);
+        t.setText(s);
+        t.setTextColor(DIM);
+        t.setTextSize(14);
+        t.setLetterSpacing(0.05f);
+        t.setPadding(Ui.dp(a, 2), Ui.dp(a, 12), 0, Ui.dp(a, 6));
         return t;
     }
 
     private TextView note(String s) {
         TextView t = new TextView(a);
         t.setText(s);
+        t.setTextColor(DIM);
         t.setTextSize(13);
-        t.setTextColor(Ui.COLOR_TEXT_DIM);
-        t.setPadding(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 12));
-        t.setLineSpacing(0, 1.2f);
+        t.setPadding(Ui.dp(a, 2), Ui.dp(a, 4), Ui.dp(a, 2), Ui.dp(a, 8));
         return t;
     }
 
-    private View switchRow(String label, boolean on, java.util.function.Consumer<Boolean> change) {
-        MaterialCardView card = new MaterialCardView(a, null, com.google.android.material.R.attr.materialCardViewFilledStyle);
-        card.setCardBackgroundColor(Ui.COLOR_SURFACE);
-        card.setRadius(Ui.dp(a, 16));
+    private LinearLayout card() {
+        LinearLayout c = column();
+        c.setBackground(round(ROW, 18));
+        c.setPadding(Ui.dp(a, 16), Ui.dp(a, 12), Ui.dp(a, 16), Ui.dp(a, 12));
+        return c;
+    }
 
+    private View switchRow(String label, boolean on, java.util.function.Consumer<Boolean> change) {
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(a, 16), Ui.dp(a, 12), Ui.dp(a, 16), Ui.dp(a, 12));
-        
+        row.setBackground(round(ROW, 18));
+        row.setPadding(Ui.dp(a, 18), Ui.dp(a, 12), Ui.dp(a, 14), Ui.dp(a, 12));
         TextView t = new TextView(a);
         t.setText(label);
-        t.setTextSize(15);
-        t.setTextColor(Ui.COLOR_TEXT);
+        t.setTextColor(TEXT);
+        t.setTextSize(16);
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        
         MaterialSwitch s = new MaterialSwitch(a);
+        // on: white track with a black knob; off: dark track with a grey knob
+        int[][] states = { { android.R.attr.state_checked }, {} };
+        s.setTrackTintList(new ColorStateList(states, new int[] { TEXT, 0xff2a2d34 }));
+        s.setThumbTintList(new ColorStateList(states, new int[] { 0xff000000, 0xff7d808a }));
+        s.setTrackDecorationTintList(new ColorStateList(states, new int[] { TEXT, 0xff4a4d55 }));
         s.setChecked(on);
         s.setOnCheckedChangeListener((b, c) -> change.accept(c));
         row.addView(s);
-        
-        card.addView(row);
-        
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
-        card.setLayoutParams(lp);
-        return card;
+        row.setLayoutParams(lp(5, 5));
+        return row;
+    }
+
+    private View checkBox(String label, boolean on, java.util.function.Consumer<Boolean> change) {
+        CheckBox c = new CheckBox(a);
+        c.setButtonDrawable(R.drawable.cb_box);
+        c.setText(label);
+        c.setTextColor(TEXT);
+        c.setTextSize(15);
+        c.setPadding(Ui.dp(a, 10), 0, 0, 0);
+        c.setChecked(on);
+        c.setOnCheckedChangeListener((b, v) -> change.accept(v));
+        return c;
+    }
+
+    private View checkGrid(String[] labels, boolean[] values, java.util.function.BiConsumer<Integer, Boolean> change) {
+        LinearLayout grid = column();
+        grid.setBackground(round(ROW, 18));
+        grid.setPadding(Ui.dp(a, 14), Ui.dp(a, 8), Ui.dp(a, 14), Ui.dp(a, 8));
+        for (int i = 0; i < labels.length; i += 2) {
+            LinearLayout row = new LinearLayout(a);
+            for (int j = i; j < Math.min(i + 2, labels.length); j++) {
+                final int idx = j;
+                View c = checkBox(labels[j], values[j], v -> change.accept(idx, v));
+                row.addView(c, new LinearLayout.LayoutParams(0, Ui.dp(a, 48), 1));
+            }
+            grid.addView(row);
+        }
+        grid.setLayoutParams(lp(4, 4));
+        return grid;
+    }
+
+    private MaterialButton button(String text, int textColor, int fill, Runnable r) {
+        MaterialButton b = Ui.button(a, Ui.OUTLINED, text, v -> r.run());
+        b.setTextColor(textColor);
+        b.setTextSize(17);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setMinHeight(Ui.dp(a, 54));
+        b.setCornerRadius(Ui.dp(a, 18));
+        if (fill != 0) {
+            b.setBackgroundTintList(ColorStateList.valueOf(fill));
+            b.setStrokeWidth(0);
+        } else {
+            b.setBackgroundTintList(ColorStateList.valueOf(0x00000000));
+            b.setStrokeColor(ColorStateList.valueOf(OUTLINE));
+            b.setStrokeWidth(Ui.dp(a, 1));
+        }
+        b.setLayoutParams(lp(5, 5));
+        return b;
+    }
+
+    private MaterialButton outlined(String text, Runnable r) { return button(text, TEXT, 0, r); }
+
+    private View buttonRow(MaterialButton... bs) {
+        LinearLayout row = new LinearLayout(a);
+        for (int i = 0; i < bs.length; i++) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+            p.setMargins(i == 0 ? 0 : Ui.dp(a, 6), Ui.dp(a, 5), 0, Ui.dp(a, 5));
+            row.addView(bs[i], p);
+        }
+        return row;
     }
 
     private View infoRow(String label, TextView value) {
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(a, 16), Ui.dp(a, 12), Ui.dp(a, 16), Ui.dp(a, 12));
-        
+        row.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 6));
         TextView t = new TextView(a);
         t.setText(label);
-        t.setTextSize(14);
-        t.setTextColor(Ui.COLOR_TEXT_DIM);
+        t.setTextColor(DIM);
+        t.setTextSize(15);
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        
+        value.setTextColor(TEXT);
+        value.setTextSize(15);
         value.setSingleLine(true);
-        value.setTextColor(Ui.COLOR_TEXT);
         row.addView(value);
         return row;
     }
 
-    private View button(int style, String text, Runnable r) {
-        MaterialButton b = (MaterialButton) Ui.button(a, style, text, v -> r.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
-        b.setLayoutParams(lp);
-        return b;
+    private TextView value(String s, int color) {
+        TextView t = new TextView(a);
+        t.setText(s);
+        t.setTextColor(color);
+        return t;
+    }
+
+    /** White capsule that fills up to the value, dark on the rest, with a tall white thumb: like the original panel. */
+    private View slider(float min, float max, float step, float value, java.util.function.Consumer<Float> change) {
+        Slider s = new Slider(a);
+        s.setValueFrom(min);
+        s.setValueTo(max);
+        s.setStepSize(step);
+        s.setValue(Math.max(min, Math.min(max, Math.round((value - min) / step) * step + min)));
+        s.setTrackActiveTintList(ColorStateList.valueOf(TEXT));
+        s.setTrackInactiveTintList(ColorStateList.valueOf(0xff2a2d34));
+        s.setThumbTintList(ColorStateList.valueOf(TEXT));
+        s.setHaloTintList(ColorStateList.valueOf(0x22ffffff));
+        s.setTrackHeight(Ui.dp(a, 24));
+        s.setThumbWidth(Ui.dp(a, 4));
+        s.setThumbHeight(Ui.dp(a, 44));
+        s.setLabelBehavior(com.google.android.material.slider.LabelFormatter.LABEL_GONE);
+        s.addOnChangeListener((sl, v, fromUser) -> { if (fromUser) change.accept(v); });
+        return s;
     }
 
     private View scroll(View inner) {
         ScrollView s = new ScrollView(a);
         s.setClipToPadding(false);
+        s.setPadding(0, 0, 0, Ui.dp(a, 12));
         s.addView(inner);
         return s;
+    }
+
+    // ---- pages
+
+    private View renderingPage() {
+        LinearLayout l = column();
+        l.addView(title("Rendering"));
+
+        String env = a.getIntent().getStringExtra("env");
+        String renderer = env != null && env.toLowerCase(Locale.US).contains("renderer=vulkan") ? "Vulkan"
+                : env != null && env.toLowerCase(Locale.US).contains("renderer=gl") ? "OpenGL" : "Default";
+        String status = Dev.status(a);
+        LinearLayout st = card();
+        TextView head = new TextView(a);
+        head.setText("Runtime Status");
+        head.setTextColor(TEXT);
+        head.setTextSize(17);
+        head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setPadding(0, 0, 0, Ui.dp(a, 4));
+        st.addView(head);
+        st.addView(infoRow("Renderer", value(renderer, GREEN)));
+        st.addView(infoRow("FEXCore", status.contains("FEX: yes") ? value("Installed", GREEN) : value("Not installed", DIM)));
+        st.addView(infoRow("DXVK", status.contains("DXVK: yes") ? value("Installed", GREEN) : value("Not installed", DIM)));
+        st.addView(infoRow("Zink", status.contains("Zink: yes") ? value("Installed", GREEN) : value("Not installed", DIM)));
+        l.addView(st, lp(4, 8));
+
+        LinearLayout lim = column();
+        int limit = a.fpsLimit();
+        LinearLayout head2 = new LinearLayout(a);
+        TextView lt = new TextView(a);
+        lt.setText("FPS Limit");
+        lt.setTextColor(TEXT);
+        lt.setTextSize(18);
+        lt.setTypeface(Typeface.DEFAULT_BOLD);
+        head2.addView(lt, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView lv = value(limit == 0 ? "Off" : String.valueOf(limit), DIM);
+        lv.setTextSize(15);
+        head2.addView(lv);
+        lim.addView(head2);
+        lim.addView(slider(0, 144, 1, limit, v -> {
+            int n = Math.round(v);
+            a.setFpsLimit(n);
+            lv.setText(n == 0 ? "Off" : String.valueOf(n));
+        }));
+        l.addView(lim, lp(10, 4));
+        l.addView(note("Caps how many frames per second are sent to the screen. Off means as fast as the game draws."));
+        return scroll(l);
     }
 
     private View screenPage() {
         LinearLayout l = column();
         l.addView(title("Screen"));
-        
         size = new TextView(a);
         frames = new TextView(a);
         TextView hz = new TextView(a);
-        hz.setText(String.format(java.util.Locale.US, "%.0f Hz", a.getWindowManager().getDefaultDisplay().getRefreshRate()));
-        
-        MaterialCardView infoCard = new MaterialCardView(a, null, com.google.android.material.R.attr.materialCardViewFilledStyle);
-        infoCard.setCardBackgroundColor(Ui.COLOR_SURFACE);
-        infoCard.setRadius(Ui.dp(a, 16));
-        
-        LinearLayout info = column();
+        hz.setText(String.format(Locale.US, "%.0f Hz", a.getWindowManager().getDefaultDisplay().getRefreshRate()));
+        LinearLayout info = card();
         info.addView(infoRow("Wine display", size));
-        info.addView(infoRow("FPS (drawn)", frames));
-        info.addView(infoRow("Max Refresh Rate", hz));
-        infoCard.addView(info);
-        
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, Ui.dp(a, 8), 0, Ui.dp(a, 16));
-        l.addView(infoCard, lp);
-        
-        l.addView(switchRow("Show HUD (FPS & RAM)", a.hudShown(), a::showHud));
-        l.addView(note("You can drag the HUD anywhere on the screen. Double-tap the HUD to change its orientation."));
+        info.addView(infoRow("Frames drawn per second", frames));
+        info.addView(infoRow("Screen refresh rate", hz));
+        l.addView(info, lp(4, 8));
+        l.addView(section("ORIENTATION"));
+        l.addView(buttonRow(outlined("Landscape", () -> a.setOrientationMode(0)), outlined("Portrait", () -> a.setOrientationMode(1)),
+                outlined("Auto", () -> a.setOrientationMode(2))));
+        l.addView(note("The display scale is set in the launcher's Settings and applies when Wine starts."));
         refreshInfo();
         return scroll(l);
     }
 
-    // --- صفحة الإدخال الجديدة (تحتوي على قوائم التحكم شكلياً) ---
     private View inputPage() {
         LinearLayout l = column();
         l.addView(title("Input"));
-
-        // قائمة منسدلة لاختيار نوع التحكم (مثل الصورة)
-        TextView label = new TextView(a);
-        label.setText("Control Mode");
-        label.setTextColor(Ui.COLOR_TEXT_DIM);
-        label.setTextSize(13);
-        label.setPadding(Ui.dp(a,4), 0, 0, Ui.dp(a,8));
-        l.addView(label);
-
-        Spinner spinner = new Spinner(a);
-        String[] modes = {"-- Disabled --", "PC Gamepad", "RTS", "Virtual Gamepad"};
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(a, android.R.layout.simple_spinner_item, modes);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-        spinner.setBackgroundColor(Ui.COLOR_SURFACE);
-        
-        LinearLayout.LayoutParams spinnerLp = new LinearLayout.LayoutParams(-1, Ui.dp(a, 50));
-        spinnerLp.setMargins(0, 0, 0, Ui.dp(a, 16));
-        l.addView(spinner, spinnerLp);
-
-        l.addView(switchRow("Show Touchscreen Controls", false, b -> {}));
-        l.addView(switchRow("Enable Haptic Feedback", false, b -> {}));
-        
-        l.addView(title("Keyboard"));
-        l.addView(switchRow("Auto-open on text field tap", a.autoKeyboard(), a::setAutoKeyboard));
-        l.addView(button(Ui.OUTLINED, "Show / hide keyboard", () -> { close(); a.toggleKeyboard(); }));
-        
-        l.addView(note("Note: Visual layout only. Mapping gamepad buttons requires native C++ touch injection."));
+        l.addView(switchRow("Keyboard opens on text fields", a.autoKeyboard(), a::setAutoKeyboard));
+        l.addView(switchRow("Touch haptic feedback", a.haptic, v -> a.haptic = v));
+        l.addView(outlined("Show / hide keyboard", () -> { close(); a.toggleKeyboard(); }));
+        l.addView(note("Touch goes to Wine as it is: tap to click, drag to move or select."));
         return scroll(l);
+    }
+
+    private View hudPage() {
+        LinearLayout l = column();
+        l.addView(title("HUD"));
+        l.addView(section("GENERAL"));
+        l.addView(switchRow("Enable HUD", a.hudShown(), a::showHud));
+        l.addView(section("APPEARANCE"));
+        final String[] keys = { "fps", "ram", "cpu", "bat" };
+        l.addView(checkGrid(new String[] { "FPS", "RAM", "CPU (Wine)", "Battery Temp" },
+                new boolean[] { a.hudOpt("fps", true), a.hudOpt("ram", true), a.hudOpt("cpu", false), a.hudOpt("bat", false) },
+                (i, v) -> a.setHudOpt(keys[i], v)));
+        l.addView(section("HUD SIZE"));
+        l.addView(slider(8, 24, 1, a.hudInt("size", 11), v -> a.setHudInt("size", Math.round(v))));
+        l.addView(section("HUD OPACITY"));
+        l.addView(slider(20, 100, 5, a.hudInt("opacity", 100), v -> a.setHudInt("opacity", Math.round(v))));
+        l.addView(section("ACTIONS"));
+        l.addView(outlined("Reset HUD", () -> { a.resetHud(); select(3); }));
+        l.addView(note("Drag the HUD anywhere on the screen. Double-tap it to lay the lines side by side."));
+        return scroll(l);
+    }
+
+    private View tasksPage() {
+        LinearLayout l = column();
+        l.addView(title("Task Manager"));
+        cpu = value("-", TEXT);
+        mem = value("-", TEXT);
+        LinearLayout stats = new LinearLayout(a);
+        stats.addView(statCard("CPU", cpu), new LinearLayout.LayoutParams(0, -2, 1));
+        View gap = new View(a);
+        stats.addView(gap, new LinearLayout.LayoutParams(Ui.dp(a, 10), 1));
+        stats.addView(statCard("Memory", mem), new LinearLayout.LayoutParams(0, -2, 1));
+        l.addView(stats, lp(2, 8));
+        procCount = new TextView(a);
+        procCount.setTextColor(TEXT);
+        procCount.setTextSize(17);
+        procCount.setTypeface(Typeface.DEFAULT_BOLD);
+        procCount.setPadding(Ui.dp(a, 2), Ui.dp(a, 6), 0, Ui.dp(a, 6));
+        l.addView(procCount);
+        procList = column();
+        procScroll = new ScrollView(a);
+        procScroll.addView(procList);
+        l.addView(procScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        refreshProcesses();
+        return l;
+    }
+
+    private View statCard(String label, TextView value) {
+        LinearLayout c = card();
+        TextView t = new TextView(a);
+        t.setText(label);
+        t.setTextColor(DIM);
+        t.setTextSize(14);
+        c.addView(t);
+        value.setTextSize(20);
+        value.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(value);
+        return c;
     }
 
     private View debugPage() {
         LinearLayout l = column();
         l.addView(title("Debug"));
-        
-        LinearLayout btnRow = new LinearLayout(a);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        View copyBtn = button(Ui.TONAL, "Copy", () -> a.copyLog());
-        View clearBtn = button(Ui.TONAL, "Clear", () -> { Logs.clear(a); if (logText != null) logText.setText(""); });
-        
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
-        half.setMargins(0, 0, Ui.dp(a, 8), 0);
-        copyBtn.setLayoutParams(half);
-        clearBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        btnRow.addView(copyBtn);
-        btnRow.addView(clearBtn);
-        l.addView(btnRow);
-
-        TextView st = note(Dev.status(a));
-        l.addView(st);
-        
+        l.addView(buttonRow(outlined("Copy", a::copyLog), outlined("Clear", () -> { Logs.clear(a); if (logText != null) logText.setText(""); })));
+        l.addView(note(Dev.status(a)));
         logText = new TextView(a);
-        logText.setTextColor(Ui.COLOR_TEXT_DIM);
+        logText.setTextColor(0xffdddddd);
         logText.setTextSize(10);
         logText.setTypeface(Typeface.MONOSPACE);
-        logText.setPadding(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12));
-        
+        logText.setPadding(Ui.dp(a, 10), Ui.dp(a, 8), Ui.dp(a, 10), Ui.dp(a, 8));
         logScroll = new ScrollView(a);
-        logScroll.setBackground(createRoundDrawable(Ui.COLOR_SURFACE, 12));
+        logScroll.setBackground(round(0xff08090c, 14));
         logScroll.addView(logText);
         l.addView(logScroll, new LinearLayout.LayoutParams(-1, 0, 1));
         return l;
@@ -380,15 +549,12 @@ final class GameMenu {
         LinearLayout l = column();
         l.addView(title("Exit"));
         l.addView(note("Stops Wine and closes this screen. Unsaved work in Windows programs is lost."));
-        
-        MaterialButton stop = (MaterialButton) button(Ui.FILLED, "Stop Wine and exit", a::exitWine);
-        stop.setBackgroundTintList(ColorStateList.valueOf(0xFFF2B8B5)); // لون خطأ Material 3
-        stop.setTextColor(0xFF601410);
-        l.addView(stop);
-        
-        l.addView(button(Ui.OUTLINED, "Cancel", () -> select(0)));
+        l.addView(button("Stop Wine and exit", 0xff601410, 0xfff2b8b5, a::exitWine));
+        l.addView(outlined("Cancel", () -> select(0)));
         return l;
     }
+
+    // ---- live values while the panel is open
 
     private void refreshInfo() {
         if (size != null) {
@@ -397,16 +563,80 @@ final class GameMenu {
         }
         if (frames != null) {
             long f = Native.frames(), now = android.os.SystemClock.elapsedRealtime();
-            frames.setText(lastTime == 0 || now <= lastTime ? "-" : String.format(java.util.Locale.US, "%.0f", (f - lastFrames) * 1000f / (now - lastTime)));
+            frames.setText(lastTime == 0 || now <= lastTime ? "-" : String.format(Locale.US, "%.0f", (f - lastFrames) * 1000f / (now - lastTime)));
             lastFrames = f;
             lastTime = now;
         }
+    }
+
+    private void refreshProcesses() {
+        if (procList == null) return;
+        List<Procs.P> list = Procs.list();
+        long now = android.os.SystemClock.elapsedRealtime(), ticks = Procs.totalTicks(list);
+        if (lastTicksTime != 0 && now > lastTicksTime) {
+            float pct = (ticks - lastTicks) * 10f / (now - lastTicksTime) * 100f / Runtime.getRuntime().availableProcessors();
+            cpu.setText(Math.max(0, Math.min(100, Math.round(pct))) + "%");
+        }
+        lastTicks = ticks;
+        lastTicksTime = now;
+        ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+        ((ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(mi);
+        mem.setText(String.format(Locale.US, "%.2f / %.2f GB", (mi.totalMem - mi.availMem) / 1073741824.0, mi.totalMem / 1073741824.0));
+        procCount.setText("Processes: " + list.size());
+
+        int scrollY = procScroll.getScrollY();
+        procList.removeAllViews();
+        int me = android.os.Process.myPid();
+        for (Procs.P p : list) {
+            LinearLayout row = new LinearLayout(a);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(round(ROW, 18));
+            row.setPadding(Ui.dp(a, 16), Ui.dp(a, 10), Ui.dp(a, 6), Ui.dp(a, 10));
+            LinearLayout names = column();
+            TextView n = new TextView(a);
+            n.setText(p.name);
+            n.setTextColor(TEXT);
+            n.setTextSize(16);
+            n.setTypeface(Typeface.DEFAULT_BOLD);
+            n.setSingleLine(true);
+            TextView pid = new TextView(a);
+            pid.setText("PID: " + p.pid + (p.pid == me ? "  (this screen)" : ""));
+            pid.setTextColor(DIM);
+            pid.setTextSize(13);
+            names.addView(n);
+            names.addView(pid);
+            row.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView rss = new TextView(a);
+            rss.setText(String.format(Locale.US, "%.1f MB", p.rssKb / 1024.0));
+            rss.setTextColor(TEXT);
+            rss.setTextSize(14);
+            row.addView(rss);
+            ImageView more = new ImageView(a);
+            more.setImageResource(R.drawable.ic_more);
+            more.setImageTintList(ColorStateList.valueOf(TEXT));
+            more.setPadding(Ui.dp(a, 10), Ui.dp(a, 8), Ui.dp(a, 10), Ui.dp(a, 8));
+            more.setOnClickListener(v -> {
+                PopupMenu pm = new PopupMenu(a, v);
+                pm.getMenu().add("End process");
+                pm.setOnMenuItemClickListener(it -> {
+                    if (p.pid == me) a.exitWine();
+                    else android.os.Process.killProcess(p.pid);
+                    ui.postDelayed(this::refreshProcesses, 400);
+                    return true;
+                });
+                pm.show();
+            });
+            row.addView(more, new LinearLayout.LayoutParams(Ui.dp(a, 44), Ui.dp(a, 44)));
+            procList.addView(row, lp(4, 4));
+        }
+        procScroll.post(() -> procScroll.scrollTo(0, scrollY));
     }
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             if (!open) return;
             refreshInfo();
+            if (procList != null) refreshProcesses();
             if (logText != null) {
                 String now = Logs.wine(a);
                 if (!now.contentEquals(logText.getText())) {
