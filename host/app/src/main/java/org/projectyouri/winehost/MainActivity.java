@@ -3,7 +3,11 @@ package org.projectyouri.winehost;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.MenuItem;
@@ -30,6 +34,15 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
 
+        // --- طلب صلاحية التخزين الكاملة ---
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!Environment.isExternalStorageManager()) {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+            }
+        }
+
         MaterialToolbar bar = new MaterialToolbar(this);
         bar.setTitle("Winehost");
         bar.getMenu().add("Settings").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
@@ -41,10 +54,13 @@ public class MainActivity extends Activity {
         content.addView(Ui.card(this, "Winedroid", status,
                 Ui.row(this, Ui.button(this, Ui.FILLED, "Download / update", v -> installWinedroid()),
                         Ui.button(this, Ui.TONAL, "FEX, Zink, DXVK", v -> installComponents()))));
+        
         content.addView(Ui.card(this, "Run",
                 Ui.row(this, Ui.button(this, Ui.FILLED, "notepad", v -> launch("notepad", "")),
-                        Ui.button(this, Ui.TONAL, "winemine", v -> launch("winemine", "")),
-                        Ui.button(this, Ui.OUTLINED, "Custom", v -> { Prefs p = new Prefs(this); launch(p.program(), p.args()); })),
+                        Ui.button(this, Ui.TONAL, "winemine", v -> launch("winemine", ""))),
+                Ui.row(this, Ui.button(this, Ui.OUTLINED, "Custom", v -> { Prefs p = new Prefs(this); launch(p.program(), p.args()); }),
+                        // --- الزر الجديد لاختيار لعبة من مجلد التنزيلات ---
+                        Ui.button(this, Ui.FILLED, "Games (Downloads)", v -> showDownloadedGames())), 
                 Ui.row(this, Ui.button(this, Ui.TEXT, "Stop Wine", v -> { Dev.stopWine(this); say("Wine stopped"); }))));
 
         log = Ui.text(this, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
@@ -71,6 +87,45 @@ public class MainActivity extends Activity {
         say("ABI: " + Installer.abi() + "\nFiles: " + getFilesDir());
     }
 
+    // --- الدالة المسؤولة عن البحث عن الألعاب في مجلد التنزيلات ---
+    private void showDownloadedGames() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+            say("Please grant 'All files access' permission first from Settings.");
+            return;
+        }
+
+        File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        if (!downloads.exists() || !downloads.isDirectory()) {
+            say("Downloads folder not found.");
+            return;
+        }
+
+        // البحث عن ملفات exe فقط
+        File[] files = downloads.listFiles((dir, name) -> name.toLowerCase().endsWith(".exe"));
+        
+        if (files == null || files.length == 0) {
+            say("No .exe files found in Downloads folder.");
+            return;
+        }
+
+        String[] fileNames = new String[files.length];
+        for (int i = 0; i < files.length; i++) {
+            fileNames[i] = files[i].getName();
+        }
+
+        // عرض قائمة بالألعاب التي تم العثور عليها
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Select Game from Downloads")
+                .setItems(fileNames, (dialog, which) -> {
+                    String selectedPath = files[which].getAbsolutePath();
+                    say("Launching: " + fileNames[which]);
+                    // تشغيل اللعبة بإستخدام المسار الكامل
+                    launch(selectedPath, "");
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void installWinedroid() {
         work(() -> {
             for (int i = 1; ; i++) {
@@ -87,7 +142,6 @@ public class MainActivity extends Activity {
         });
     }
 
-    // every component is a separate release; one failing does not stop the others
     private void installComponents() {
         work(() -> {
             StringBuilder errors = new StringBuilder();
@@ -118,7 +172,7 @@ public class MainActivity extends Activity {
     private void launch(String exe, String args) {
         File root = new File(getFilesDir(), "winedroid-" + Installer.abi());
         if (!root.exists()) { say("install first"); return; }
-        Logs.clear(this);   // each run starts with its own log
+        Logs.clear(this);
         runLog.setText("");
         new File(Logs.tmp(this), "window-shown").delete();
         Logs.write(new File(Logs.tmp(this), "launched"), exe);
@@ -130,7 +184,6 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         status.setText(Dev.status(this));
-        // came back from a Wine run (Wine exit()s its whole process): show why
         File launched = new File(Logs.tmp(this), "launched");
         if (!launched.exists()) return;
         launched.delete();
@@ -141,7 +194,6 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    /** Replaces (never appends) the shown run log, so it is not repeated. */
     private void showRunLog() {
         new Thread(() -> {
             String all = Logs.all(this);
@@ -152,7 +204,7 @@ public class MainActivity extends Activity {
     private View busyScreen() {
         FrameLayout scrim = new FrameLayout(this);
         scrim.setBackgroundColor(0xcc000000);
-        scrim.setClickable(true);   // blocks the buttons underneath
+        scrim.setClickable(true);
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -174,7 +226,6 @@ public class MainActivity extends Activity {
         return scrim;
     }
 
-    /** Runs a job behind the "preparing" screen; a non-null result is the error to show. */
     private void work(Callable<String> job) {
         busy.setVisibility(View.VISIBLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
