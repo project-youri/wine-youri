@@ -29,7 +29,9 @@ final class GameMenu {
     private final LinearLayout card;
     private final FrameLayout content;
     private final TextView[] tabs = new TextView[NAMES.length];
-    private final int cardWidth;
+    private int cardWidth;
+    private long lastFrames, lastTime;
+    private TextView hz;
     private int page;
     private boolean open;
     private TextView logText, frames, size;
@@ -41,9 +43,6 @@ final class GameMenu {
 
     GameMenu(WineActivity activity, FrameLayout screen, boolean showHandle) {
         a = activity;
-        int w = a.getResources().getDisplayMetrics().widthPixels;
-        cardWidth = Math.min(Ui.dp(a, 420), Math.round(w * 0.5f));
-
         root = new FrameLayout(a);
         root.setBackgroundColor(0x66000000);
         root.setClickable(true);
@@ -60,7 +59,7 @@ final class GameMenu {
         content = new FrameLayout(a);
         content.setPadding(Ui.dp(a, 16), Ui.dp(a, 12), Ui.dp(a, 16), Ui.dp(a, 12));
         card.addView(content, new LinearLayout.LayoutParams(0, -1, 1));
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(cardWidth, -1, Gravity.LEFT);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Ui.dp(a, 360), -1, Gravity.LEFT);
         clp.setMargins(Ui.dp(a, 8), Ui.dp(a, 8), 0, Ui.dp(a, 8));
         root.addView(card, clp);
         screen.addView(root, new FrameLayout.LayoutParams(-1, -1));
@@ -76,6 +75,10 @@ final class GameMenu {
     void open() {
         if (open) return;
         open = true;
+        // measured now, not when the Activity was created: it may still have been portrait then
+        cardWidth = Math.min(Ui.dp(a, 420), Math.round(a.getResources().getDisplayMetrics().widthPixels * 0.5f));
+        card.getLayoutParams().width = cardWidth;
+        lastFrames = lastTime = 0;
         select(page);
         root.setVisibility(View.VISIBLE);
         card.setTranslationX(-cardWidth);
@@ -232,6 +235,8 @@ final class GameMenu {
         t.setTextColor(DIM);
         t.setTextSize(14);
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        value.setSingleLine(true);
+        value.setPadding(Ui.dp(a, 8), 0, 0, 0);
         value.setTextColor(TEXT);
         value.setTextSize(14);
         row.addView(value);
@@ -259,10 +264,13 @@ final class GameMenu {
         l.addView(title("Screen"));
         size = new TextView(a);
         frames = new TextView(a);
+        hz = new TextView(a);
+        hz.setText(String.format(java.util.Locale.US, "%.0f Hz", a.getWindowManager().getDefaultDisplay().getRefreshRate()));
         LinearLayout info = column();
         info.setBackground(round(ROW, 16));
         info.addView(infoRow("Wine display", size));
-        info.addView(infoRow("Frames shown", frames));
+        info.addView(infoRow("Frames drawn per second", frames));
+        info.addView(infoRow("Screen refresh rate (maximum)", hz));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, Ui.dp(a, 4), 0, Ui.dp(a, 4));
         l.addView(info, lp);
@@ -318,7 +326,13 @@ final class GameMenu {
             long d = Native.displaySize();
             size.setText(d == 0 ? "-" : (d >> 32) + " x " + (d & 0xffffffffL));
         }
-        if (frames != null) frames.setText(String.valueOf(Native.frames()));
+        if (frames != null) {
+            // a rate, like the FPS counter: frames Wine drew since the last tick (an idle window draws almost none)
+            long f = Native.frames(), now = android.os.SystemClock.elapsedRealtime();
+            frames.setText(lastTime == 0 || now <= lastTime ? "-" : String.format(java.util.Locale.US, "%.0f", (f - lastFrames) * 1000f / (now - lastTime)));
+            lastFrames = f;
+            lastTime = now;
+        }
     }
 
     private final Runnable refresh = new Runnable() {
