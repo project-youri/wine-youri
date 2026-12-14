@@ -91,8 +91,26 @@ final class Installer {
         String[][] map = { { "arm64x", "aarch64-windows" }, { "x32", "i386-windows" }, { "x64", "x86_64-windows" } };
         for (String[] m : map) {
             File from = findDir(keep, m[0], 2), to = new File(r, "lib/wine/" + m[1]);
-            if (from != null && to.isDirectory()) copyDir(from, to);
+            if (from == null || !to.isDirectory()) continue;
+            // Wine's own modules are kept once, so DXVK can be switched off again
+            File save = new File(files, "components/wine-d3d/" + m[1]);
+            File[] mine = from.listFiles();
+            if (mine != null) for (File f : mine) {
+                File orig = new File(to, f.getName()), copy = new File(save, f.getName());
+                if (f.isFile() && orig.exists() && !copy.exists() && orig.length() != f.length()) {   // equal size: it is already DXVK
+                    save.mkdirs();
+                    try (InputStream in = new java.io.FileInputStream(orig)) { copy(in, copy); }
+                }
+            }
+            copyDir(from, to);
         }
+    }
+
+    /** Puts Wine's own Direct3D modules back (what DXVK replaced). */
+    static void restoreD3d(File files) throws Exception {
+        File save = new File(files, "components/wine-d3d"), r = root(files);
+        File[] dirs = save.listFiles();
+        if (dirs != null) for (File d : dirs) copyDir(d, new File(r, "lib/wine/" + d.getName()));
     }
 
     /** True when Wine's d3d11 is already DXVK's (same size as the kept one). */
