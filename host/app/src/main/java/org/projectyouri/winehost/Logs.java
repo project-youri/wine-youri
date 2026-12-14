@@ -33,9 +33,31 @@ final class Logs {
         } catch (Throwable t) { return ""; }
     }
 
+    /**
+     * The whole of wine.log made short: runs of the same line (the thread id and addresses ignored) become one line
+     * with a count, then the start and the end are kept, so a flood of trace lines cannot hide the first errors.
+     */
+    static String digest(Context c) {
+        StringBuilder out = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(new File(tmp(c), "wine.log"))))) {
+            String line, lastKey = null, last = null;
+            int n = 0;
+            while ((line = r.readLine()) != null) {
+                String key = line.replaceFirst("^[0-9a-f]{4}:", "").replaceAll("[0-9a-fA-F]{6,}", "#");
+                if (key.equals(lastKey)) { n++; continue; }
+                if (n > 0) out.append("   (same line ").append(n).append(" more times)\n");
+                out.append(line).append('\n');
+                lastKey = key; last = line; n = 0;
+            }
+            if (n > 0) out.append("   (same line ").append(n).append(" more times)\n");
+        } catch (Throwable t) { return ""; }
+        String all = out.toString();
+        return all.length() <= 24000 ? all : all.substring(0, 8000) + "\n[... middle cut ...]\n" + all.substring(all.length() - 16000);
+    }
+
     /** Runs logcat: call from a background thread. */
     static String all(Context c) {
-        StringBuilder sb = new StringBuilder("---- wine.log (tail) ----\n").append(wine(c, 16000)).append("\n---- logcat ----\n");
+        StringBuilder sb = new StringBuilder("---- wine.log (start and end, repeats folded) ----\n").append(digest(c)).append("\n---- logcat ----\n");
         try {
             String since = read(new File(tmp(c), "log-since"));
             Process p = new ProcessBuilder("logcat", "-d", since.isEmpty() ? "-t" : "-T", since.isEmpty() ? "150" : since,
