@@ -20,7 +20,6 @@ import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.materialswitch.MaterialSwitch;
-import com.google.android.material.slider.Slider;
 
 import java.util.List;
 import java.util.Locale;
@@ -33,9 +32,9 @@ import java.util.Locale;
 final class GameMenu {
     private static final int BG = 0xff0f1115, RAIL = 0xff0a0b0e, ROW = 0xff1a1d23, SELECTED = 0xff2a2d34, LINE = 0xff23262c,
             TEXT = 0xffffffff, DIM = 0xff9a9ea8, GREEN = 0xff8be0a4, EXIT = 0xffff8a80, OUTLINE = 0xffd3d6dc;
-    private static final int[] ICONS = { R.drawable.ic_desktop, R.drawable.ic_gear, R.drawable.ic_mouse, R.drawable.ic_speed,
+    private static final int[] ICONS = { R.drawable.ic_desktop, R.drawable.ic_gear, R.drawable.ic_mouse, R.drawable.ic_gamepad, R.drawable.ic_speed,
             R.drawable.ic_pulse, R.drawable.ic_code, R.drawable.ic_power };
-    private static final int EXIT_PAGE = 6;
+    private static final int EXIT_PAGE = 7;
 
     private final WineActivity a;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -48,7 +47,7 @@ final class GameMenu {
     private boolean open;
 
     // values refreshed once a second while the panel is open
-    private TextView logText, frames, size, cpu, mem, procCount;
+    private TextView logText, frames, size, cpu, gpu, mem, procCount;
     private ScrollView logScroll, procScroll;
     private LinearLayout procList;
     private long lastFrames, lastTime, lastTicks, lastTicksTime;
@@ -195,16 +194,17 @@ final class GameMenu {
         for (int i = 0; i < tabs.length; i++) tabs[i].setBackground(i == n ? round(i == EXIT_PAGE ? 0x55c42b1c : SELECTED, 16) : null);
         content.removeAllViews();
         logText = null;
-        frames = size = cpu = mem = procCount = null;
+        frames = size = cpu = gpu = mem = procCount = null;
         procList = null;
         View v;
         switch (n) {
             case 0: v = renderingPage(); break;
             case 1: v = screenPage(); break;
             case 2: v = inputPage(); break;
-            case 3: v = hudPage(); break;
-            case 4: v = tasksPage(); break;
-            case 5: v = debugPage(); break;
+            case 3: v = controlsPage(); break;
+            case 4: v = hudPage(); break;
+            case 5: v = tasksPage(); break;
+            case 6: v = debugPage(); break;
             default: v = exitPage(); break;
         }
         content.addView(v, new FrameLayout.LayoutParams(-1, -1));
@@ -315,7 +315,11 @@ final class GameMenu {
     private MaterialButton button(String text, int textColor, int fill, Runnable r) {
         MaterialButton b = Ui.button(a, Ui.OUTLINED, text, v -> r.run());
         b.setTextColor(textColor);
-        b.setTextSize(17);
+        b.setTextSize(15);
+        b.setSingleLine(true);
+        b.setInsetTop(0);
+        b.setInsetBottom(0);
+        b.setPadding(Ui.dp(a, 6), 0, Ui.dp(a, 6), 0);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setMinHeight(Ui.dp(a, 54));
         b.setCornerRadius(Ui.dp(a, 18));
@@ -366,22 +370,11 @@ final class GameMenu {
         return t;
     }
 
-    /** White capsule that fills up to the value, dark on the rest, with a tall white thumb: like the original panel. */
+    /** Two-piece pill slider in the style of the desktop app: white fill, dark track. */
     private View slider(float min, float max, float step, float value, java.util.function.Consumer<Float> change) {
-        Slider s = new Slider(a);
-        s.setValueFrom(min);
-        s.setValueTo(max);
-        s.setStepSize(step);
-        s.setValue(Math.max(min, Math.min(max, Math.round((value - min) / step) * step + min)));
-        s.setTrackActiveTintList(ColorStateList.valueOf(TEXT));
-        s.setTrackInactiveTintList(ColorStateList.valueOf(0xff2a2d34));
-        s.setThumbTintList(ColorStateList.valueOf(TEXT));
-        s.setHaloTintList(ColorStateList.valueOf(0x22ffffff));
-        s.setTrackHeight(Ui.dp(a, 24));
-        s.setThumbWidth(Ui.dp(a, 4));
-        s.setThumbHeight(Ui.dp(a, 44));
-        s.setLabelBehavior(com.google.android.material.slider.LabelFormatter.LABEL_GONE);
-        s.addOnChangeListener((sl, v, fromUser) -> { if (fromUser) change.accept(v); });
+        PillSlider s = new PillSlider(a).range(Math.round(min), Math.round(max)).colors(TEXT, 0xff2a2d34).set(Math.round(value));
+        s.listen(v -> change.accept((float) (Math.round(v / step) * step)));
+        s.setLayoutParams(lp(6, 6));
         return s;
     }
 
@@ -470,22 +463,43 @@ final class GameMenu {
         return scroll(l);
     }
 
+    private View controlsPage() {
+        LinearLayout l = column();
+        l.addView(title("Controls"));
+        l.addView(switchRow("On-screen controls", a.padOn(), a::setPadOn));
+        l.addView(section("LAYOUT"));
+        final int cur = a.padInt("preset", 0);
+        final MaterialButton[] bs = new MaterialButton[Pad.PRESETS.length];
+        for (int i = 0; i < bs.length; i++) {
+            final int n = i;
+            bs[i] = button(Pad.PRESETS[i], cur == i ? 0xff000000 : TEXT, cur == i ? TEXT : 0, () -> { a.setPadInt("preset", n); select(3); });
+            bs[i].setTextSize(15);
+            l.addView(bs[i]);
+        }
+        l.addView(section("SIZE"));
+        l.addView(slider(60, 160, 5, a.padInt("size", 100), v -> a.setPadInt("size", Math.round(v))));
+        l.addView(section("OPACITY"));
+        l.addView(slider(20, 100, 5, a.padInt("opacity", 80), v -> a.setPadInt("opacity", Math.round(v))));
+        l.addView(note("The pad sends keyboard keys to the game. Touches outside the buttons still go to the game as mouse."));
+        return scroll(l);
+    }
+
     private View hudPage() {
         LinearLayout l = column();
         l.addView(title("HUD"));
         l.addView(section("GENERAL"));
         l.addView(switchRow("Enable HUD", a.hudShown(), a::showHud));
         l.addView(section("APPEARANCE"));
-        final String[] keys = { "fps", "ram", "cpu", "bat" };
-        l.addView(checkGrid(new String[] { "FPS", "RAM", "CPU (Wine)", "Battery Temp" },
-                new boolean[] { a.hudOpt("fps", true), a.hudOpt("ram", true), a.hudOpt("cpu", false), a.hudOpt("bat", false) },
+        final String[] keys = { "fps", "ram", "cpu", "gpu", "bat" };
+        l.addView(checkGrid(new String[] { "FPS", "RAM", "CPU (Wine)", "GPU", "Battery Temp" },
+                new boolean[] { a.hudOpt("fps", true), a.hudOpt("ram", true), a.hudOpt("cpu", false), a.hudOpt("gpu", false), a.hudOpt("bat", false) },
                 (i, v) -> a.setHudOpt(keys[i], v)));
         l.addView(section("HUD SIZE"));
         l.addView(slider(8, 24, 1, a.hudInt("size", 11), v -> a.setHudInt("size", Math.round(v))));
         l.addView(section("HUD OPACITY"));
         l.addView(slider(20, 100, 5, a.hudInt("opacity", 100), v -> a.setHudInt("opacity", Math.round(v))));
         l.addView(section("ACTIONS"));
-        l.addView(outlined("Reset HUD", () -> { a.resetHud(); select(3); }));
+        l.addView(outlined("Reset HUD", () -> { a.resetHud(); select(4); }));
         l.addView(note("Drag the HUD anywhere on the screen. Double-tap it to lay the lines side by side."));
         return scroll(l);
     }
@@ -495,10 +509,14 @@ final class GameMenu {
         l.addView(title("Task Manager"));
         cpu = value("-", TEXT);
         mem = value("-", TEXT);
+        gpu = value(Gpu.text(), TEXT);
         LinearLayout stats = new LinearLayout(a);
         stats.addView(statCard("CPU", cpu), new LinearLayout.LayoutParams(0, -2, 1));
         View gap = new View(a);
         stats.addView(gap, new LinearLayout.LayoutParams(Ui.dp(a, 10), 1));
+        stats.addView(statCard("GPU", gpu), new LinearLayout.LayoutParams(0, -2, 1));
+        View gap2 = new View(a);
+        stats.addView(gap2, new LinearLayout.LayoutParams(Ui.dp(a, 10), 1));
         stats.addView(statCard("Memory", mem), new LinearLayout.LayoutParams(0, -2, 1));
         l.addView(stats, lp(2, 8));
         procCount = new TextView(a);
@@ -581,8 +599,9 @@ final class GameMenu {
         lastTicksTime = now;
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
         ((ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(mi);
-        mem.setText(String.format(Locale.US, "%.2f / %.2f GB", (mi.totalMem - mi.availMem) / 1073741824.0, mi.totalMem / 1073741824.0));
+        mem.setText(String.format(Locale.US, "%.1f/%.1f GB", (mi.totalMem - mi.availMem) / 1073741824.0, mi.totalMem / 1073741824.0));
         procCount.setText("Processes: " + list.size());
+        if (gpu != null) gpu.setText(Gpu.text());
 
         int scrollY = procScroll.getScrollY();
         procList.removeAllViews();
