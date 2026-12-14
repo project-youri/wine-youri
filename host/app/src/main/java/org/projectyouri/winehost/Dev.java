@@ -35,7 +35,7 @@ final class Dev {
         sb.append(root.exists() ? "Winedroid: installed" : "Winedroid: NOT installed");
         sb.append("   FEX: ").append(hasFex(root) ? "yes" : "no");
         sb.append("   DXVK: ").append(new File(files, "components/dxvk").exists() ? "yes" : "no");
-        sb.append("   Zink: ").append(new File(files, "components/zink").exists() ? "yes" : "no");
+        sb.append("   Zink: ").append(Installer.findFile(new File(files, "components/zink"), "libEGL_zink.so", 3) != null ? "yes" : "no");
         sb.append("   prefix: ").append(new File(files, "prefix").exists() ? "yes" : "no");
         return sb.toString();
     }
