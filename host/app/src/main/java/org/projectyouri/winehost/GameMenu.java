@@ -20,6 +20,7 @@ import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.slider.Slider;
 
 import java.util.List;
 import java.util.Locale;
@@ -377,11 +378,24 @@ final class GameMenu {
         return t;
     }
 
-    /** Two-piece pill slider in the style of the desktop app: white fill, dark track. */
+    /** White capsule that fills up to the value, dark on the rest, with a tall white thumb: like the original panel. */
     private View slider(float min, float max, float step, float value, java.util.function.Consumer<Float> change) {
-        PillSlider s = new PillSlider(a).range(Math.round(min), Math.round(max)).colors(TEXT, 0xff2a2d34).set(Math.round(value));
-        s.listen(v -> change.accept((float) (Math.round(v / step) * step)));
-        s.setLayoutParams(lp(6, 6));
+        Slider s = new Slider(a);
+        s.setValueFrom(min);
+        s.setValueTo(max);
+        s.setStepSize(step);
+        s.setValue(Math.max(min, Math.min(max, Math.round((value - min) / step) * step + min)));
+        s.setTrackActiveTintList(ColorStateList.valueOf(TEXT));
+        s.setTrackInactiveTintList(ColorStateList.valueOf(0xff2a2d34));
+        s.setThumbTintList(ColorStateList.valueOf(TEXT));
+        s.setHaloTintList(ColorStateList.valueOf(0x22ffffff));
+        s.setTickVisible(false);
+        s.setTrackHeight(Ui.dp(a, 24));
+        s.setThumbWidth(Ui.dp(a, 4));
+        s.setThumbHeight(Ui.dp(a, 44));
+        s.setLabelBehavior(com.google.android.material.slider.LabelFormatter.LABEL_GONE);
+        s.addOnChangeListener((sl, v, fromUser) -> { if (fromUser) change.accept(v); });
+        s.setLayoutParams(lp(4, 4));
         return s;
     }
 
