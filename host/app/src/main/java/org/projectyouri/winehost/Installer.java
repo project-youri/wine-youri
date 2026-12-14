@@ -71,6 +71,15 @@ final class Installer {
         applyDxvk(files);
     }
 
+    /** First file called name under dir (a few levels deep at most), or null. */
+    static File findFile(File dir, String name, int depth) {
+        File[] l = dir.listFiles();
+        if (l == null) return null;
+        for (File f : l) if (f.isFile() && f.getName().equals(name)) return f;
+        if (depth > 0) for (File f : l) if (f.isDirectory()) { File r = findFile(f, name, depth - 1); if (r != null) return r; }
+        return null;
+    }
+
     /** First folder called name under dir (two levels deep at most), or null. */
     private static File findDir(File dir, String name, int depth) {
         File[] l = dir.listFiles();

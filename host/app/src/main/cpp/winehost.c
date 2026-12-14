@@ -156,6 +156,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     snprintf(logf, sizeof(logf), "%s/wine.log", t);
     FILE *f = fopen(logf, "w"); if (f) fclose(f);
     freopen(logf, "a", stdout); freopen(logf, "a", stderr); setvbuf(stderr, NULL, _IONBF, 0);
+    if (getenv("WINEHOST_NOTE")) LOG("%s", getenv("WINEHOST_NOTE"));
     /* Zink (desktop OpenGL on Vulkan): Android's linker finds a library's own dependencies only when they are
      * already loaded, so Mesa's pieces next to WINE_EGL_LIBRARY are loaded first, deepest dependency first */
     {
