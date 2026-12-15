@@ -49,7 +49,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-
         hudPrefs = getSharedPreferences("hud", MODE_PRIVATE);
 
         String o = getIntent().getStringExtra("orientation");
@@ -58,6 +57,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();
+
         SurfaceView v = new SurfaceView(this) {
             @Override public boolean onCheckIsTextEditor() { return true; }
             @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo out) {
@@ -99,6 +99,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                 v.setSystemGestureExclusionRects(java.util.Collections.singletonList(
                         new android.graphics.Rect(0, (h - strip) / 2, Ui.dp(this, 32), (h + strip) / 2)));
             });
+
         FrameLayout screen = new FrameLayout(this);
         screen.addView(v);
         view = v;
@@ -128,7 +129,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         String env = getIntent().getStringExtra("env");
         if (env == null) env = "";
 
-        // DXVK is applied once, and again after every Wine update
+        // DXVK: restore or apply
         try {
             if (!dxvkOn()) Installer.restoreD3d(getFilesDir());
             else if (!Installer.dxvkApplied(getFilesDir())) Installer.applyDxvk(getFilesDir());
@@ -136,14 +137,39 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             android.util.Log.w("winehost", "DXVK not applied: " + e);
         }
 
-        // Zink gives Wine desktop OpenGL; make sure its dependencies are found
+        // ✅ Copy DXVK arm64x into prefix/system32 (in case reset prefix cleared it)
+        try {
+            File dxvkKeep = new File(getFilesDir(), "components/dxvk");
+            File arm64x = Installer.findFile(dxvkKeep, "dxgi.dll", 3);
+            if (arm64x != null && arm64x.getParentFile() != null) {
+                File system32 = new File(prefix, "drive_c/windows/system32");
+                if (system32.isDirectory()) {
+                    File[] files = arm64x.getParentFile().listFiles();
+                    if (files != null) for (File f : files) {
+                        if (f.isFile() && f.getName().endsWith(".dll")) {
+                            try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+                                java.io.File out = new java.io.File(system32, f.getName());
+                                try (java.io.FileOutputStream fo = new java.io.FileOutputStream(out)) {
+                                    byte[] buf = new byte[1 << 16]; int n;
+                                    while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+                                }
+                                out.setReadable(true, false);
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            android.util.Log.w("winehost", "DXVK -> system32 copy failed: " + e);
+        }
+
+        // Zink
         File zink = Installer.findFile(new File(getFilesDir(), "components/zink"), "libEGL_zink.so", 3);
         if (zink != null && zinkOn() && !env.contains("WINE_EGL_LIBRARY=")) {
             String zinkDir = zink.getParentFile().getAbsolutePath();
             env += "\nWINE_EGL_LIBRARY=" + zink.getPath();
             if (!env.contains("MESA_LOADER_DRIVER_OVERRIDE="))
                 env += "\nMESA_LOADER_DRIVER_OVERRIDE=zink";
-            // ✅ Add zink dir to LD_LIBRARY_PATH so libgallium-*.so is found
             if (env.contains("LD_LIBRARY_PATH=")) {
                 env = env.replaceAll("(?m)^LD_LIBRARY_PATH=(.*)$", "LD_LIBRARY_PATH=$1:" + zinkDir);
             } else {
@@ -151,12 +177,18 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             }
         }
 
-        // ✅ Force native DXVK modules from lib/wine/aarch64-windows
+        // ✅ WINEDLLOVERRIDES: native first, then builtin
         if (dxvkOn() && !env.contains("WINEDLLOVERRIDES=")) {
-            env += "\nWINEDLLOVERRIDES=d3d8,d3d9,d3d10core,d3d11,dxgi=n";
+            env += "\nWINEDLLOVERRIDES=d3d8,d3d9,d3d10core,d3d11,dxgi=n,b";
         }
 
-        // One line in wine.log about what was set up
+        // Debug
+        File dxgi = new File(prefix, "drive_c/windows/system32/dxgi.dll");
+        android.util.Log.d("WINEPREFIX_CHECK", "prefix=" + prefix.getAbsolutePath()
+                + " dxgi.exists=" + dxgi.exists()
+                + " dxgi.length=" + dxgi.length()
+                + " env=" + env);
+
         env += "\nWINEHOST_NOTE=dxvk " + (dxvkOn() ? "on" : "off") + ", zink switch " + (zinkOn() ? "on" : "off")
                 + ", applied " + Installer.dxvkApplied(getFilesDir())
                 + ", zink " + (zink == null ? "NOT FOUND in components/zink" : zink.getPath());
