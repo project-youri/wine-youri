@@ -413,7 +413,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                     lastTicks = ticks;
                     lastTicksTime = now;
                 } else lastTicksTime = 0;
-                if (gpuText.getVisibility() == View.VISIBLE) gpuText.setText("GPU: " + Gpu.text(this));
+                if (gpuText.getVisibility() == View.VISIBLE) gpuText.setText("GPU: " + Gpu.text(WineActivity.this));
                 if (batText.getVisibility() == View.VISIBLE) {
                     android.content.Intent bi = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
                     int t = bi == null ? -1 : bi.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1);
