@@ -16,10 +16,6 @@ import java.net.URL;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/**
- * Each component is its own release in its own repository and is installed on its own:
- * Winedroid (Wine only), FEX, Zink, DXVK. See android/HOST_API.md "Components" in youri-winedroid.
- */
 final class Installer {
     static final String ORG = "https://github.com/project-youri/";
 
@@ -27,18 +23,14 @@ final class Installer {
     static boolean arm64() { return abi().equals("arm64-v8a"); }
     static File root(File files) { return new File(files, "winedroid-" + abi() + "/" + abi()); }
 
-    /** Wine itself: extracted as is into files/winedroid-<abi>/. */
     static void installWinedroid(File files) throws Exception {
         File archive = fetch(files, ORG + "youri-winedroid/releases/latest/download/winedroid-" + abi() + ".tar.xz");
-        // the download is complete: remove the previous version so no stale files survive (the prefix is elsewhere)
         Dev.deleteTree(new File(files, "winedroid-" + abi()));
         extractTarXz(archive, files, null);
-        // the tree was replaced: put FEX back from its own copy, so updating Wine never loses it
         if (arm64() && new File(files, "components/fex").exists()) applyFex(files);
         applyDxvk(files);
     }
 
-    /** FEX (arm64 only): pe/*.dll and unix/*.so go next to Wine's own modules. */
     static void installFex(File files) throws Exception {
         if (!arm64()) throw new IllegalStateException("FEX is arm64 only");
         final File keep = new File(files, "components/fex");
@@ -48,7 +40,6 @@ final class Installer {
         applyFex(files);
     }
 
-    /** Copies the kept FEX files (components/fex/pe and unix) into Wine's module folders. */
     static void applyFex(File files) throws Exception {
         File keep = new File(files, "components/fex"), r = root(files);
         copyDir(new File(keep, "pe"), new File(r, "lib/wine/aarch64-windows"));
@@ -62,7 +53,6 @@ final class Installer {
         for (File f : l) if (f.isFile()) try (InputStream in = new java.io.FileInputStream(f)) { copy(in, new File(to, f.getName())); }
     }
 
-    /** DXVK: kept in files/components/dxvk/, copied into a prefix when it is created. */
     static void installDxvk(File files) throws Exception {
         final File d = new File(files, "components/dxvk");
         File archive = fetch(files, ORG + "youri-dxvk/releases/latest/download/dxvk-android.tar.xz");
@@ -71,7 +61,6 @@ final class Installer {
         applyDxvk(files);
     }
 
-    /** First file called name under dir (a few levels deep at most), or null. */
     static File findFile(File dir, String name, int depth) {
         File[] l = dir.listFiles();
         if (l == null) return null;
@@ -80,7 +69,6 @@ final class Installer {
         return null;
     }
 
-    /** First folder called name under dir (two levels deep at most), or null. */
     private static File findDir(File dir, String name, int depth) {
         File[] l = dir.listFiles();
         if (l == null) return null;
@@ -89,11 +77,6 @@ final class Installer {
         return null;
     }
 
-    /**
-     * DXVK replaces Wine's own Direct3D modules (d3d8, d3d9, d3d10core, d3d11, dxgi) in Wine's module folders, the way
-     * FEX is put there: Wine then loads them as its builtin Direct3D, in every prefix, with nothing to copy into a prefix.
-     * arm64x goes with the ARM64 modules, x32 with the 32-bit ones, x64 with the 64-bit ones when Wine has those.
-     */
     static void applyDxvk(File files) throws Exception {
         File keep = new File(files, "components/dxvk"), r = root(files);
         if (!keep.exists()) return;
@@ -101,36 +84,38 @@ final class Installer {
         for (String[] m : map) {
             File from = findDir(keep, m[0], 2), to = new File(r, "lib/wine/" + m[1]);
             if (from == null || !to.isDirectory()) continue;
-            // Wine's own modules are kept once, so DXVK can be switched off again
             File save = new File(files, "components/wine-d3d/" + m[1]);
             File[] mine = from.listFiles();
             if (mine != null) for (File f : mine) {
                 File orig = new File(to, f.getName()), copy = new File(save, f.getName());
-                if (f.isFile() && orig.exists() && !copy.exists() && orig.length() != f.length()) {   // equal size: it is already DXVK
+                if (f.isFile() && orig.exists() && !copy.exists() && orig.length() != f.length()) {
                     save.mkdirs();
                     try (InputStream in = new java.io.FileInputStream(orig)) { copy(in, copy); }
                 }
             }
             copyDir(from, to);
         }
+        // ✅ Also copy arm64x DXVK into prefix/drive_c/windows/system32 so Wine finds it as native
+        File arm64x = findDir(keep, "arm64x", 2);
+        File system32 = new File(files, "prefix/drive_c/windows/system32");
+        if (arm64x != null && system32.isDirectory()) {
+            copyDir(arm64x, system32);
+        }
     }
 
-    /** Puts Wine's own Direct3D modules back (what DXVK replaced). */
     static void restoreD3d(File files) throws Exception {
         File save = new File(files, "components/wine-d3d"), r = root(files);
         File[] dirs = save.listFiles();
         if (dirs != null) for (File d : dirs) copyDir(d, new File(r, "lib/wine/" + d.getName()));
     }
 
-    /** True when Wine's d3d11 is already DXVK's (same size as the kept one). */
     static boolean dxvkApplied(File files) {
         File from = findDir(new File(files, "components/dxvk"), "arm64x", 2);
-        if (from == null) return true;   // nothing to apply
+        if (from == null) return true;
         File a = new File(from, "d3d11.dll"), b = new File(root(files), "lib/wine/aarch64-windows/d3d11.dll");
         return a.exists() && b.exists() && a.length() == b.length();
     }
 
-    /** Zink: files/components/zink/, outside the Wine tree. */
     static void installZink(File files) throws Exception {
         File d = new File(files, "components/zink");
         File zip = fetch(files, ORG + "youri-zink/releases/latest/download/zink-android-arm64.zip");
@@ -155,11 +140,9 @@ final class Installer {
     interface Progress { void downloaded(long megabytes, long totalMegabytes); }
     static volatile Progress progress;
 
-    /** Unpacking: percent of the archive read so far (0..100) and the file being written. */
     interface Unpack { void unpacked(int percent, String file); }
     static volatile Unpack unpack;
 
-    /** Counts the bytes read from the archive, to know how far unpacking is. */
     private static final class Counting extends java.io.FilterInputStream {
         long read;
         Counting(InputStream in) { super(in); }
@@ -167,10 +150,6 @@ final class Installer {
         @Override public int read(byte[] b, int o, int l) throws java.io.IOException { int n = super.read(b, o, l); if (n > 0) read += n; return n; }
     }
 
-    /**
-     * Downloads to files/downloads/<name>.part and resumes where it stopped (Range + If-Range with the ETag, so a
-     * newer release never gets glued to an older half). Retries with a pause: a phone's network drops now and then.
-     */
     private static File fetch(File files, String url) throws Exception {
         File dir = new File(files, "downloads");
         dir.mkdirs();
@@ -251,7 +230,7 @@ final class Installer {
                 copy(tar, out);
             }
         } finally {
-            archive.delete();   // extracted (or broken): never keep hundreds of MB around
+            archive.delete();
         }
     }
     private Installer() {}
