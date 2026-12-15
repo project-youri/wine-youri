@@ -90,13 +90,26 @@ final class Gpu {
         return Math.max(0, Math.min(100, Math.round(f / Math.max(1f, hz) * scale * scale * 100f)));
     }
 
-    /** The real load when it can be read, otherwise "~N% est." (if the setting is on), otherwise N/A. */
+    /**
+     * Clock estimate: assumes the governor scales the clock linearly from 30 % of the top clock (idle) to the
+     * top clock (full load). A guess, the real table cannot be read.
+     */
+    static int estimateMhz(android.content.Context c) {
+        int e = estimate(c);
+        if (e < 0) return -1;
+        int max = new Prefs(c).gpuMaxMhz();
+        return Math.round(max * (0.30f + 0.70f * e / 100f));
+    }
+
+    /** What the HUD and the panel show: the real value when readable, otherwise an estimate marked "est.". */
     static String text(android.content.Context c) {
-        int v = percent();
-        if (v >= 0) return v + "%";
-        if (new Prefs(c).gpuEstimate()) {
-            int e = estimate(c);
-            if (e >= 0) return "~" + e + "% est.";
+        Prefs p = new Prefs(c);
+        boolean clock = p.gpuClock();
+        if (clock) { int f = mhz(); if (f >= 0) return f + " MHz"; }
+        else { int v = percent(); if (v >= 0) return v + "%"; }
+        if (p.gpuEstimate()) {
+            if (clock) { int m = estimateMhz(c); if (m >= 0) return "~" + m + " MHz est."; }
+            else { int e = estimate(c); if (e >= 0) return "~" + e + "% est."; }
         }
         return "N/A";
     }
