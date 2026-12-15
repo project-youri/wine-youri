@@ -50,7 +50,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
 
-        // ✅ تهيئة hudPrefs قبل أي استدعاء لـ applyPad أو applyHud
         hudPrefs = getSharedPreferences("hud", MODE_PRIVATE);
 
         String o = getIntent().getStringExtra("orientation");
@@ -128,14 +127,38 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
         String env = getIntent().getStringExtra("env");
         if (env == null) env = "";
-        // DXVK is applied once, and again after every Wine update (Installer.installWinedroid does that too)
-        try { if (!dxvkOn()) Installer.restoreD3d(getFilesDir()); else if (!Installer.dxvkApplied(getFilesDir())) Installer.applyDxvk(getFilesDir()); } catch (Exception e) { android.util.Log.w("winehost", "DXVK not applied: " + e); }
-        // Zink gives Wine desktop OpenGL (Android's own EGL has GLES only); the user's own lines win
+
+        // DXVK is applied once, and again after every Wine update
+        try {
+            if (!dxvkOn()) Installer.restoreD3d(getFilesDir());
+            else if (!Installer.dxvkApplied(getFilesDir())) Installer.applyDxvk(getFilesDir());
+        } catch (Exception e) {
+            android.util.Log.w("winehost", "DXVK not applied: " + e);
+        }
+
+        // Zink gives Wine desktop OpenGL; make sure its dependencies are found
         File zink = Installer.findFile(new File(getFilesDir(), "components/zink"), "libEGL_zink.so", 3);
-        if (zink != null && zinkOn() && !env.contains("WINE_EGL_LIBRARY="))
-            env += "\nWINE_EGL_LIBRARY=" + zink.getPath() + (env.contains("MESA_LOADER_DRIVER_OVERRIDE=") ? "" : "\nMESA_LOADER_DRIVER_OVERRIDE=zink");
-        // one line in wine.log about what was set up, to read the log by
-        env += "\nWINEHOST_NOTE=dxvk " + (dxvkOn() ? "on" : "off") + ", zink switch " + (zinkOn() ? "on" : "off") + ", applied " + Installer.dxvkApplied(getFilesDir())
+        if (zink != null && zinkOn() && !env.contains("WINE_EGL_LIBRARY=")) {
+            String zinkDir = zink.getParentFile().getAbsolutePath();
+            env += "\nWINE_EGL_LIBRARY=" + zink.getPath();
+            if (!env.contains("MESA_LOADER_DRIVER_OVERRIDE="))
+                env += "\nMESA_LOADER_DRIVER_OVERRIDE=zink";
+            // ✅ Add zink dir to LD_LIBRARY_PATH so libgallium-*.so is found
+            if (env.contains("LD_LIBRARY_PATH=")) {
+                env = env.replaceAll("(?m)^LD_LIBRARY_PATH=(.*)$", "LD_LIBRARY_PATH=$1:" + zinkDir);
+            } else {
+                env += "\nLD_LIBRARY_PATH=" + zinkDir;
+            }
+        }
+
+        // ✅ Force native DXVK modules from lib/wine/aarch64-windows
+        if (dxvkOn() && !env.contains("WINEDLLOVERRIDES=")) {
+            env += "\nWINEDLLOVERRIDES=d3d8,d3d9,d3d10core,d3d11,dxgi=n";
+        }
+
+        // One line in wine.log about what was set up
+        env += "\nWINEHOST_NOTE=dxvk " + (dxvkOn() ? "on" : "off") + ", zink switch " + (zinkOn() ? "on" : "off")
+                + ", applied " + Installer.dxvkApplied(getFilesDir())
                 + ", zink " + (zink == null ? "NOT FOUND in components/zink" : zink.getPath());
 
         int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
@@ -244,7 +267,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     int fpsLimit() { return hudPrefs.getInt("fps_limit", 0); }
     void setFpsLimit(int n) { hudPrefs.edit().putInt("fps_limit", n).apply(); Native.setFpsLimit(n); }
 
-    /** 0 landscape, 1 portrait, 2 follow the sensor */
     void setOrientationMode(int mode) {
         setRequestedOrientation(mode == 0 ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 : mode == 1 ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
@@ -271,7 +293,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         imm.toggleSoftInput(android.view.inputmethod.InputMethodManager.SHOW_FORCED, 0);
     }
 
-    /** Wine cannot be started twice in one process, so the process always goes away with the screen. */
     @Override protected void onDestroy() {
         super.onDestroy();
         android.os.Process.killProcess(android.os.Process.myPid());
@@ -392,7 +413,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         });
     }
 
-    /** Ten samples a second for the frame-rate line. */
     private final Runnable graphTick = new Runnable() {
         @Override public void run() {
             if (graph.getVisibility() == View.VISIBLE && hudContainer.getVisibility() == View.VISIBLE) {
