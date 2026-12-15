@@ -124,6 +124,22 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         else LOG("compositor failed to start");
     }
     snprintf(g_cmd, sizeof(g_cmd), "%s", e);
+    {
+        /* Windows programs expect to start in their own folder: many load their files by relative path */
+        char dir[640], *end;
+        const char *q = g_cmd;
+        int quoted = (*q == '"');
+        if (quoted) q++;
+        snprintf(dir, sizeof(dir), "%s", q);
+        end = quoted ? strchr(dir, '"') : strchr(dir, ' ');
+        if (end) *end = 0;
+        if (dir[0] == '/' && (end = strrchr(dir, '/')) && end != dir)
+        {
+            *end = 0;
+            if (chdir(dir) == 0) LOG("working folder %s", dir);
+            else LOG("cannot enter %s: %s", dir, strerror(errno));
+        }
+    }
 
     /* child processes (explorer, services, ...) are exec'd and do not inherit the dlopen()s below:
      * their linker needs the directory to resolve "libfreetype.so" by soname */
