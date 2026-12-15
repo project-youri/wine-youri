@@ -65,7 +65,7 @@ final class Installer {
     /** DXVK: kept in files/components/dxvk/, copied into a prefix when it is created. */
     static void installDxvk(File files) throws Exception {
         final File d = new File(files, "components/dxvk");
-        File archive = fetch(files, ORG + "yuri-dxvk/releases/latest/download/dxvk-android.tar.xz");
+        File archive = fetch(files, ORG + "youri-dxvk/releases/latest/download/dxvk-android.tar.xz");
         Dev.deleteTree(d);
         extractTarXz(archive, files, name -> new File(d, name));
         applyDxvk(files);
