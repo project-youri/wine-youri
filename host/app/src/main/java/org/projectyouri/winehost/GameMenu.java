@@ -533,7 +533,7 @@ final class GameMenu {
         l.addView(title("Task Manager"));
         cpu = value("-", TEXT);
         mem = value("-", TEXT);
-        gpu = value(Gpu.text(), TEXT);
+        gpu = value(Gpu.text(a), TEXT);
         LinearLayout stats = new LinearLayout(a);
         stats.addView(statCard("CPU", cpu), new LinearLayout.LayoutParams(0, -2, 1));
         View gap = new View(a);
@@ -625,7 +625,7 @@ final class GameMenu {
         ((ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(mi);
         mem.setText(String.format(Locale.US, "%.1f/%.1f GB", (mi.totalMem - mi.availMem) / 1073741824.0, mi.totalMem / 1073741824.0));
         procCount.setText("Processes: " + list.size());
-        if (gpu != null) gpu.setText(Gpu.text());
+        if (gpu != null) gpu.setText(Gpu.text(a));
 
         int scrollY = procScroll.getScrollY();
         procList.removeAllViews();

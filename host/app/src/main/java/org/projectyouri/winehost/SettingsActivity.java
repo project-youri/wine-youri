@@ -85,6 +85,10 @@ public class SettingsActivity extends Activity {
             limitText.setText("DXVK frame limit: " + (v.intValue() == 0 ? "Off" : v.intValue() + " FPS"));
         });
         content.addView(Ui.card(this, "Graphics", Ui.dim(this, "DXVK settings apply the next time a game starts."), hud, limitText, limit,
+                Ui.toggle(this, "Estimate GPU load when it cannot be read", p.gpuEstimate(), (bt, on) -> p.sp.edit().putBoolean("gpu_estimate", on).apply()),
+                Ui.dim(this, "Android blocks reading the GPU on most phones. When that happens the GPU figure is only arithmetic, not a measurement: "
+                        + "frames per second divided by the screen refresh rate, scaled by the display scale. It is shown as \"~N% est.\". "
+                        + "If the real load can be read, it is used instead and this switch does nothing."),
                 Ui.toggle(this, "DXVK log (info level)", p.dxvkLog(), (bt, on) -> p.sp.edit().putBoolean("dxvk_log", on).apply())));
 
         // Audio

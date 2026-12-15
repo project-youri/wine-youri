@@ -72,6 +72,35 @@ final class Gpu {
         return -1;
     }
 
+    private static volatile float fps = -1;
+
+    /** The HUD hands over the frames per second it measures, for the estimate below. */
+    static void setFps(float f) { fps = f; }
+
+    /**
+     * Arithmetic, not a measurement: used only when Android does not let us read the GPU.
+     * load = frames per second / screen refresh rate x (Wine display scale)^2, at most 100 %.
+     * -1 when there is no frame rate yet.
+     */
+    static int estimate(android.content.Context c) {
+        float f = fps;
+        if (f < 0) return -1;
+        float hz = ((android.view.WindowManager) c.getSystemService(android.content.Context.WINDOW_SERVICE)).getDefaultDisplay().getRefreshRate();
+        float scale = new Prefs(c).scale() / 100f;
+        return Math.max(0, Math.min(100, Math.round(f / Math.max(1f, hz) * scale * scale * 100f)));
+    }
+
+    /** The real load when it can be read, otherwise "~N% est." (if the setting is on), otherwise N/A. */
+    static String text(android.content.Context c) {
+        int v = percent();
+        if (v >= 0) return v + "%";
+        if (new Prefs(c).gpuEstimate()) {
+            int e = estimate(c);
+            if (e >= 0) return "~" + e + "% est.";
+        }
+        return "N/A";
+    }
+
     static String text() {
         int v = percent();
         if (v >= 0) return v + "%";

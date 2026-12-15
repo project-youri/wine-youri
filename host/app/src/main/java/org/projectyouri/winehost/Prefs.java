@@ -34,6 +34,8 @@ final class Prefs {
     String dxvkHud() { return sp.getString("dxvk_hud", ""); }
     /** DXVK frame limit, 0 = off. */
     int dxvkFrameRate() { return sp.getInt("dxvk_fps", 0); }
+    /** Show an estimated GPU load when the real one cannot be read. */
+    boolean gpuEstimate() { return sp.getBoolean("gpu_estimate", true); }
     boolean dxvkLog() { return sp.getBoolean("dxvk_log", false); }
     /** "windows" game arguments, saved per program. */
     String gameArgs(String exe) { return sp.getString("args:" + exe, ""); }
