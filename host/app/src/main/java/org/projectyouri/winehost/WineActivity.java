@@ -38,7 +38,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private int waited;
 
     private LinearLayout hudContainer;
-    private TextView fpsText, ramText, cpuText, gpuText, batText;
+    private TextView fpsText, ramText, cpuText, gpuText, batText, pwrText;
     private FpsGraph graph;
     private long graphFrames = -1;
     private android.content.SharedPreferences hudPrefs;
@@ -217,7 +217,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     int hudInt(String k, int def) { return hudPrefs.getInt("hud_" + k, def); }
     void setHudInt(String k, int v) { hudPrefs.edit().putInt("hud_" + k, v).apply(); applyHud(); }
     void resetHud() {
-        hudPrefs.edit().remove("hud_fps").remove("hud_ram").remove("hud_cpu").remove("hud_gpu").remove("hud_bat").remove("hud_graph").remove("hud_size").remove("hud_opacity").apply();
+        hudPrefs.edit().remove("hud_fps").remove("hud_ram").remove("hud_cpu").remove("hud_gpu").remove("hud_bat").remove("hud_graph").remove("hud_pwr").remove("hud_size").remove("hud_opacity").apply();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) hudContainer.getLayoutParams();
         lp.leftMargin = lp.topMargin = Ui.dp(this, 16);
         hudContainer.setLayoutParams(lp);
@@ -257,9 +257,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         cpuText.setVisibility(hudOpt("cpu", false) ? View.VISIBLE : View.GONE);
         gpuText.setVisibility(hudOpt("gpu", false) ? View.VISIBLE : View.GONE);
         batText.setVisibility(hudOpt("bat", false) ? View.VISIBLE : View.GONE);
+        pwrText.setVisibility(hudOpt("pwr", false) ? View.VISIBLE : View.GONE);
         graph.setVisibility(hudOpt("graph", true) ? View.VISIBLE : View.GONE);
         float size = hudInt("size", 11);
-        for (TextView t : new TextView[] { fpsText, ramText, cpuText, gpuText, batText }) t.setTextSize(size);
+        for (TextView t : new TextView[] { fpsText, ramText, cpuText, gpuText, batText, pwrText }) t.setTextSize(size);
         hudContainer.setAlpha(hudInt("opacity", 100) / 100f);
     }
 
@@ -351,6 +352,9 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         hudContainer.addView(cpuText);
         hudContainer.addView(gpuText);
         hudContainer.addView(batText);
+        pwrText = hudLine(0xFFFF6E9E);
+        pwrText.setText("PWR: --");
+        hudContainer.addView(pwrText);
 
         FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
         flp.setMargins(Ui.dp(this, 16), Ui.dp(this, 16), 0, 0);
@@ -432,6 +436,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                     lastTicksTime = now;
                 } else lastTicksTime = 0;
                 if (gpuText.getVisibility() == View.VISIBLE) gpuText.setText("GPU: " + Gpu.text(WineActivity.this));
+                if (pwrText.getVisibility() == View.VISIBLE) pwrText.setText(Power.text(WineActivity.this));
                 if (batText.getVisibility() == View.VISIBLE) {
                     android.content.Intent bi = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
                     int t = bi == null ? -1 : bi.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1);

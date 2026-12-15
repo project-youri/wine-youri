@@ -429,6 +429,9 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         status.setText(Dev.status(this));
+        // the draw at rest (nothing running), for the HUD's "above idle" figure
+        double idle = Power.charging(this) ? -1 : Power.watts(this);
+        if (idle > 0) getSharedPreferences("hud", MODE_PRIVATE).edit().putFloat("idle_watts", (float) idle).apply();
         File launched = new File(Logs.tmp(this), "launched");
         if (!launched.exists()) return;
         launched.delete();
