@@ -84,10 +84,18 @@ public class SettingsActivity extends Activity {
             p.sp.edit().putInt("dxvk_fps", v.intValue()).apply();
             limitText.setText("DXVK frame limit: " + (v.intValue() == 0 ? "Off" : v.intValue() + " FPS"));
         });
+        TextView maxText = Ui.text(this, "GPU top clock (for the estimate): " + p.gpuMaxMhz() + " MHz",
+                com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        com.google.android.material.slider.Slider maxSlider = Ui.slider(this, 200, 1200, 10, p.gpuMaxMhz(), v -> {
+            p.sp.edit().putInt("gpu_max_mhz", v.intValue()).apply();
+            maxText.setText("GPU top clock (for the estimate): " + v.intValue() + " MHz");
+        });
         content.addView(Ui.card(this, "Graphics", Ui.dim(this, "DXVK settings apply the next time a game starts."), hud, limitText, limit,
+                Ui.toggle(this, "Show GPU clock (MHz) instead of load (%)", p.gpuClock(), (bt, on) -> p.sp.edit().putBoolean("gpu_clock", on).apply()),
+                maxText, maxSlider,
                 Ui.toggle(this, "Estimate GPU load when it cannot be read", p.gpuEstimate(), (bt, on) -> p.sp.edit().putBoolean("gpu_estimate", on).apply()),
                 Ui.dim(this, "Android blocks reading the GPU on most phones. When that happens the GPU figure is only arithmetic, not a measurement: "
-                        + "frames per second divided by the screen refresh rate, scaled by the display scale. It is shown as \"~N% est.\". "
+                        + "frames per second divided by the screen refresh rate, scaled by the display scale. The clock estimate then assumes it rises linearly from 30% of the top clock to the top clock. It is shown as \"~N% est.\" or \"~N MHz est.\". "
                         + "If the real load can be read, it is used instead and this switch does nothing."),
                 Ui.toggle(this, "DXVK log (info level)", p.dxvkLog(), (bt, on) -> p.sp.edit().putBoolean("dxvk_log", on).apply())));
 
