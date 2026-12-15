@@ -48,3 +48,11 @@ Latest: commit 83416ea adds software window surfaces (`dlls/wineandroid.drv/wind
 - Startup noise removed: EGL_KHR_client_get_all_proc_addresses optional, dnsapi message quiet, /etc/machine-id silent, _r_debug silent, winebth device not installed.
 - Host: exit button (round red, above KB), quieter default WINEDEBUG (err only), shorter copied log.
 - The build for these changes has to be started by hand (winedroid.yml, Run workflow on main).
+
+## Update 2026-12-15
+- Host control panel (`GameMenu.java`, swipe from the left edge): pages Rendering, Screen, Input, Controls, HUD, Task Manager, Debug, Exit. Every control is real: FPS limit (native pacing in `sc_thread`), DXVK switch, HUD options (FPS, RAM, CPU of Wine, GPU, battery), process list with End process, live log.
+- On-screen controls (`Pad.java`): the three GameHub layouts (keyboard + stick, keyboard list, Xbox gamepad). Movement is sent as WASD, arrow keys and gamepad at the same time. The gamepad goes to `winebus.so` (`wine_android_gamepad_*`, looked up with RTLD_NOLOAD, so it works once winebus has started). Mouse buttons go through `wine_android_input_button`.
+- DXVK: `Installer.applyDxvk` copies the ARM64X/x32/x64 DLLs over Wine's own Direct3D modules in `lib/wine/<arch>-windows` (Wine's originals are kept in `components/wine-d3d`; the Rendering page switch puts them back). The DXVK build itself is not tested on a device.
+- Zink: `WineActivity` sets `WINE_EGL_LIBRARY` to `libEGL_zink.so` (found anywhere under `components/zink`) and `winehost.c` loads the Mesa libraries next to it first. The first line of wine.log (`WINEHOST_NOTE`) says what was found.
+- Open problems seen in logs: `eglChooseConfig` returns no configs (Zink not confirmed loaded), x64 games report `dxgi.dll ... not found` (the package has aarch64-windows and i386-windows only), Unity says DirectX 11 failed, Ren'Py "Invalid window", sound reaches `wineaaudio` but is not heard (needs a +aaudio log), `FORTIFY: pthread_mutex_lock called on a destroyed mutex` at exit.
+- Wine cannot start twice in one process: `WineActivity.onDestroy` kills the `:wine` process.
