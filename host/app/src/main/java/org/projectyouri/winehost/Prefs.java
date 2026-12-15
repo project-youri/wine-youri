@@ -28,8 +28,23 @@ final class Prefs {
     String orientation() { return sp.getString("orientation", "landscape"); }
     boolean trace() { return sp.getBoolean("trace", false); }
 
-    /** KEY=VALUE lines for Wine's process: WINEDEBUG first, then the user's own lines (they win). */
+    /** Adds +aaudio to WINEDEBUG so the sound driver explains itself in the log. */
+    boolean audioTrace() { return sp.getBoolean("audio_trace", false); }
+    /** DXVK's own overlay: "" (off), "fps" or "full". */
+    String dxvkHud() { return sp.getString("dxvk_hud", ""); }
+    /** DXVK frame limit, 0 = off. */
+    int dxvkFrameRate() { return sp.getInt("dxvk_fps", 0); }
+    boolean dxvkLog() { return sp.getBoolean("dxvk_log", false); }
+    /** "windows" game arguments, saved per program. */
+    String gameArgs(String exe) { return sp.getString("args:" + exe, ""); }
+    void gameArgs(String exe, String a) { sp.edit().putString("args:" + exe, a).apply(); }
+
+    /** KEY=VALUE lines for Wine's process: WINEDEBUG first, then the settings, then the user's own lines (they win). */
     String envBlock() {
-        return "WINEDEBUG=" + debug() + (trace() ? ",trace+androiddrv" : "") + "\n" + env();
+        StringBuilder b = new StringBuilder("WINEDEBUG=" + debug() + (trace() ? ",trace+androiddrv" : "") + (audioTrace() ? ",+aaudio" : "") + "\n");
+        if (!dxvkHud().isEmpty()) b.append("DXVK_HUD=").append(dxvkHud()).append('\n');
+        if (dxvkFrameRate() > 0) b.append("DXVK_FRAME_RATE=").append(dxvkFrameRate()).append('\n');
+        if (dxvkLog()) b.append("DXVK_LOG_LEVEL=info\n");
+        return b + env();
     }
 }
