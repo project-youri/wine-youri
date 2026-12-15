@@ -175,6 +175,17 @@ final class Pad extends View {
         java.util.Arrays.fill(byPointer, null);
         for (Ctl c : ctls) { c.pointer = -1; c.sx = c.sy = 0; stickKeys(c); if (c.down) press(c, false); }
         sendPad();
+        invalidate();   // the keys and stick thumbs are drawn pressed until they are repainted
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) releaseAll();
+    }
+
+    @Override protected void onVisibilityChanged(View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (visibility != VISIBLE) releaseAll();
     }
 
     private void press(Ctl c, boolean on) {

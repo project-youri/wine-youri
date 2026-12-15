@@ -514,9 +514,9 @@ final class GameMenu {
         l.addView(section("GENERAL"));
         l.addView(switchRow("Enable HUD", a.hudShown(), a::showHud));
         l.addView(section("APPEARANCE"));
-        final String[] keys = { "fps", "ram", "cpu", "gpu", "bat" };
-        l.addView(checkGrid(new String[] { "FPS", "RAM", "CPU (Wine)", "GPU", "Battery Temp" },
-                new boolean[] { a.hudOpt("fps", true), a.hudOpt("ram", true), a.hudOpt("cpu", false), a.hudOpt("gpu", false), a.hudOpt("bat", false) },
+        final String[] keys = { "fps", "graph", "ram", "cpu", "gpu", "bat" };
+        l.addView(checkGrid(new String[] { "FPS", "FPS graph", "RAM", "CPU (Wine)", "GPU", "Battery Temp" },
+                new boolean[] { a.hudOpt("fps", true), a.hudOpt("graph", true), a.hudOpt("ram", true), a.hudOpt("cpu", false), a.hudOpt("gpu", false), a.hudOpt("bat", false) },
                 (i, v) -> a.setHudOpt(keys[i], v)));
         l.addView(section("HUD SIZE"));
         l.addView(slider(8, 24, 1, a.hudInt("size", 11), v -> a.setHudInt("size", Math.round(v))));
