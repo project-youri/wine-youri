@@ -130,10 +130,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         try { if (!dxvkOn()) Installer.restoreD3d(getFilesDir()); else if (!Installer.dxvkApplied(getFilesDir())) Installer.applyDxvk(getFilesDir()); } catch (Exception e) { android.util.Log.w("winehost", "DXVK not applied: " + e); }
         // Zink gives Wine desktop OpenGL (Android's own EGL has GLES only); the user's own lines win
         File zink = Installer.findFile(new File(getFilesDir(), "components/zink"), "libEGL_zink.so", 3);
-        if (zink != null && !env.contains("WINE_EGL_LIBRARY="))
+        if (zink != null && zinkOn() && !env.contains("WINE_EGL_LIBRARY="))
             env += "\nWINE_EGL_LIBRARY=" + zink.getPath() + (env.contains("MESA_LOADER_DRIVER_OVERRIDE=") ? "" : "\nMESA_LOADER_DRIVER_OVERRIDE=zink");
         // one line in wine.log about what was set up, to read the log by
-        env += "\nWINEHOST_NOTE=dxvk " + (dxvkOn() ? "on" : "off") + ", applied " + Installer.dxvkApplied(getFilesDir())
+        env += "\nWINEHOST_NOTE=dxvk " + (dxvkOn() ? "on" : "off") + ", zink switch " + (zinkOn() ? "on" : "off") + ", applied " + Installer.dxvkApplied(getFilesDir())
                 + ", zink " + (zink == null ? "NOT FOUND in components/zink" : zink.getPath());
 
         int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
@@ -223,6 +223,9 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
     boolean dxvkOn() { return hudPrefs.getBoolean("dxvk_on", true); }
     void setDxvkOn(boolean on) { hudPrefs.edit().putBoolean("dxvk_on", on).apply(); }
+
+    boolean zinkOn() { return hudPrefs.getBoolean("zink_on", true); }
+    void setZinkOn(boolean on) { hudPrefs.edit().putBoolean("zink_on", on).apply(); }
 
     private Pad pad;
 
