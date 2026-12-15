@@ -387,8 +387,11 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             long f = Native.frames(), now = SystemClock.elapsedRealtime();
             if (f < 0) fpsText.setText("FPS: N/A");
             else {
-                if (lastTime != 0 && now > lastTime)
-                    fpsText.setText("FPS: " + (long) ((f - lastFrames) * 1000f / (now - lastTime)));
+                if (lastTime != 0 && now > lastTime) {
+                    float fpsNow = (f - lastFrames) * 1000f / (now - lastTime);
+                    Gpu.setFps(fpsNow);
+                    fpsText.setText("FPS: " + (long) fpsNow);
+                }
                 lastFrames = f;
                 lastTime = now;
             }
@@ -410,7 +413,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                     lastTicks = ticks;
                     lastTicksTime = now;
                 } else lastTicksTime = 0;
-                if (gpuText.getVisibility() == View.VISIBLE) gpuText.setText("GPU: " + Gpu.text());
+                if (gpuText.getVisibility() == View.VISIBLE) gpuText.setText("GPU: " + Gpu.text(this));
                 if (batText.getVisibility() == View.VISIBLE) {
                     android.content.Intent bi = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
                     int t = bi == null ? -1 : bi.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1);
