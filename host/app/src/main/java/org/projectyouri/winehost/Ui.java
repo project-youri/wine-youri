@@ -20,14 +20,61 @@ final class Ui {
     static final int FILLED = R.layout.button_filled, TONAL = R.layout.button_tonal,
             OUTLINED = R.layout.button_outlined, TEXT = R.layout.button_text;
 
-    // ألوان Material 3 الداكنة القسرية
-    public static final int COLOR_BG = 0xFF141218;
-    public static final int COLOR_SURFACE = 0xFF1D1B20;
-    public static final int COLOR_CARD = 0xFF2B2930;
-    public static final int COLOR_PRIMARY = 0xFFD0BCFF;
-    public static final int COLOR_ON_PRIMARY = 0xFF381E72;
-    public static final int COLOR_TEXT = 0xFFE6E0E9;
-    public static final int COLOR_TEXT_DIM = 0xFF938F99;
+    // Same palette as the in-game panel: near-black, grey cards, white accents.
+    public static final int COLOR_BG = 0xFF111316;
+    public static final int COLOR_SURFACE = 0xFF16181D;
+    public static final int COLOR_CARD = 0xFF1B1E24;
+    public static final int COLOR_CHIP = 0xFF2A2D34;
+    public static final int COLOR_PRIMARY = 0xFFFFFFFF;
+    public static final int COLOR_ON_PRIMARY = 0xFF111316;
+    public static final int COLOR_TEXT = 0xFFECEDEF;
+    public static final int COLOR_TEXT_DIM = 0xFF9096A0;
+
+    /** Dark window, status and navigation bars in the panel's colour. */
+    static void style(android.app.Activity a) {
+        a.getWindow().getDecorView().setBackgroundColor(COLOR_BG);
+        a.getWindow().setStatusBarColor(COLOR_BG);
+        a.getWindow().setNavigationBarColor(COLOR_BG);
+        a.getWindow().getDecorView().setSystemUiVisibility(0);
+    }
+
+    static com.google.android.material.materialswitch.MaterialSwitch toggle(Context c, String text, boolean on,
+                                                                          android.widget.CompoundButton.OnCheckedChangeListener l) {
+        com.google.android.material.materialswitch.MaterialSwitch s = new com.google.android.material.materialswitch.MaterialSwitch(c);
+        s.setText(text);
+        s.setTextColor(COLOR_TEXT);
+        s.setChecked(on);
+        s.setPadding(0, dp(c, 8), 0, dp(c, 8));
+        if (l != null) s.setOnCheckedChangeListener(l);
+        return s;
+    }
+
+    /** White capsule slider like the in-game panel. */
+    static com.google.android.material.slider.Slider slider(Context c, float min, float max, float step, float value,
+                                                            java.util.function.Consumer<Float> change) {
+        com.google.android.material.slider.Slider s = new com.google.android.material.slider.Slider(c);
+        s.setValueFrom(min);
+        s.setValueTo(max);
+        s.setStepSize(step);
+        s.setValue(Math.max(min, Math.min(max, Math.round((value - min) / step) * step + min)));
+        s.setTrackActiveTintList(ColorStateList.valueOf(COLOR_TEXT));
+        s.setTrackInactiveTintList(ColorStateList.valueOf(COLOR_CHIP));
+        s.setThumbTintList(ColorStateList.valueOf(COLOR_TEXT));
+        s.setHaloTintList(ColorStateList.valueOf(0x22ffffff));
+        s.setTickVisible(false);
+        s.setTrackHeight(dp(c, 24));
+        s.setThumbWidth(dp(c, 4));
+        s.setThumbHeight(dp(c, 44));
+        s.setLabelBehavior(com.google.android.material.slider.LabelFormatter.LABEL_GONE);
+        s.addOnChangeListener((sl, v, fromUser) -> { if (fromUser) change.accept(v); });
+        return s;
+    }
+
+    static TextView dim(Context c, String s) {
+        TextView t = text(c, s, com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        t.setTextColor(COLOR_TEXT_DIM);
+        return t;
+    }
 
     static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
@@ -44,14 +91,14 @@ final class Ui {
             b.setBackgroundTintList(ColorStateList.valueOf(COLOR_PRIMARY));
             b.setTextColor(COLOR_ON_PRIMARY);
         } else if (style == TONAL) {
-            b.setBackgroundTintList(ColorStateList.valueOf(0xFF4A4458)); // Tonal dark
-            b.setTextColor(COLOR_PRIMARY);
+            b.setBackgroundTintList(ColorStateList.valueOf(COLOR_CHIP));
+            b.setTextColor(COLOR_TEXT);
         } else if (style == OUTLINED) {
-            b.setTextColor(COLOR_PRIMARY);
-            b.setStrokeColor(ColorStateList.valueOf(0xFF49454F));
+            b.setTextColor(COLOR_TEXT);
+            b.setStrokeColor(ColorStateList.valueOf(0xFF3A3E47));
             b.setStrokeWidth(dp(c, 1));
         } else {
-            b.setTextColor(COLOR_PRIMARY);
+            b.setTextColor(COLOR_TEXT);
         }
         return b;
     }
@@ -79,7 +126,7 @@ final class Ui {
     static MaterialCardView card(Context c, String title, View... content) {
         MaterialCardView card = new MaterialCardView(c, null, com.google.android.material.R.attr.materialCardViewFilledStyle);
         card.setCardBackgroundColor(COLOR_CARD); // لون داكن
-        card.setRadius(dp(c, 16));
+        card.setRadius(dp(c, 14));
         card.setCardElevation(0);
         card.setStrokeWidth(0);
         

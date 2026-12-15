@@ -29,6 +29,7 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.style(this);
         Prefs p = new Prefs(this);
 
         MaterialToolbar bar = new MaterialToolbar(this);
@@ -60,6 +61,38 @@ public class SettingsActivity extends Activity {
         og.setMargins(0, Ui.dp(this, 12), 0, 0);
         orientation.setLayoutParams(og);
         content.addView(Ui.card(this, "Display", scale, hint, orientation));
+
+        // Graphics: DXVK overlay, DXVK frame limit and log
+        MaterialButtonToggleGroup hud = new MaterialButtonToggleGroup(this);
+        hud.setSingleSelection(true);
+        hud.setSelectionRequired(true);
+        String[] hudValues = {"", "fps", "full"}, hudNames = {"Overlay off", "FPS", "Full"};
+        int[] hudIds = new int[3];
+        for (int i = 0; i < 3; i++) {
+            MaterialButton mb = Ui.button(this, Ui.OUTLINED, hudNames[i], null);
+            mb.setId(hudIds[i] = View.generateViewId());
+            hud.addView(mb, new LinearLayout.LayoutParams(0, -2, 1));
+            if (hudValues[i].equals(p.dxvkHud())) hud.check(hudIds[i]);
+        }
+        hud.addOnButtonCheckedListener((g, id, on) -> {
+            if (!on) return;
+            for (int i = 0; i < 3; i++) if (id == hudIds[i]) p.sp.edit().putString("dxvk_hud", hudValues[i]).apply();
+        });
+        TextView limitText = Ui.text(this, "DXVK frame limit: " + (p.dxvkFrameRate() == 0 ? "Off" : p.dxvkFrameRate() + " FPS"),
+                com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        com.google.android.material.slider.Slider limit = Ui.slider(this, 0, 120, 5, p.dxvkFrameRate(), v -> {
+            p.sp.edit().putInt("dxvk_fps", v.intValue()).apply();
+            limitText.setText("DXVK frame limit: " + (v.intValue() == 0 ? "Off" : v.intValue() + " FPS"));
+        });
+        content.addView(Ui.card(this, "Graphics", Ui.dim(this, "DXVK settings apply the next time a game starts."), hud, limitText, limit,
+                Ui.toggle(this, "DXVK log (info level)", p.dxvkLog(), (bt, on) -> p.sp.edit().putBoolean("dxvk_log", on).apply())));
+
+        // Audio
+        content.addView(Ui.card(this, "Audio",
+                Ui.dim(this, "Turn the audio log on, start a game for a few seconds, then copy the log from the main screen. "
+                        + "\"Test tone\" plays a beep from the app itself, outside Wine: if you hear it, the phone's sound works and the problem is inside Wine."),
+                Ui.toggle(this, "Audio driver log (+aaudio)", p.audioTrace(), (bt, on) -> p.sp.edit().putBoolean("audio_trace", on).apply()),
+                Ui.row(this, Ui.button(this, Ui.TONAL, "Test tone", v -> testTone()))));
 
         debug = Ui.field(this, "WINEDEBUG", p.debug(), false);
         env = Ui.field(this, "Extra environment, one KEY=VALUE per line", p.env(), true);
@@ -110,6 +143,27 @@ public class SettingsActivity extends Activity {
                 .putBoolean("fps", fps.isChecked())
                 .putBoolean("bubble", bubble.isChecked())
                 .apply();
+    }
+
+    private void testTone() {
+        new Thread(() -> {
+            try {
+                int rate = 48000, n = rate / 2;
+                short[] pcm = new short[n * 2];
+                for (int i = 0; i < n; i++) {
+                    short v = (short) (Math.sin(2 * Math.PI * 440 * i / rate) * 12000);
+                    pcm[i * 2] = v; pcm[i * 2 + 1] = v;
+                }
+                android.media.AudioTrack t = new android.media.AudioTrack(android.media.AudioManager.STREAM_MUSIC, rate,
+                        android.media.AudioFormat.CHANNEL_OUT_STEREO, android.media.AudioFormat.ENCODING_PCM_16BIT,
+                        pcm.length * 2, android.media.AudioTrack.MODE_STATIC);
+                t.write(pcm, 0, pcm.length);
+                t.play();
+                Thread.sleep(700);
+                t.release();
+            } catch (Throwable e) { runOnUiThread(() -> toast("Tone failed: " + e)); }
+        }).start();
+        toast("Playing a 440 Hz tone");
     }
 
     private void share() {
