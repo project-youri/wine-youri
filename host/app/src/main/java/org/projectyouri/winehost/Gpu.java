@@ -28,6 +28,11 @@ final class Gpu {
         paths.add("/sys/kernel/gpu/gpu_busy");
         paths.add("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage");
         paths.add("/sys/devices/platform/mali/utilization");
+        paths.add("/proc/mali/utilization");
+        paths.add("/sys/kernel/ged/hal/gpu_utilization");   // MediaTek
+        paths.add("/sys/module/ged/parameters/gpu_loading");
+        paths.add("/sys/module/ged/parameters/gpu_cust_boost_freq");
+        paths.add("/sys/devices/platform/soc/soc:mali/utilization");
         File[] plat = new File("/sys/devices/platform").listFiles();
         if (plat != null) for (File f : plat) {
             String n = f.getName().toLowerCase();
@@ -45,5 +50,32 @@ final class Gpu {
         return -1;
     }
 
-    static String text() { int v = percent(); return v < 0 ? "N/A" : v + "%"; }
+    /** Clock in MHz when the load itself cannot be read; -1 when nothing can. */
+    static int mhz() {
+        java.util.List<String> paths = new java.util.ArrayList<>();
+        paths.add("/sys/kernel/ged/hal/current_freqency");   // MediaTek spells it like this
+        paths.add("/sys/class/kgsl/kgsl-3d0/gpuclk");
+        File[] dev = new File("/sys/class/devfreq").listFiles();
+        if (dev != null) for (File f : dev) {
+            String n = f.getName().toLowerCase();
+            if (n.contains("mali") || n.contains("gpu")) paths.add(f + "/cur_freq");
+        }
+        for (String p : paths) {
+            String l = line(p);
+            if (l == null) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(l);
+            if (!m.find()) continue;
+            long v = Long.parseLong(m.group());
+            if (v > 1000000) v /= 1000000; else if (v > 1000) v /= 1000;
+            if (v > 0 && v < 5000) return (int) v;
+        }
+        return -1;
+    }
+
+    static String text() {
+        int v = percent();
+        if (v >= 0) return v + "%";
+        int f = mhz();
+        return f >= 0 ? f + " MHz" : "N/A";
+    }
 }
