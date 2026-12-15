@@ -158,7 +158,8 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     freopen(logf, "a", stdout); freopen(logf, "a", stderr); setvbuf(stderr, NULL, _IONBF, 0);
     if (getenv("WINEHOST_NOTE")) LOG("%s", getenv("WINEHOST_NOTE"));
     /* Zink (desktop OpenGL on Vulkan): Android's linker finds a library's own dependencies only when they are
-     * already loaded, so Mesa's pieces next to WINE_EGL_LIBRARY are loaded first, deepest dependency first */
+     * already loaded, so Mesa's pieces next to WINE_EGL_LIBRARY are loaded first, deepest dependency first. They are loaded RTLD_LOCAL: Mesa's own copies of common libraries must not
+     * take over the symbols of Wine and FEX */
     {
         const char *egl = getenv("WINE_EGL_LIBRARY");
         if (egl && strchr(egl, '/'))
@@ -174,13 +175,13 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
                     if (!strncmp(de->d_name, "libgallium", 10))
                     {
                         snprintf(so, sizeof(so), "%s/%s", dir, de->d_name);
-                        if (!dlopen(so, RTLD_NOW | RTLD_GLOBAL)) LOG("%s", dl_why(so));
+                        if (!dlopen(so, RTLD_NOW | RTLD_LOCAL)) LOG("%s", dl_why(so));
                     }
                 closedir(d);
             }
             snprintf(so, sizeof(so), "%s/libGLESv2_zink.so", dir);
-            if (access(so, R_OK) == 0 && !dlopen(so, RTLD_NOW | RTLD_GLOBAL)) LOG("%s", dl_why(so));
-            if (!dlopen(egl, RTLD_NOW | RTLD_GLOBAL)) LOG("%s", dl_why(egl));
+            if (access(so, R_OK) == 0 && !dlopen(so, RTLD_NOW | RTLD_LOCAL)) LOG("%s", dl_why(so));
+            if (!dlopen(egl, RTLD_NOW | RTLD_LOCAL)) LOG("%s", dl_why(egl));
             else LOG("Zink loaded from %s", dir);
         }
     }

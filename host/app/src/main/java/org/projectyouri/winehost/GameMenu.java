@@ -431,7 +431,8 @@ final class GameMenu {
         st.addView(infoRow("Zink", status.contains("Zink: yes") ? value("Installed", GREEN) : value("Not installed", DIM)));
         l.addView(st, lp(4, 8));
         l.addView(switchRow("DXVK (Direct3D on Vulkan)", a.dxvkOn(), a::setDxvkOn));
-        l.addView(note("Applies the next time a game starts. Off uses Wine's own Direct3D."));
+        l.addView(switchRow("Zink (OpenGL on Vulkan)", a.zinkOn(), a::setZinkOn));
+        l.addView(note("Both apply the next time a game starts. Off: Wine's own Direct3D, and Android's OpenGL ES only."));
 
         LinearLayout lim = column();
         int limit = a.fpsLimit();
