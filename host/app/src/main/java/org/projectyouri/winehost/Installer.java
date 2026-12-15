@@ -80,26 +80,37 @@ final class Installer {
     static void applyDxvk(File files) throws Exception {
         File keep = new File(files, "components/dxvk"), r = root(files);
         if (!keep.exists()) return;
-        String[][] map = { { "arm64x", "aarch64-windows" }, { "x32", "i386-windows" }, { "x64", "x86_64-windows" } };
-        for (String[] m : map) {
-            File from = findDir(keep, m[0], 2), to = new File(r, "lib/wine/" + m[1]);
-            if (from == null || !to.isDirectory()) continue;
-            File save = new File(files, "components/wine-d3d/" + m[1]);
-            File[] mine = from.listFiles();
-            if (mine != null) for (File f : mine) {
-                File orig = new File(to, f.getName()), copy = new File(save, f.getName());
-                if (f.isFile() && orig.exists() && !copy.exists() && orig.length() != f.length()) {
-                    save.mkdirs();
-                    try (InputStream in = new java.io.FileInputStream(orig)) { copy(in, copy); }
-                }
-            }
-            copyDir(from, to);
-        }
-        // ✅ Also copy arm64x DXVK into prefix/drive_c/windows/system32 so Wine finds it as native
+
+        // ✅ Copy ARM64X -> lib/wine/aarch64-windows (builtin)
         File arm64x = findDir(keep, "arm64x", 2);
-        File system32 = new File(files, "prefix/drive_c/windows/system32");
+        if (arm64x != null) {
+            copyDir(arm64x, new File(r, "lib/wine/aarch64-windows"));
+        }
+
+        // ✅ Copy x32 -> lib/wine/i386-windows (builtin, for 32-bit apps)
+        File x32 = findDir(keep, "x32", 2);
+        if (x32 != null) {
+            copyDir(x32, new File(r, "lib/wine/i386-windows"));
+        }
+
+        // ✅ Copy x64 -> lib/wine/x86_64-windows (builtin, for 64-bit x64 apps)
+        File x64 = findDir(keep, "x64", 2);
+        if (x64 != null) {
+            copyDir(x64, new File(r, "lib/wine/x86_64-windows"));
+        }
+
+        // ✅ ALSO copy into prefix/system32 and prefix/syswow64 so Wine finds them as native
+        File prefix = new File(files, "prefix");
+        File system32 = new File(prefix, "drive_c/windows/system32");
+        File syswow64 = new File(prefix, "drive_c/windows/syswow64");
         if (arm64x != null && system32.isDirectory()) {
             copyDir(arm64x, system32);
+        }
+        if (x32 != null && syswow64.isDirectory()) {
+            copyDir(x32, syswow64);
+        }
+        if (x64 != null && system32.isDirectory()) {
+            copyDir(x64, system32);
         }
     }
 
