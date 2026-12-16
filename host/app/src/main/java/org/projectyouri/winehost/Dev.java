@@ -37,6 +37,9 @@ final class Dev {
         sb.append("   DXVK: ").append(new File(files, "components/dxvk").exists() ? "yes" : "no");
         sb.append("   Zink: ").append(Installer.findFile(new File(files, "components/zink"), "libEGL_zink.so", 3) != null ? "yes" : "no");
         sb.append("   prefix: ").append(new File(files, "prefix").exists() ? "yes" : "no");
+        String drv = Drivers.installed(files);
+        sb.append("\nGPU driver: ").append(drv == null ? "none" : drv);
+        sb.append("   Wrapper: ").append(new File(files, "components/drivers/wrapper").exists() ? "yes" : "no");
         return sb.toString();
     }
 
@@ -47,8 +50,11 @@ final class Dev {
     }
 
     static String device(Context c) {
+        String v = DeviceGpu.vendor(), f = DeviceGpu.family();
         return Build.MANUFACTURER + " " + Build.MODEL + "\nAndroid " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT
-                + ")\nABI " + Installer.abi() + "\nFiles: " + c.getFilesDir();
+                + ")\nABI " + Installer.abi()
+                + "\nGPU: " + DeviceGpu.renderer() + " [" + (v.isEmpty() ? "unknown" : v) + (f.isEmpty() ? "" : "/" + f) + "]"
+                + "\nFiles: " + c.getFilesDir();
     }
 
     private Dev() { }

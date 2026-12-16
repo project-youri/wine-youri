@@ -3,11 +3,15 @@ package org.projectyouri.winehost;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.io.File;
+import java.nio.file.Files;
+
 /** Launcher settings. Read in the main process and handed to the Wine process as Intent extras. */
 final class Prefs {
     final SharedPreferences sp;
+    private final Context ctx;
 
-    Prefs(Context c) { sp = c.getSharedPreferences("host", Context.MODE_PRIVATE); }
+    Prefs(Context c) { ctx = c; sp = c.getSharedPreferences("host", Context.MODE_PRIVATE); }
 
     String program() { return sp.getString("program", "notepad"); }
     String args() { return sp.getString("args", ""); }
@@ -51,6 +55,13 @@ final class Prefs {
         if (!dxvkHud().isEmpty()) b.append("DXVK_HUD=").append(dxvkHud()).append('\n');
         if (dxvkFrameRate() > 0) b.append("DXVK_FRAME_RATE=").append(dxvkFrameRate()).append('\n');
         if (dxvkLog()) b.append("DXVK_LOG_LEVEL=info\n");
+        try {
+            File f = new File(new File(ctx.getFilesDir(), "components/drivers"), "active.env");
+            if (f.exists()) {
+                String drv = new String(Files.readAllBytes(f.toPath()), "UTF-8").trim();
+                if (!drv.isEmpty()) b.append(drv).append('\n');
+            }
+        } catch (Exception ignored) { }
         return b + env();
     }
 }

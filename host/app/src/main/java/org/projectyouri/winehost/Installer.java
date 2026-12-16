@@ -146,6 +146,22 @@ final class Installer {
         }
     }
 
+    /** Unpacks a zip into dir (no path escape), then deletes the zip. */
+    static void unzip(File zip, File dir) throws Exception {
+        try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(new java.io.FileInputStream(zip)))) {
+            ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                File out = new File(dir, e.getName());
+                if (!inside(out, dir)) continue;
+                if (e.isDirectory()) { out.mkdirs(); continue; }
+                out.getParentFile().mkdirs();
+                copy(z, out);
+            }
+        } finally {
+            zip.delete();
+        }
+    }
+
     interface Mapper { File map(String name); }
 
     interface Progress { void downloaded(long megabytes, long totalMegabytes); }
@@ -161,7 +177,7 @@ final class Installer {
         @Override public int read(byte[] b, int o, int l) throws java.io.IOException { int n = super.read(b, o, l); if (n > 0) read += n; return n; }
     }
 
-    private static File fetch(File files, String url) throws Exception {
+    static File fetch(File files, String url) throws Exception {
         File dir = new File(files, "downloads");
         dir.mkdirs();
         String name = url.substring(url.lastIndexOf('/') + 1);
