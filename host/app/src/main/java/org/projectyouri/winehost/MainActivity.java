@@ -87,7 +87,8 @@ public class MainActivity extends Activity {
         content.addView(Ui.card(this, "Winedroid", status,
                 Ui.row(this,
                         Ui.button(this, Ui.FILLED, "Download / update", v -> installWinedroid()),
-                        Ui.button(this, Ui.TONAL, "Components", v -> installComponents()))));
+                        Ui.button(this, Ui.TONAL, "Components", v -> installComponents())),
+                Ui.row(this, Ui.button(this, Ui.TONAL, "GPU driver for this device", v -> installDriver()))));
 
         // games: icon grid
         gamesListContainer = new LinearLayout(this);
@@ -404,6 +405,16 @@ public class MainActivity extends Activity {
                 }
             }
             return errors.length() == 0 ? null : errors.toString();
+        });
+    }
+
+    // picks the manifest driver for this GPU and downloads it with the wrapper it requires
+    private void installDriver() {
+        work(() -> {
+            step("Reading the GPU and downloading the matching driver");
+            say(Drivers.install(getFilesDir()).trim());
+            runOnUiThread(() -> status.setText(Dev.status(this)));
+            return null;
         });
     }
 
