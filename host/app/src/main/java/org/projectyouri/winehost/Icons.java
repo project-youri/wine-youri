@@ -19,15 +19,16 @@ final class Icons {
 
     static Bitmap forExe(Context c, String exePath) {
         File dir = new File(c.getFilesDir(), "icons");
-        File cache = new File(dir, Integer.toHexString(exePath.hashCode()) + ".png");
-        File none = new File(dir, Integer.toHexString(exePath.hashCode()) + ".none");
+        File cache = new File(dir, "v2-" + Integer.toHexString(exePath.hashCode()) + ".png");
+        File none = new File(dir, "v2-" + Integer.toHexString(exePath.hashCode()) + ".none");
         if (cache.exists()) return BitmapFactory.decodeFile(cache.getPath());
         if (none.exists()) return null;
         dir.mkdirs();
         Bitmap bmp = null;
-        try { bmp = extract(new File(exePath)); } catch (Throwable ignored) { }
+        boolean failed = false;
+        try { bmp = extract(new File(exePath)); } catch (Throwable ignored) { failed = true; }
         try {
-            if (bmp == null) { none.createNewFile(); return null; }
+            if (bmp == null) { if (!failed) none.createNewFile(); return null; }
             try (FileOutputStream o = new FileOutputStream(cache)) { bmp.compress(Bitmap.CompressFormat.PNG, 100, o); }
         } catch (Throwable ignored) { }
         return bmp;
@@ -65,9 +66,11 @@ final class Icons {
                 s.raw = u32(st, i * 40 + 20);
                 secs.add(s);
             }
-            long base = -1;
-            for (Sec s : secs) if (rsrcRva >= s.va && rsrcRva < s.va + s.size) base = s.raw - s.va;
-            if (base < 0) return null;
+            // raw pointer is normally below the RVA, so the delta is negative: track "found" separately
+            long base = 0;
+            boolean found = false;
+            for (Sec s : secs) if (rsrcRva >= s.va && rsrcRva < s.va + s.size) { base = s.raw - s.va; found = true; }
+            if (!found) return null;
             long root = rsrcRva + base;
 
             // level 1: find the RT_ICON (3) directory
@@ -93,7 +96,7 @@ final class Icons {
                 if (size <= 0 || size > 600000) continue;
                 long file = -1;
                 for (Sec s : secs) if (rva >= s.va && rva < s.va + s.size) file = rva - s.va + s.raw;
-                if (file < 0) continue;
+                if (file < 0 || file + size > f.length()) continue;
                 byte[] data = read(f, file, size);
                 Bitmap b = decode(data);
                 if (b != null && b.getWidth() > bestW) { bestW = b.getWidth(); best = b; }
