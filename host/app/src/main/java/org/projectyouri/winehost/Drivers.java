@@ -212,5 +212,39 @@ final class Drivers {
         return sb.toString();
     }
 
+    /** Environment lines that make Wine use the installed driver through the wrapper, "" when it cannot be used.
+     *  Wine opens libvulkan_wrapper.so (WINE_VULKAN_LIBRARY); the wrapper hands the Mali/Adreno driver to
+     *  libadrenotools, which loads it in place of the system one. Any missing piece: system driver, as before. */
+    static String vulkanEnv(File files, StringBuilder why) {
+        if (Build.VERSION.SDK_INT < 30) { why.append("Android 11 or newer needed for the wrapper\n"); return ""; }
+        File wrapperDir = new File(dir(files), "wrapper");
+        File wrapperLib = new File(wrapperDir, "libvulkan_wrapper.so");
+        File adreno = new File(wrapperDir, "libadrenotools.so");
+        if (!wrapperLib.isFile() || !adreno.isFile()) { why.append("wrapper not installed (or without libadrenotools.so)\n"); return ""; }
+        File[] ds = dir(files).listFiles();
+        if (ds == null) return "";
+        for (File d : ds) {
+            if (!d.isDirectory() || d.getName().equals("wrapper")) continue;
+            try {
+                JSONObject meta = new JSONObject(new String(Files.readAllBytes(new File(d, "meta.json").toPath()), "UTF-8"));
+                String lib = meta.optString("libraryName", "");
+                if (lib.isEmpty() || !new File(d, lib).isFile()) continue;
+                if (Build.VERSION.SDK_INT < meta.optInt("minApi", 0)) { why.append(d.getName()).append(": needs Android API ").append(meta.optInt("minApi")).append('\n'); continue; }
+                // The wrapper's NEEDED libadrenotools.so is found by soname once this copy is loaded.
+                System.load(adreno.getAbsolutePath());
+                why.append("driver ").append(d.getName()).append(' ').append(lib).append('\n');
+                return "WINE_VULKAN_LIBRARY=" + wrapperLib.getAbsolutePath() + "\n"
+                        + "ADRENOTOOLS_DRIVER_PATH=" + d.getAbsolutePath() + "/\n"
+                        + "ADRENOTOOLS_DRIVER_NAME=" + lib + "\n"
+                        + "ADRENOTOOLS_HOOKS_PATH=" + wrapperDir.getAbsolutePath() + "\n"
+                        + "WRAPPER_LOG_LEVEL=info\n";
+            } catch (Throwable t) {
+                why.append(d.getName()).append(": ").append(t).append('\n');
+            }
+        }
+        why.append("no Vulkan driver installed next to the wrapper\n");
+        return "";
+    }
+
     private Drivers() { }
 }
