@@ -231,6 +231,12 @@ final class Drivers {
                 if (lib.isEmpty() || !new File(d, lib).isFile()) continue;
                 if (Build.VERSION.SDK_INT < meta.optInt("minApi", 0)) { why.append(d.getName()).append(": needs Android API ").append(meta.optInt("minApi")).append('\n'); continue; }
                 // The wrapper's NEEDED libadrenotools.so is found by soname once this copy is loaded.
+                // The app's linker namespace cannot see the system libcutils/libhardware: the package carries
+                // replacements for this process (Wine's child processes use the system ones)
+                for (String n : new String[] { "libcutils.so", "libhardware.so" }) {
+                    File shim = new File(wrapperDir, "appns/" + n);
+                    if (shim.isFile()) System.load(shim.getAbsolutePath());
+                }
                 File drm = new File(wrapperDir, "libdrm.so");
                 if (drm.isFile()) System.load(drm.getAbsolutePath());
                 System.load(adreno.getAbsolutePath());
