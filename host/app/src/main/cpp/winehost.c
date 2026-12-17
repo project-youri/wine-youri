@@ -181,10 +181,36 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         free(copy);
         (*env)->ReleaseStringUTFChars(env, envs, s);
     }
+    {
+        /* The settings lines above replace LD_LIBRARY_PATH (Zink adds its own folder): child processes
+         * still need Wine's own folder in it to find libfreetype.so by soname */
+        char want[640], cur[2048];
+        const char *old = getenv("LD_LIBRARY_PATH");
+        snprintf(want, sizeof(want), "%s/lib/wine/" UNIX_DIR, g_root);
+        if (!old || !strstr(old, want))
+        {
+            snprintf(cur, sizeof(cur), "%s%s%s", want, old && *old ? ":" : "", old ? old : "");
+            setenv("LD_LIBRARY_PATH", cur, 1);
+        }
+    }
     snprintf(logf, sizeof(logf), "%s/wine.log", t);
     FILE *f = fopen(logf, "w"); if (f) fclose(f);
     freopen(logf, "a", stdout); freopen(logf, "a", stderr); setvbuf(stderr, NULL, _IONBF, 0);
     if (getenv("WINEHOST_NOTE")) LOG("%s", getenv("WINEHOST_NOTE"));
+    {
+        /* what the x86 translation needs: the loader error c0000135 only says a DLL was not found */
+        static const char *chk[] = { "lib/wine/aarch64-windows/libarm64ecfex.dll", "lib/wine/aarch64-unix/libarm64ecfex.so",
+                                     "lib/wine/aarch64-windows/libwow64fex.dll", "lib/wine/aarch64-unix/libwow64fex.so", "lib/wine/aarch64-windows/xtajit64.dll" };
+        char fp[700];
+        unsigned i;
+        for (i = 0; i < sizeof(chk) / sizeof(*chk); i++)
+        {
+            snprintf(fp, sizeof(fp), "%s/%s", g_root, chk[i]);
+            LOG("%s: %s", chk[i], access(fp, R_OK) == 0 ? "present" : "MISSING");
+        }
+        snprintf(fp, sizeof(fp), "%s/drive_c/windows/system32/libarm64ecfex.dll", p);
+        LOG("prefix system32/libarm64ecfex.dll: %s", access(fp, R_OK) == 0 ? "present" : "missing");
+    }
     /* Zink (desktop OpenGL on Vulkan): Android's linker finds a library's own dependencies only when they are
      * already loaded, so Mesa's pieces next to WINE_EGL_LIBRARY are loaded first, deepest dependency first. They are loaded RTLD_LOCAL: Mesa's own copies of common libraries must not
      * take over the symbols of Wine and FEX */
