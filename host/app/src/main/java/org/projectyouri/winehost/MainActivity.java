@@ -426,12 +426,10 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    /** Runs explorer.exe as a full Windows desktop (taskbar, windows, file browsing) instead of one program. */
+    /** Runs explorer.exe as a full Windows desktop (taskbar, windows, file browsing) instead of one program.
+     *  AUTO becomes the exact size of Wine's screen inside the native host. */
     private void launchDesktop() {
-        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
-        int pct = new Prefs(this).scale();
-        int w = Math.max(m.widthPixels, m.heightPixels) * pct / 100, h = Math.min(m.widthPixels, m.heightPixels) * pct / 100;
-        launch("explorer", "/desktop=shell," + (w & ~1) + "x" + (h & ~1));
+        launch("explorer", "/desktop=shell,AUTO");
     }
 
     private void launch(String exe, String args) {
