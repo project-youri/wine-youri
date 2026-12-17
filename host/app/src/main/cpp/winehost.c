@@ -125,6 +125,18 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     }
     snprintf(g_cmd, sizeof(g_cmd), "%s", e);
     {
+        /* Desktop mode: explorer's desktop must be exactly the size of Wine's screen, or it asks for a display
+         * mode the Android driver does not have (NtUserChangeDisplaySettings returns -2) */
+        char *auto_size = strstr(g_cmd, "AUTO");
+        if (auto_size && g_fw && g_fh)
+        {
+            char rest[256], size[32];
+            snprintf(rest, sizeof(rest), "%s", auto_size + 4);
+            snprintf(size, sizeof(size), "%dx%d", g_fw, g_fh);
+            snprintf(auto_size, sizeof(g_cmd) - (size_t)(auto_size - g_cmd), "%s%s", size, rest);
+        }
+    }
+    {
         /* Windows programs expect to start in their own folder: many load their files by relative path */
         char dir[640], *end;
         const char *q = g_cmd;
