@@ -163,6 +163,15 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             android.util.Log.w("winehost", "DXVK -> system32 copy failed: " + e);
         }
 
+        // GPU driver: the downloaded driver through the wrapper, unless the user turned it off
+        if (hudPrefs.getBoolean("gpu_driver_on", true) && !env.contains("WINE_VULKAN_LIBRARY=")) {
+            StringBuilder why = new StringBuilder();
+            String vk = Drivers.vulkanEnv(getFilesDir(), why);
+            if (!vk.isEmpty()) env += "\n" + vk.trim();
+            android.util.Log.i("winehost", "GPU driver: " + (vk.isEmpty() ? "system driver. " : "custom. ") + why.toString().replace('\n', ' '));
+            env += "\nWINEHOST_VULKAN=" + (vk.isEmpty() ? "system" : "custom") + " " + why.toString().replace('\n', ';');
+        }
+
         // Zink
         File zink = Installer.findFile(new File(getFilesDir(), "components/zink"), "libEGL_zink.so", 3);
         if (zink != null && zinkOn() && !env.contains("WINE_EGL_LIBRARY=")) {
