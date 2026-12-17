@@ -231,6 +231,8 @@ final class Drivers {
                 if (lib.isEmpty() || !new File(d, lib).isFile()) continue;
                 if (Build.VERSION.SDK_INT < meta.optInt("minApi", 0)) { why.append(d.getName()).append(": needs Android API ").append(meta.optInt("minApi")).append('\n'); continue; }
                 // The wrapper's NEEDED libadrenotools.so is found by soname once this copy is loaded.
+                File drm = new File(wrapperDir, "libdrm.so");
+                if (drm.isFile()) System.load(drm.getAbsolutePath());
                 System.load(adreno.getAbsolutePath());
                 why.append("driver ").append(d.getName()).append(' ').append(lib).append('\n');
                 return "WINE_VULKAN_LIBRARY=" + wrapperLib.getAbsolutePath() + "\n"
