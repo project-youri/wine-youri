@@ -88,7 +88,8 @@ public class MainActivity extends Activity {
                 Ui.row(this,
                         Ui.button(this, Ui.FILLED, "Download / update", v -> installWinedroid()),
                         Ui.button(this, Ui.TONAL, "Components", v -> installComponents())),
-                Ui.row(this, Ui.button(this, Ui.TONAL, "GPU driver for this device", v -> installDriver()))));
+                Ui.row(this, Ui.button(this, Ui.TONAL, "GPU driver for this device", v -> installDriver()),
+                        Ui.button(this, Ui.TONAL, "Desktop mode", v -> launchDesktop()))));
 
         // games: icon grid
         gamesListContainer = new LinearLayout(this);
@@ -423,6 +424,14 @@ public class MainActivity extends Activity {
             String all = Logs.all(this);
             runOnUiThread(() -> Logs.copy(this, all));
         }).start();
+    }
+
+    /** Runs explorer.exe as a full Windows desktop (taskbar, windows, file browsing) instead of one program. */
+    private void launchDesktop() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        int pct = new Prefs(this).scale();
+        int w = Math.max(m.widthPixels, m.heightPixels) * pct / 100, h = Math.min(m.widthPixels, m.heightPixels) * pct / 100;
+        launch("explorer", "/desktop=shell," + (w & ~1) + "x" + (h & ~1));
     }
 
     private void launch(String exe, String args) {
