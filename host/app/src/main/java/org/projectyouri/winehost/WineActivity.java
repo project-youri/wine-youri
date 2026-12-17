@@ -167,7 +167,14 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         if (hudPrefs.getBoolean("gpu_driver_on", true) && !env.contains("WINE_VULKAN_LIBRARY=")) {
             StringBuilder why = new StringBuilder();
             String vk = Drivers.vulkanEnv(getFilesDir(), why);
-            if (!vk.isEmpty()) env += "\n" + vk.trim();
+            if (!vk.isEmpty()) {
+                env += "\n" + vk.trim();
+                // Wine's child processes are started fresh by the system linker: they find the wrapper's own
+                // libadrenotools.so and libdrm.so only through this path (the System.load above covers this process only)
+                String wdir = new File(Drivers.dir(getFilesDir()), "wrapper").getAbsolutePath();
+                if (env.contains("LD_LIBRARY_PATH=")) env = env.replaceAll("(?m)^LD_LIBRARY_PATH=(.*)$", "LD_LIBRARY_PATH=$1:" + java.util.regex.Matcher.quoteReplacement(wdir));
+                else env += "\nLD_LIBRARY_PATH=" + wdir;
+            }
             android.util.Log.i("winehost", "GPU driver: " + (vk.isEmpty() ? "system driver. " : "custom. ") + why.toString().replace('\n', ' '));
             env += "\nWINEHOST_VULKAN=" + (vk.isEmpty() ? "system" : "custom") + " " + why.toString().replace('\n', ';');
         }
