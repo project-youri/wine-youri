@@ -135,7 +135,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         applyImmersiveMode();
 
         if (!sharedPreferences.getBoolean(OnboardingActivity.PREF_ONBOARDING_COMPLETE, false)) {
-            startActivity(new Intent(this, OnboardingActivity.class));
+            startActivity(new Intent(this, com.winlator.cmod.youri.YouriSetupActivity.class));
             finish();
             return;
         }

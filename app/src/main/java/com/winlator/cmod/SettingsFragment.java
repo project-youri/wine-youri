@@ -472,7 +472,7 @@ public class SettingsFragment extends Fragment {
         return new SettingsCallbacks() {
             @Override
             public void onOpenComponents() {
-                Intent intent = new Intent(requireContext(), OnboardingActivity.class);
+                Intent intent = new Intent(requireContext(), com.winlator.cmod.youri.YouriSetupActivity.class);
                 intent.putExtra(OnboardingActivity.EXTRA_COMPONENT_MANAGER, true);
                 startActivity(intent);
             }
