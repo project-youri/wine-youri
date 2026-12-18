@@ -64,8 +64,7 @@ public class ContainersFragment extends Fragment {
             @Override
             public void onRun(int containerId) {
                 if (!XrActivity.isEnabled(requireContext())) {
-                    startActivity(new Intent(requireContext(), XServerDisplayActivity.class)
-                            .putExtra("container_id", containerId));
+                    org.projectyouri.winehost.Launch.desktop(requireActivity());
                 } else {
                     XrActivity.openIntent(requireActivity(), containerId, null);
                 }

@@ -27,6 +27,7 @@ class YouriSetupActivity : ComponentActivity() {
         Item("winedroid", "Winedroid runtime", "youri-winedroid", "winedroid-${YouriInstaller.abi()}.tar.xz", true),
         Item("fex", "FEX", "youri-FEX", "fex-arm64.tar.xz", false),
         Item("dxvk", "DXVK", "youri-dxvk", "dxvk-android.tar.xz", false),
+        Item("drivers", "GPU driver", "youri-drivers", "manifest.json", false),
         Item("zink", "Zink", "youri-zink", "zink-android-arm64.zip", false),
     ).filter { it.key != "fex" && it.key != "zink" || YouriInstaller.arm64() }
 
@@ -87,7 +88,7 @@ class YouriSetupActivity : ComponentActivity() {
                     Text("Installed: ${it.installed ?: "no"}  Latest: ${it.latest ?: "..."}", style = MaterialTheme.typography.bodySmall)
                 }
                 if (manager) {
-                    val upToDate = it.installed != null && it.installed == it.latest
+                    val upToDate = it.installed != null && (it.key == "drivers" || it.installed == it.latest)
                     Button(enabled = !working && it.latest != null && !upToDate, onClick = { install(listOf(it)) }) {
                         Text(if (it.installed == null) "Install" else if (upToDate) "Up to date" else "Update")
                     }
@@ -98,10 +99,14 @@ class YouriSetupActivity : ComponentActivity() {
 
     private fun refresh() = thread {
         items.forEach { i ->
-            i.installed = YouriInstaller.installedTag(filesDir, i.key)
-            i.latest = YouriInstaller.latest(i.repo, i.asset)[0]
+            i.installed = tagOf(i)
+            i.latest = if (i.key == "drivers") "nightly" else YouriInstaller.latest(i.repo, i.asset)[0]
         }
     }
+
+    private fun tagOf(i: Item): String? =
+        if (i.key == "drivers") org.projectyouri.winehost.Launch.driversInstalled(filesDir)?.lineSequence()?.firstOrNull()
+        else YouriInstaller.installedTag(filesDir, i.key)
 
     private fun installAll() = install(items.filter { it.required || it.installed == null })
 
@@ -112,13 +117,14 @@ class YouriSetupActivity : ComponentActivity() {
             try {
                 for (i in list) {
                     runOnUiThread { status = "Preparing ${i.title}"; progress = -1f }
-                    when (i.key) {
+                    try { when (i.key) {
                         "winedroid" -> YouriInstaller.installWinedroid(filesDir)
                         "fex" -> YouriInstaller.installFex(filesDir)
                         "dxvk" -> YouriInstaller.installDxvk(filesDir)
                         "zink" -> YouriInstaller.installZink(filesDir)
-                    }
-                    i.installed = YouriInstaller.installedTag(filesDir, i.key)
+                        "drivers" -> org.projectyouri.winehost.Launch.installDrivers(filesDir)
+                    } } catch (e: Exception) { if (i.key != "drivers" || manager) throw e }
+                    i.installed = tagOf(i)
                 }
                 runOnUiThread { working = false; if (!manager) enter() }
             } catch (e: Exception) {

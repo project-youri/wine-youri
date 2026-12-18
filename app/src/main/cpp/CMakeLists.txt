@@ -8,6 +8,9 @@ add_subdirectory(OpenXR-SDK)
 add_subdirectory(patchelf)
 add_subdirectory(adrenotools)
 
+add_library(winehost SHARED winehost/winehost.c winehost/compositor.c winehost/sc_compositor.c)
+target_link_libraries(winehost log android EGL GLESv2)
+
 add_library(gpuusage SHARED gpuusage/kgsl_busy.c)
 
 # Shaders for Winlator Labs' offscreen rotating 3D cube benchmark.
