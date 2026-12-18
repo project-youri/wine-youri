@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - "ludashi"
       - "5.0"
       - "feature/actions-updater"
 
@@ -239,7 +240,7 @@ jobs:
           compression-level: 0
 
       - name: Generate incremental update from previous successful build
-        if: github.ref_name == '5.0' || github.ref_name == 'feature/actions-updater'
+        if: github.ref_name == 'ludashi' || github.ref_name == '5.0' || github.ref_name == 'feature/actions-updater'
         id: delta
         continue-on-error: true
         env:
