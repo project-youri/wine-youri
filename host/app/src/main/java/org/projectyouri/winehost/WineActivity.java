@@ -217,6 +217,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
             String cmd = (path.contains(" ") ? "\"" + path + "\"" : path) + (args == null || args.isEmpty() ? "" : " " + args);
 
+            Native.setFit(getIntent().getIntExtra("fit", 1));
             Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, getIntent().getIntExtra("scale", 100));
         } catch (Throwable t) {
             fail(android.util.Log.getStackTraceString(t));

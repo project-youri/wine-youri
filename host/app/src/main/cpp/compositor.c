@@ -27,6 +27,46 @@ int event_fd = -1;
 
 pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 volatile int fps_limit;
+volatile int fit_mode = 1, fit_gen;
+volatile float fit_k[2] = { 1, 1 }, fit_o[2] = { 0, 0 };
+
+void fit_update(const struct youri_window *snap)
+{
+    float W = fb->width ? fb->width : 1, H = fb->height ? fb->height : 1;
+    float kx = 1, ky = 1, ox = 0, oy = 0;
+    const struct youri_window *best = NULL;
+    int i;
+
+    if (fit_mode)
+    {
+        for (i = 0; i < YOURI_MAX_WINDOWS; i++)
+        {
+            const struct youri_window *w = &snap[i];
+            uint32_t vw = w->vw < w->w ? w->vw : w->w, vh = w->vh < w->h ? w->vh : w->h;
+            if (w->state != YOURI_WIN_VISIBLE || !vw || !vh) continue;
+            if (!best || (uint64_t)vw * vh > (uint64_t)(best->vw < best->w ? best->vw : best->w) * (best->vh < best->h ? best->vh : best->h)) best = w;
+        }
+        if (best)
+        {
+            float vw = best->vw < best->w ? best->vw : best->w, vh = best->vh < best->h ? best->vh : best->h;
+            /* a game window: big enough to be one, not the whole screen already */
+            if (vw >= 320 && vh >= 200 && vw * vh >= 0.30f * W * H && (vw < W - 1 || vh < H - 1))
+            {
+                float tw, th;
+                if (fit_mode == 2) { kx = W / vw; ky = H / vh; }
+                else { kx = ky = W / vw < H / vh ? W / vw : H / vh; }
+                tw = vw * kx; th = vh * ky;
+                ox = (W - tw) / 2 - best->x * kx;
+                oy = (H - th) / 2 - best->y * ky;
+            }
+        }
+    }
+    if (kx != fit_k[0] || ky != fit_k[1] || ox != fit_o[0] || oy != fit_o[1])
+    {
+        fit_k[0] = kx; fit_k[1] = ky; fit_o[0] = ox; fit_o[1] = oy;
+        fit_gen++;
+    }
+}
 pthread_cond_t acked = PTHREAD_COND_INITIALIZER;
 ANativeWindow *next_window;   /* set by comp_set_window, one reference owned by us */
 int window_gen, acked_gen;
@@ -86,6 +126,7 @@ static int draw_scene(struct tex_slot *ts, GLuint prog, int vw, int vh)
         fb->win[i].dy0 = fb->win[i].dy1 = 0;
     }
     unlock_fb();
+    fit_update(snap);
 
     glViewport(0, 0, vw, vh);
     glClearColor(0, 0, 0, 1);
@@ -146,7 +187,9 @@ static int draw_scene(struct tex_slot *ts, GLuint prog, int vw, int vh)
         float W = fb->width ? fb->width : 1, H = fb->height ? fb->height : 1;
         glBindTexture(GL_TEXTURE_2D, ts[order[i]].tex);
         uint32_t vw = w->vw < w->w ? w->vw : w->w, vh = w->vh < w->h ? w->vh : w->h;   /* only the window, not the padding */
-        glUniform4f(rect_loc, w->x / W * 2 - 1, 1 - w->y / H * 2, (w->x + (int)vw) / W * 2 - 1, 1 - (w->y + (int)vh) / H * 2);
+        float x0 = w->x * fit_k[0] + fit_o[0], y0 = w->y * fit_k[1] + fit_o[1];
+        float x1 = x0 + vw * fit_k[0], y1 = y0 + vh * fit_k[1];
+        glUniform4f(rect_loc, x0 / W * 2 - 1, 1 - y0 / H * 2, x1 / W * 2 - 1, 1 - y1 / H * 2);
         glUniform2f(scale_loc, (float)vw / w->w, (float)vh / w->h);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }

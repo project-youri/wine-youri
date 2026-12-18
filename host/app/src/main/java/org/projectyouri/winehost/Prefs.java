@@ -30,6 +30,8 @@ final class Prefs {
     }
     /** "landscape", "portrait" or "auto" */
     String orientation() { return sp.getString("orientation", "landscape"); }
+    /** Game window on the whole screen: 0 off, 1 keep the aspect ratio (black bars), 2 stretch. */
+    int fit() { return Math.max(0, Math.min(2, sp.getInt("fit", 1))); }
     boolean trace() { return sp.getBoolean("trace", false); }
 
     /** Adds +aaudio to WINEDEBUG so the sound driver explains itself in the log. */

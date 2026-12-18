@@ -16,6 +16,8 @@
 #include "compositor.h"
 
 extern volatile int fps_limit;   /* compositor.c */
+extern volatile int fit_mode;
+extern volatile float fit_k[2], fit_o[2];
 
 #define TAG "winehost"
 #define LOG(...) do { __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__); fprintf(stderr, "winehost: "); fprintf(stderr, __VA_ARGS__); fputc(10, stderr); } while (0)
@@ -313,6 +315,13 @@ Java_org_projectyouri_winehost_Native_setFpsLimit(JNIEnv *env, jclass cls, jint 
     fps_limit = n > 0 ? n : 0;
 }
 
+/* 0 = off, 1 = keep the aspect ratio, 2 = stretch */
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_setFit(JNIEnv *env, jclass cls, jint mode)
+{
+    fit_mode = mode < 0 || mode > 2 ? 1 : mode;
+}
+
 JNIEXPORT jlong JNICALL
 Java_org_projectyouri_winehost_Native_frames(JNIEnv *env, jclass cls)
 {
@@ -323,6 +332,8 @@ Java_org_projectyouri_winehost_Native_frames(JNIEnv *env, jclass cls)
 JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_touch(JNIEnv *env, jclass cls, jint action, jint id, jfloat x, jfloat y)
 {
+    /* the game may be drawn scaled (fullscreen fit): back to Wine's own coordinates */
+    if (fit_k[0] > 0 && fit_k[1] > 0) { x = (x - fit_o[0]) / fit_k[0]; y = (y - fit_o[1]) / fit_k[1]; }
     g_last_x = x; g_last_y = y;
     if (p_touch) p_touch(action, id, x, y);
 }

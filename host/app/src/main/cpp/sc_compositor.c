@@ -102,6 +102,7 @@ struct swin
     uint32_t gvw, gvh;
     int64_t gz;
     int has_geo;
+    int gfit;                     /* fit_gen the geometry was made for */
 };
 
 static struct swin sw[YOURI_MAX_WINDOWS];
@@ -263,6 +264,7 @@ static int scene(ANativeWindow *win, int surf_w, int surf_h, int *created_any, i
         fb->win[i].dy0 = fb->win[i].dy1 = 0;
     }
     unlock_fb();
+    fit_update(snap);
 
     for (i = 0; i < YOURI_MAX_WINDOWS; i++)
     {
@@ -336,18 +338,19 @@ static int scene(ANativeWindow *win, int surf_w, int surf_h, int *created_any, i
         if (visible && s->cur >= 0)
         {
             if (!s->has_geo || s->gx != w->x || s->gy != w->y || s->gvw != vw || s->gvh != vh || s->gz != w->z ||
-                s->gsw != surf_w || s->gsh != surf_h)
+                s->gsw != surf_w || s->gsh != surf_h || s->gfit != fit_gen)
             {
                 ARect src = { 0, 0, (int32_t)vw, (int32_t)vh };
-                ARect dst = { (int32_t)(w->x * sx + 0.5f), (int32_t)(w->y * sy + 0.5f),
-                              (int32_t)((w->x + (int)vw) * sx + 0.5f), (int32_t)((w->y + (int)vh) * sy + 0.5f) };
+                float fx0 = w->x * fit_k[0] + fit_o[0], fy0 = w->y * fit_k[1] + fit_o[1];
+                ARect dst = { (int32_t)(fx0 * sx + 0.5f), (int32_t)(fy0 * sy + 0.5f),
+                              (int32_t)((fx0 + vw * fit_k[0]) * sx + 0.5f), (int32_t)((fy0 + vh * fit_k[1]) * sy + 0.5f) };
                 void *t = get_tx(&tx);
                 if (t)
                 {
                     ST_SETGEO(t, s->sc, &src, &dst, 0);
                     ST_SETZ(t, s->sc, (int32_t)w->z);
                     s->gx = w->x; s->gy = w->y; s->gvw = vw; s->gvh = vh; s->gz = w->z;
-                    s->gsw = surf_w; s->gsh = surf_h; s->has_geo = 1;
+                    s->gsw = surf_w; s->gsh = surf_h; s->gfit = fit_gen; s->has_geo = 1;
                 }
             }
         }

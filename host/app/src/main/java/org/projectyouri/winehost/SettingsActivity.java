@@ -25,6 +25,8 @@ public class SettingsActivity extends Activity {
     private TextInputLayout program, args, debug, env, scale;
     private MaterialButtonToggleGroup orientation;
     private final int[] orientationIds = new int[3];
+    private MaterialButtonToggleGroup fit;
+    private final int[] fitIds = new int[3];
     private MaterialSwitch fps, bubble, trace;
 
     @Override protected void onCreate(Bundle b) {
@@ -60,7 +62,22 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams og = new LinearLayout.LayoutParams(-1, -2);
         og.setMargins(0, Ui.dp(this, 12), 0, 0);
         orientation.setLayoutParams(og);
-        content.addView(Ui.card(this, "Display", scale, hint, orientation));
+        fit = new MaterialButtonToggleGroup(this);
+        fit.setSingleSelection(true);
+        fit.setSelectionRequired(true);
+        String[] fitNames = {"Original size", "Fit screen", "Stretch"};
+        for (int i = 0; i < 3; i++) {
+            MaterialButton mb = Ui.button(this, Ui.OUTLINED, fitNames[i], null);
+            mb.setId(fitIds[i] = View.generateViewId());
+            fit.addView(mb, new LinearLayout.LayoutParams(0, -2, 1));
+            if (i == p.fit()) fit.check(fitIds[i]);
+        }
+        LinearLayout.LayoutParams fg = new LinearLayout.LayoutParams(-1, -2);
+        fg.setMargins(0, Ui.dp(this, 12), 0, 0);
+        fit.setLayoutParams(fg);
+        TextView fitHint = Ui.text(this, "Game window on the whole screen: Fit keeps the picture shape (black bars), Stretch fills it. Applies to a window bigger than 30% of the screen.",
+                com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        content.addView(Ui.card(this, "Display", scale, hint, orientation, fitHint, fit));
 
         // Graphics: DXVK overlay, DXVK frame limit and log
         MaterialButtonToggleGroup hud = new MaterialButtonToggleGroup(this);
@@ -144,7 +161,10 @@ public class SettingsActivity extends Activity {
         super.onPause();
         int sel = 0;
         for (int i = 0; i < 3; i++) if (orientation.getCheckedButtonId() == orientationIds[i]) sel = i;
+        int fitSel = 1;
+        for (int i = 0; i < 3; i++) if (fit.getCheckedButtonId() == fitIds[i]) fitSel = i;
         new Prefs(this).sp.edit()
+                .putInt("fit", fitSel)
                 .putString("program", Ui.value(program).trim())
                 .putString("args", Ui.value(args).trim())
                 .putString("debug", Ui.value(debug).trim())

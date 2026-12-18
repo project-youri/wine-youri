@@ -21,6 +21,13 @@ extern int window_gen, acked_gen;
 extern volatile long frames;
 extern volatile int fps_limit;   /* 0 = no limit, else the most frames per second sent to the system */
 
+/* Fullscreen fit: 0 off, 1 keep the aspect ratio (black bars), 2 stretch. When the biggest visible window is smaller
+ * than the screen (a game running at its own resolution) every window is drawn through X' = X * fit_k[0] + fit_o[0],
+ * Y' = Y * fit_k[1] + fit_o[1] (in Wine screen pixels). fit_gen grows whenever the transform changes. */
+extern volatile int fit_mode, fit_gen;
+extern volatile float fit_k[2], fit_o[2];
+void fit_update(const struct youri_window *snap);
+
 void lock_fb(void);
 void unlock_fb(void);
 
