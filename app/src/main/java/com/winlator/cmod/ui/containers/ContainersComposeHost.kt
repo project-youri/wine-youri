@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -166,16 +171,22 @@ private fun ContainersScreen(
                 }
             }
         } else if (landscape) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(460.dp),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            // wide screen: the containers as a list on one side, the opened one with its controls on the other
+            var selectedId by rememberSaveable { mutableStateOf(containers.first().id) }
+            val selected = containers.firstOrNull { it.id == selectedId } ?: containers.first()
+            Row(
+                modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                gridItems(items = containers, key = { it.id }) { container ->
-                    ContainerCard(container, callbacks, compact = true)
+                LazyColumn(
+                    modifier = Modifier.width(300.dp).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(items = containers, key = { it.id }) { container ->
+                        ContainerListItem(container, container.id == selected.id) { selectedId = container.id }
+                    }
                 }
+                ContainerDetail(selected, callbacks, Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             LazyColumn(
@@ -188,6 +199,95 @@ private fun ContainersScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ContainerListItem(container: ContainerUiModel, selected: Boolean, onClick: () -> Unit) {
+    val runtime = ProtonPackageManager.getPackage(container.wineVersion)?.title ?: container.wineVersion
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f))
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Dns, null, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(container.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(runtime, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = LocalContentColor.current.copy(alpha = 0.7f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContainerDetail(container: ContainerUiModel, callbacks: ContainersCallbacks, modifier: Modifier) {
+    val context = LocalContext.current
+    val storage by produceState("…", container.rootPath) {
+        value = withContext(Dispatchers.IO) {
+            Formatter.formatFileSize(context, ContainerStorageUsage.measure(File(container.rootPath)).total)
+        }
+    }
+    val runtime = ProtonPackageManager.getPackage(container.wineVersion)?.title ?: container.wineVersion
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f))
+    ) {
+        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    modifier = Modifier.size(64.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Dns, null, modifier = Modifier.size(34.dp)) } }
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(container.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(runtime, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Surface(
+                    onClick = { callbacks.onRun(container.id) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) {
+                    Row(Modifier.padding(horizontal = 22.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(26.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(uiStr(R.string.run), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            DetailLine("Renderer", container.renderer)
+            DetailLine("Runtime", runtime)
+            DetailLine("Screen size", container.screenSize)
+            DetailLine("Storage used", storage)
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ContainerAction(Icons.Outlined.Edit, uiStr(R.string.edit)) { callbacks.onEdit(container.id) }
+                ContainerAction(Icons.Outlined.ContentCopy, uiStr(R.string.duplicate)) { callbacks.onDuplicate(container.id) }
+                ContainerAction(Icons.Outlined.Storage, uiStr(R.string.ui_storage_usage)) { callbacks.onStorage(container.id) }
+                ContainerAction(Icons.Outlined.DeleteOutline, uiStr(R.string.remove)) { callbacks.onRemove(container.id) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.width(130.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

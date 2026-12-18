@@ -23,6 +23,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.Storefront
@@ -230,13 +237,8 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        if (landscape) LandscapeMainNavigation(activity, R.id.main_menu_settings, uiStr(R.string.settings))
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 30.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
+    val categories = listOf(
+        SettingsCategory("general", "General", Icons.Outlined.Palette) {
             item("appearance-title") { SectionTitle(uiStr(R.string.ui_appearance)) }
             item("theme") { WinlatorThemePreferenceCard() }
             item("language") { GroupCard { AppLanguagePreference() } }
@@ -246,6 +248,8 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
                     context.startActivity(Intent(context, com.winlator.cmod.steam.StoresActivity::class.java))
                 }
             }
+        },
+        SettingsCategory("environment", "Environment", Icons.Outlined.Memory) {
             item("environment-title") { SectionTitle(uiStr(R.string.ui_environments)) }
             item("components") {
                 NavigationRow(Icons.Outlined.Apps, uiStr(R.string.ui_components), null, callbacks::onOpenComponents)
@@ -285,6 +289,8 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
             item("winlator-path") { NavigationRow(Icons.Outlined.Storage, uiStr(R.string.ui_winlator_path), model.winlatorPath, callbacks::onChooseWinlatorPath) }
             item("shortcut-path") { NavigationRow(Icons.Outlined.FolderOpen, uiStr(R.string.ui_shortcut_export_path), model.shortcutPath, callbacks::onChooseShortcutPath) }
 
+        },
+        SettingsCategory("library", "Library", Icons.Outlined.FolderOpen) {
             item("library-title") { SectionTitle(uiStr(R.string.ui_library)) }
             item("library-artwork") {
                 GroupCard {
@@ -306,6 +312,8 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
                 }
             }
 
+        },
+        SettingsCategory("input", "Input and display", Icons.Outlined.Tune) {
             item("xserver-title") { SectionTitle(stringResource(R.string.xserver)) }
             item("xserver") {
                 GroupCard {
@@ -323,6 +331,8 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
                 }
             }
 
+        },
+        SettingsCategory("logs", "Logs", Icons.Outlined.BugReport) {
             item("logs-title") { SectionTitle(stringResource(R.string.logs)) }
             item("logs") {
                 GroupCard {
@@ -342,6 +352,8 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
                 }
             }
 
+        },
+        SettingsCategory("advanced", "Advanced", Icons.Outlined.Science) {
             item("experimental-title") { SectionTitle(stringResource(R.string.experimental)) }
             item("experimental") {
                 GroupCard {
@@ -374,6 +386,8 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
                 }
             }
 
+        },
+        SettingsCategory("about", "About", Icons.Outlined.Info) {
             item("about-title") { SectionTitle(uiStr(R.string.ui_about)) }
             item("app-updates") {
                 NavigationRow(Icons.Outlined.Refresh, uiStr(R.string.ui_app_updates), uiStr(R.string.ui_check_for_upstream_updates)) {
@@ -384,6 +398,73 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
             }
             item("about") {
                 NavigationRow(Icons.Outlined.Info, uiStr(R.string.about), null) { activity?.showAboutDialog() }
+            }
+        },
+    )
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (landscape) LandscapeMainNavigation(activity, R.id.main_menu_settings, uiStr(R.string.settings))
+        if (landscape) {
+            // wide screen: the categories on one side, the opened category on the other
+            var selectedId by rememberSaveable { mutableStateOf(categories.first().id) }
+            val current = categories.firstOrNull { it.id == selectedId } ?: categories.first()
+            Row(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                CategoryRail(categories, current.id, { selectedId = it }, Modifier.width(250.dp).fillMaxHeight())
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) { current.content(this) }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 30.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) { categories.forEach { it.content(this) } }
+        }
+    }
+}
+
+private class SettingsCategory(
+    val id: String,
+    val title: String,
+    val icon: ImageVector,
+    val content: LazyListScope.() -> Unit
+)
+
+@Composable
+private fun CategoryRail(categories: List<SettingsCategory>, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        LazyColumn(
+            contentPadding = PaddingValues(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items(categories, key = { it.id }) { category ->
+                val selected = category.id == selectedId
+                Surface(
+                    onClick = { onSelect(category.id) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(category.icon, null, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(category.title, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
             }
         }
     }
