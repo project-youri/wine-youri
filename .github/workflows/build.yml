@@ -208,8 +208,8 @@ jobs:
         run: |
           set -euo pipefail
           apk=app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/release-cert.txt"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | awk 'NR == 1' > "$RUNNER_TEMP/release-package.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/debug-cert.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | awk 'NR == 1' > "$RUNNER_TEMP/debug-package.txt"
           python3 - "$RUNNER_TEMP" <<'PYVERIFY'
           import pathlib, re, sys
           root = pathlib.Path(sys.argv[1])
@@ -222,11 +222,11 @@ jobs:
           print('Fixed debug identity and package verified')
           PYVERIFY
 
-      - name: Upload signed release APK artifact
+      - name: Upload signed debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Winlator-Ludashi-5.0-debug-${{ github.run_number }}-r${{ github.run_attempt }}
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
