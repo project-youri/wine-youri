@@ -28,6 +28,49 @@ final class Dev {
         f.delete();
     }
 
+    /** Identifies the installed Winedroid build: a prefix made by another build fails to load (c0000135). */
+    static String wineSig(File root) {
+        String[] probes = {"lib/wine/aarch64-windows/kernel32.dll", "lib/wine/aarch64-unix/ntdll.so"};
+        StringBuilder sb = new StringBuilder();
+        for (String p : probes) {
+            File f = new File(root, p);
+            if (f.exists()) sb.append(p).append(':').append(f.length()).append(':').append(f.lastModified() / 1000).append(';');
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Gives back a prefix that matches the installed Winedroid. A prefix made by an older build is deleted and
+     * recreated; the user profile folders (game saves live there) are kept and put back before Wine starts.
+     */
+    static void matchPrefix(File files, File root, File prefix) {
+        String sig = wineSig(root);
+        if (sig.isEmpty()) return;
+        File marker = new File(prefix, ".youri_wine");
+        try {
+            if (marker.exists()) {
+                String old = new String(Files.readAllBytes(marker.toPath()));
+                if (!old.equals(sig)) {
+                    android.util.Log.i("winehost", "prefix belongs to another Winedroid build, recreating it");
+                    File users = new File(prefix, "drive_c/users"), keep = new File(files, "users-backup");
+                    deleteTree(keep);
+                    boolean kept = users.isDirectory() && users.renameTo(keep);
+                    deleteTree(prefix);
+                    prefix.mkdirs();
+                    if (kept) {
+                        new File(prefix, "drive_c").mkdirs();
+                        if (!keep.renameTo(new File(prefix, "drive_c/users")))
+                            android.util.Log.w("winehost", "could not put the user folders back, they are in " + keep);
+                    }
+                }
+            }
+            prefix.mkdirs();
+            Files.write(marker.toPath(), sig.getBytes());
+        } catch (Exception e) {
+            android.util.Log.w("winehost", "prefix check failed: " + e);
+        }
+    }
+
     static String status(Context c) {
         File files = c.getFilesDir();
         File root = Installer.root(files);

@@ -121,6 +121,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         File root = new File(getFilesDir(), "winedroid-" + abi + "/" + abi);
         File prefix = new File(getFilesDir(), "prefix");
         File tmp = new File(getFilesDir(), "tmp");
+        Dev.matchPrefix(getFilesDir(), root, prefix);
         prefix.mkdirs(); tmp.mkdirs();
         String exe = getIntent().getStringExtra("exe");
         if (exe == null || exe.isEmpty()) exe = "notepad";
