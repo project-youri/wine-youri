@@ -1,4 +1,4 @@
-name: Ludashi 5.0 APK artifact
+name: Ludashi 5.0 debug APK artifact
 
 on:
   workflow_dispatch:
@@ -181,9 +181,9 @@ jobs:
           -Pkotlin.compiler.execution.strategy=in-process
           --no-configuration-cache --stacktrace
 
-      - name: Build signed release APK
+      - name: Build fixed-key debug APK
         run: >-
-          bash gradlew assembleRelease --no-daemon --max-workers=2
+          bash gradlew assembleDebug --no-daemon --max-workers=2
           -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
           -Pkotlin.compiler.execution.strategy=in-process
           --no-configuration-cache --stacktrace
@@ -202,12 +202,12 @@ jobs:
 
       - name: Verify native Steam library is packaged
         run: |
-          python3 -c 'import zipfile; z = zipfile.ZipFile("app/build/outputs/apk/release/app-release.apk"); assert not any(n.lower().endswith((".p12", ".pfx", ".jks", ".keystore")) or n.rsplit("/", 1)[-1].lower() == "password.txt" for n in z.namelist()), "Signing files must not be packaged"; assert "lib/arm64-v8a/libludashisteam.so" in z.namelist(); assert b"libludashisteam.so" not in z.read("lib/arm64-v8a/libwinlator.so"), "Steam must not be a dependency of the emulator core"'
+          python3 -c 'import zipfile; z = zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk"); assert not any(n.lower().endswith((".p12", ".pfx", ".jks", ".keystore")) or n.rsplit("/", 1)[-1].lower() == "password.txt" for n in z.namelist()), "Signing files must not be packaged"; assert "lib/arm64-v8a/libludashisteam.so" in z.namelist(); assert b"libludashisteam.so" not in z.read("lib/arm64-v8a/libwinlator.so"), "Steam must not be a dependency of the emulator core"'
 
       - name: Verify fixed debug identity and package
         run: |
           set -euo pipefail
-          apk=app/build/outputs/apk/release/app-release.apk
+          apk=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/release-cert.txt"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | awk 'NR == 1' > "$RUNNER_TEMP/release-package.txt"
           python3 - "$RUNNER_TEMP" <<'PYVERIFY'
@@ -225,59 +225,8 @@ jobs:
       - name: Upload signed release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Winlator-Ludashi-5.0-${{ github.run_number }}-r${{ github.run_attempt }}
+          name: Winlator-Ludashi-5.0-debug-${{ github.run_number }}-r${{ github.run_attempt }}
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
-
-      - name: Generate incremental update from previous successful build
-        if: github.ref_name == 'ludashi' || github.ref_name == '5.0' || github.ref_name == 'feature/actions-updater'
-        id: delta
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          old_run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch "$GITHUB_REF_NAME" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [ -z "$old_run" ]; then exit 0; fi
-          mkdir -p "$RUNNER_TEMP/old-apk" "$RUNNER_TEMP/delta"
-          gh run download "$old_run" --repo "$GITHUB_REPOSITORY" --pattern 'Winlator-Ludashi-5.0-*' --dir "$RUNNER_TEMP/old-apk"
-          old=$(find "$RUNNER_TEMP/old-apk" -name app-release.apk -type f -print -quit)
-          test -n "$old"
-          new=app/build/outputs/apk/release/app-release.apk
-          patch="$RUNNER_TEMP/delta/update.ldu"
-          python3 app/src/main/scripts/content_apk_delta.py make "$old" "$new" "$patch"
-          python3 app/src/main/scripts/content_apk_delta.py apply "$old" "$patch" "$RUNNER_TEMP/rebuilt.apk"
-          cmp "$new" "$RUNNER_TEMP/rebuilt.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$RUNNER_TEMP/rebuilt.apk"
-          rm "$RUNNER_TEMP/rebuilt.apk"
-          if [ "$(stat -c %s "$patch")" -ge "$(stat -c %s "$new")" ]; then exit 0; fi
-          echo "base=$(sha256sum "$old" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "size=$(stat -c %s "$patch")" >> "$GITHUB_OUTPUT"
-          echo "Incremental size: $(stat -c %s "$patch") bytes; full: $(stat -c %s "$new") bytes" >> "$GITHUB_STEP_SUMMARY"
-          # Benchmark the legacy format without publishing it.
-          if python3 app/src/main/scripts/apk_delta.py make "$old" "$new" "$RUNNER_TEMP/legacy.bldp"; then
-            echo "Legacy BLDP size: $(stat -c %s "$RUNNER_TEMP/legacy.bldp") bytes" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Upload incremental APK artifact
-        id: upload_delta
-        if: steps.delta.outputs.base != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: Ludashi-Delta-${{ github.run_number }}-r${{ github.run_attempt }}
-          path: ${{ runner.temp }}/delta/update.ldu
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-      - name: Publish delta metadata
-        if: steps.upload_delta.outcome == 'success'
-        env:
-          BASE_SHA: ${{ steps.delta.outputs.base }}
-          ARTIFACT_ID: ${{ steps.upload_delta.outputs.artifact-id }}
-        run: |
-          set -euo pipefail
-          [[ "$BASE_SHA" =~ ^[a-f0-9]{64}$ && "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
-          printf '::notice file=.github/workflows/build.yml,line=1,title=Ludashi delta metadata::v1:%s:%s:%s:%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$ARTIFACT_ID" "$BASE_SHA"
