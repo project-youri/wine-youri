@@ -30,9 +30,14 @@ else
     fi
     LUDASHI_STORE_PASSWORD=$(cat "$sign_dir/password.txt")
 fi
+LUDASHI_KEY_ALIAS="${LUDASHI_KEY_ALIAS:-upstream}"
+LUDASHI_KEY_PASSWORD="${LUDASHI_KEY_PASSWORD:-$LUDASHI_STORE_PASSWORD}"
 echo "::add-mask::$LUDASHI_STORE_PASSWORD"
-keytool -list -keystore "$sign_dir/upstream.p12" -storepass "$LUDASHI_STORE_PASSWORD" -alias upstream >/dev/null
+echo "::add-mask::$LUDASHI_KEY_PASSWORD"
+keytool -list -keystore "$sign_dir/upstream.p12" -storepass "$LUDASHI_STORE_PASSWORD" -alias "$LUDASHI_KEY_ALIAS" >/dev/null
 {
     echo "LUDASHI_KEYSTORE_PATH=$sign_dir/upstream.p12"
     echo "LUDASHI_STORE_PASSWORD=$LUDASHI_STORE_PASSWORD"
+    echo "LUDASHI_KEY_ALIAS=$LUDASHI_KEY_ALIAS"
+    echo "LUDASHI_KEY_PASSWORD=$LUDASHI_KEY_PASSWORD"
 } >> "${GITHUB_ENV:?}"

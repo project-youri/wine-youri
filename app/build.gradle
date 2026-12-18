@@ -264,8 +264,8 @@ android {
             storeFile file(System.getenv("LUDASHI_KEYSTORE_PATH") ?: "missing-upstream-signing.p12")
             storeType "PKCS12"
             storePassword System.getenv("LUDASHI_STORE_PASSWORD") ?: ""
-            keyAlias "upstream"
-            keyPassword System.getenv("LUDASHI_STORE_PASSWORD") ?: ""
+            keyAlias System.getenv("LUDASHI_KEY_ALIAS") ?: "upstream"
+            keyPassword System.getenv("LUDASHI_KEY_PASSWORD") ?: System.getenv("LUDASHI_STORE_PASSWORD") ?: ""
         }
     }
 

@@ -117,8 +117,10 @@ jobs:
       - name: Restore the existing release signing identity
         env:
           GH_TOKEN: ${{ github.token }}
-          LUDASHI_KEYSTORE_B64: ${{ secrets.LUDASHI_KEYSTORE_B64 }}
-          LUDASHI_STORE_PASSWORD: ${{ secrets.LUDASHI_STORE_PASSWORD }}
+          LUDASHI_KEYSTORE_B64: ${{ secrets.LUDASHI_KEYSTORE_B64 || secrets.PROD_KEYSTORE }}
+          LUDASHI_STORE_PASSWORD: ${{ secrets.LUDASHI_STORE_PASSWORD || secrets.PROD_KEYSTORE_STORE_PASSWORD }}
+          LUDASHI_KEY_ALIAS: ${{ secrets.LUDASHI_KEY_ALIAS || secrets.PROD_KEYSTORE_KEY_ALIAS }}
+          LUDASHI_KEY_PASSWORD: ${{ secrets.LUDASHI_KEY_PASSWORD || secrets.PROD_KEYSTORE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           if [ -z "${LUDASHI_KEYSTORE_B64:-}" ] || [ -z "${LUDASHI_STORE_PASSWORD:-}" ]; then
