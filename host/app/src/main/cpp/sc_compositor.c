@@ -245,6 +245,7 @@ static void retire(int i, void **tx, struct done **d, int tx_ok)
     free_bufs(s);
     memset(&s->gx, 0, sizeof(*s) - offsetof(struct swin, gx));
     s->shown = -1; s->stale = 0; s->w = s->h = s->gen = 0; s->cur = -1;
+    for (int j = 0; j < NBUF; j++) s->b[j].fence = -1;   /* the memset above made them 0 */
     pthread_mutex_unlock(&smu);
 }
 
@@ -387,7 +388,12 @@ int sc_thread(void)
     uint32_t last_changes = 0;
     long last_pass = 0;
 
-    for (int i = 0; i < YOURI_MAX_WINDOWS; i++) { sw[i].cur = -1; sw[i].shown = -1; }
+    /* fence 0 is a real descriptor (stdin): every buffer starts with "no fence" or the first drop_all() closes fd 0 */
+    for (int i = 0; i < YOURI_MAX_WINDOWS; i++)
+    {
+        sw[i].cur = -1; sw[i].shown = -1;
+        for (int j = 0; j < NBUF; j++) sw[i].b[j].fence = -1;
+    }
 
     for (;;)
     {
