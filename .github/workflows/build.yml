@@ -213,12 +213,12 @@ jobs:
           python3 - "$RUNNER_TEMP" <<'PYVERIFY'
           import pathlib, re, sys
           root = pathlib.Path(sys.argv[1])
-          certificate = re.search(r'Signer #1 certificate SHA-256 digest: (\S+)', (root / 'release-cert.txt').read_text()).group(1)
+          certificate = re.search(r'Signer #1 certificate SHA-256 digest: (\S+)', (root / 'debug-cert.txt').read_text()).group(1)
           assert certificate == '6847405a3511b4ad7eb3aa2b0b87af94eb811e1851c4114d7576488584e9dd27', 'Fixed host debug signing identity changed'
-          package = (root / 'release-package.txt').read_text()
+          package = (root / 'debug-package.txt').read_text()
           assert re.search(r"name='([^']+)'", package).group(1) == 'youri.tono', 'Application ID changed'
-          assert int(re.search(r"versionCode='(\d+)'", package).group(1)) > 29, 'Release versionCode must increase'
-          assert re.search(r"versionName='([^']+)'", package).group(1) == '5.0', 'Unexpected release version'
+          assert int(re.search(r"versionCode='(\d+)'", package).group(1)) > 29, 'Debug versionCode must be current'
+          assert re.search(r"versionName='([^']+)'", package).group(1) == '5.0', 'Unexpected debug version'
           print('Fixed debug identity and package verified')
           PYVERIFY
 
