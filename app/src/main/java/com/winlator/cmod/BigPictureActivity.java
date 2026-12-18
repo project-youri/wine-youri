@@ -892,13 +892,7 @@ public class BigPictureActivity extends AppCompatActivity {
 
 
     private void runFromShortcut(Shortcut shortcut) {
-        Intent intent = new Intent(this, XServerDisplayActivity.class);
-        intent.putExtra("container_id", shortcut.container.id);
-        intent.putExtra("shortcut_path", shortcut.file.getPath());
-        intent.putExtra("shortcut_name", shortcut.name); // Pass the shortcut name for display
-        String disableXinputValue = shortcut.getExtra("disableXinput", "0"); // Get value from shortcut or use "0" (false) by default
-        intent.putExtra("disableXinput", disableXinputValue); // Use the actual value from the shortcut
-        startActivity(intent);
+        shortcut.runOnWinedroid(this);
     }
 
 

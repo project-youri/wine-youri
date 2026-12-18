@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Windows 11 look: flat, light gray base, rounded corners (4 dp controls, 8 dp cards), blue accent -->
+    <style name="Theme.Winehost" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/w11_accent</item>
+        <item name="colorOnPrimary">@color/w11_on_accent</item>
+        <item name="colorSecondaryContainer">@color/w11_control</item>
+        <item name="colorOnSecondaryContainer">@color/w11_text</item>
+        <item name="colorSurface">@color/w11_bg</item>
+        <item name="android:colorBackground">@color/w11_bg</item>
+        <item name="colorOnSurface">@color/w11_text</item>
+        <item name="colorOnSurfaceVariant">@color/w11_text_secondary</item>
+        <item name="colorSurfaceContainer">@color/w11_card</item>
+        <item name="colorSurfaceContainerHigh">@color/w11_card</item>
+        <item name="colorOutline">@color/w11_stroke</item>
+        <item name="colorOutlineVariant">@color/w11_stroke</item>
+        <item name="android:statusBarColor">@color/w11_bg</item>
+        <item name="android:navigationBarColor">@color/w11_bg</item>
+        <item name="android:windowLightStatusBar">@bool/w11_light_bars</item>
+        <item name="shapeAppearanceSmallComponent">@style/W11.Shape.Small</item>
+        <item name="shapeAppearanceMediumComponent">@style/W11.Shape.Medium</item>
+        <item name="materialCardViewFilledStyle">@style/W11.Card</item>
+        <item name="materialCardViewElevatedStyle">@style/W11.Card</item>
+        <item name="textInputOutlinedStyle">@style/W11.Field</item>
+    </style>
+
+    <style name="W11.Shape.Small" parent="ShapeAppearance.Material3.SmallComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">4dp</item>
+    </style>
+    <style name="W11.Shape.Medium" parent="ShapeAppearance.Material3.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <style name="W11.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">@color/w11_card</item>
+        <item name="strokeColor">@color/w11_stroke</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardCornerRadius">8dp</item>
+    </style>
+
+    <style name="W11.Field" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">4dp</item>
+        <item name="boxCornerRadiusTopEnd">4dp</item>
+        <item name="boxCornerRadiusBottomStart">4dp</item>
+        <item name="boxCornerRadiusBottomEnd">4dp</item>
+        <item name="boxStrokeColor">@color/w11_accent</item>
+    </style>
+
+    <!-- Accent button (filled) and standard control button (light fill, thin border) -->
+    <style name="W11.Button.Accent" parent="Widget.Material3.Button">
+        <item name="cornerRadius">4dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minHeight">40dp</item>
+    </style>
+    <style name="W11.Button.Standard" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="cornerRadius">4dp</item>
+        <item name="backgroundTint">@color/w11_control</item>
+        <item name="strokeColor">@color/w11_stroke</item>
+        <item name="android:textColor">@color/w11_text</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minHeight">40dp</item>
+    </style>
+    <style name="W11.Button.Subtle" parent="Widget.Material3.Button.TextButton">
+        <item name="cornerRadius">4dp</item>
+        <item name="android:textColor">@color/w11_accent</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">40dp</item>
+    </style>
+
+    <style name="Theme.Winehost.Wine" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

@@ -1,0 +1,21 @@
+package org.projectyouri.winehost;
+
+import android.view.Surface;
+
+final class Native {
+    static { System.loadLibrary("winehost"); }
+    static native void start(Surface surface, String root, String prefix, String tmp, String exe, int hz, String env, int scale);
+    static native long frames();
+    static native void setFit(int mode);
+    static native void setFpsLimit(int perSecond);
+    static native int kbd();
+    static native long displaySize();
+    static native void setSurface(Surface surface);
+    static native void touch(int action, int id, float x, float y);
+    static native void key(int code, int down);
+    static native void padState(int buttons, int lx, int ly, int rx, int ry, int lt, int rt);
+    static native void padOff();
+    static native void mouseButton(int button, int down);
+    static native void text(int codepoint);
+    private Native() {}
+}

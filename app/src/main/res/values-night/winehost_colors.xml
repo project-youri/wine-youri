@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Windows 11 (Fluent), dark -->
+    <color name="w11_accent">#60CDFF</color>
+    <color name="w11_on_accent">#003250</color>
+    <color name="w11_bg">#202020</color>
+    <color name="w11_card">#2B2B2B</color>
+    <color name="w11_control">#323232</color>
+    <color name="w11_stroke">#3D3D3D</color>
+    <color name="w11_text">#FFFFFF</color>
+    <color name="w11_text_secondary">#C5C5C5</color>
+</resources>
