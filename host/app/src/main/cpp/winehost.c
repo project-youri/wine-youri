@@ -41,9 +41,14 @@ static void (*p_text)(int);
 /* Why a library did not load: the linker's message, or what is wrong with the file (missing, empty, cut short). */
 static const char *dl_why(const char *path)
 {
-    static char msg[900];
+    static char msg[900], last[600];
     const char *e = dlerror();
     struct stat st;
+
+    /* LOG() uses its arguments twice (logcat and wine.log): the second call finds dlerror() already
+     * read, so it must give the same text again instead of "no linker message" */
+    if (!e && !strcmp(last, path) && msg[0]) return msg;
+    snprintf(last, sizeof(last), "%s", path);
 
     if (stat(path, &st) != 0) snprintf(msg, sizeof(msg), "file missing (%s): reinstall Winedroid", strerror(errno));
     else if (st.st_size < 4096) snprintf(msg, sizeof(msg), "file is only %lld bytes: damaged install, reinstall Winedroid", (long long)st.st_size);
