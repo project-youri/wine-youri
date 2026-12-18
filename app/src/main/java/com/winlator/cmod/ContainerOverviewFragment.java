@@ -86,14 +86,14 @@ public class ContainerOverviewFragment extends Fragment {
 
             @Override
             public void onManageComponents() {
-                Intent intent = new Intent(requireContext(), OnboardingActivity.class);
+                Intent intent = new Intent(requireContext(), com.winlator.cmod.youri.YouriSetupActivity.class);
                 intent.putExtra(OnboardingActivity.EXTRA_COMPONENT_MANAGER, true);
                 startActivity(intent);
             }
 
             @Override
             public void onInstallComponent(@NonNull String type, @NonNull String version) {
-                Intent intent = new Intent(requireContext(), OnboardingActivity.class);
+                Intent intent = new Intent(requireContext(), com.winlator.cmod.youri.YouriSetupActivity.class);
                 intent.putExtra(OnboardingActivity.EXTRA_COMPONENT_MANAGER, true);
                 intent.putExtra(OnboardingActivity.EXTRA_AUTO_INSTALL_TYPE, type);
                 intent.putExtra(OnboardingActivity.EXTRA_AUTO_INSTALL_VERSION, version);

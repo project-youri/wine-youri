@@ -76,6 +76,12 @@
             android:exported="false" />
 
         <activity
+            android:name="com.winlator.cmod.youri.YouriSetupActivity"
+            android:theme="@style/AppThemeFullscreen.Dark"
+            android:screenOrientation="sensor"
+            android:exported="false" />
+
+        <activity
             android:name="com.winlator.cmod.OnboardingActivity"
             android:theme="@style/AppThemeFullscreen.Dark"
             android:screenOrientation="sensor"
