@@ -155,12 +155,9 @@ public class ContainerManager {
             container.setRootDir(containerDir);
             container.loadData(data);
 
-            container.setWineVersion(data.getString("wineVersion"));
+            container.setWineVersion(data.optString("wineVersion", "winedroid"));
 
-            if (!extractContainerPatternFile(container, container.getWineVersion(), contentsManager, containerDir, null)) {
-                FileUtils.delete(containerDir);
-                return null;
-            }
+            // Winedroid creates the Wine prefix itself on first launch; nothing to unpack here.
 
 //            // Extract the selected graphics driver files
 //            String driverVersion = container.getGraphicsDriverVersion();

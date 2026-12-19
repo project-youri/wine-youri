@@ -172,6 +172,38 @@ jobs:
           -Pkotlin.compiler.execution.strategy=in-process
           --no-configuration-cache --stacktrace
 
+      - name: Build fixed-key release APK
+        run: >-
+          bash gradlew assembleRelease --no-daemon --max-workers=2
+          -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
+          -Pkotlin.compiler.execution.strategy=in-process
+          --no-configuration-cache --stacktrace
+
+      - name: Report APK size by section
+        run: |
+          python3 - <<'PYSIZE'
+          import zipfile, collections, os
+          for kind in ("debug", "release"):
+              path = f"app/build/outputs/apk/{kind}/app-{kind}.apk"
+              if not os.path.exists(path): continue
+              z = zipfile.ZipFile(path)
+              groups = collections.Counter()
+              for i in z.infolist():
+                  top = i.filename.split("/")[0]
+                  if top in ("lib", "assets", "res"): top += "/" + (i.filename.split("/")[1] if "/" in i.filename[len(top)+1:] or top == "assets" else "")
+                  groups[top.rstrip("/")] += i.compress_size
+              print(f"== {kind}: {os.path.getsize(path)/1e6:.1f} MB ==")
+              for k, v in groups.most_common(20): print(f"{v/1e6:8.2f} MB  {k}")
+          PYSIZE
+
+      - name: Upload signed release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tono-Youri-release-${{ github.run_number }}-r${{ github.run_attempt }}
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Report runner resources on failure
         if: failure()
         run: |
