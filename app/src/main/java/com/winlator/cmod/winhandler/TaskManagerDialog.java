@@ -22,9 +22,6 @@ import com.winlator.cmod.core.ProcessHelper;
 import com.winlator.cmod.core.StringUtils;
 import com.winlator.cmod.widget.CPUListView;
 import com.winlator.cmod.xenvironment.ImageFs;
-import com.winlator.cmod.xserver.Window;
-import com.winlator.cmod.xserver.XLock;
-import com.winlator.cmod.xserver.XServer;
 
 import java.io.File;
 import java.util.Timer;
@@ -157,19 +154,8 @@ public class TaskManagerDialog extends ContentDialog implements OnGetProcessInfo
                 ((TextView)itemView.findViewById(R.id.TVMemoryUsage)).setText(processInfo.getFormattedMemoryUsage());
                 itemView.findViewById(R.id.BTMenu).setOnClickListener((v) -> showListItemMenu(v, processInfo));
 
-                XServer xServer = activity.getXServer();
-                Window window;
-
-                try (XLock xlock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
-                    window = xServer.windowManager.findWindowWithProcessId(processInfo.pid);
-                }
-
                 ImageView ivIcon = itemView.findViewById(R.id.IVIcon);
                 ivIcon.setImageResource(R.drawable.taskmgr_process);
-                if (window != null) {
-                    Bitmap icon = xServer.pixmapManager.getWindowIcon(window);
-                    if (icon != null) ivIcon.setImageBitmap(icon);
-                }
 
                 if (index >= childCount) container.addView(itemView);
 
