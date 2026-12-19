@@ -221,7 +221,7 @@ android {
         // We’re preserving Winlator’s request to keep targetSdkVersion at 28
         targetSdkVersion 28
 
-        versionCode 70
+        versionCode 71
         versionName "5.0"
 
         // Signed provenance for the Actions updater; local builds have no CI identity.

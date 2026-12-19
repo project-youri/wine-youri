@@ -323,4 +323,8 @@ public final class YouriInstaller {
         }
     }
     private YouriInstaller() {}
+
+    public static String installDrivers(File files) throws Exception { return org.projectyouri.winehost.Launch.installDrivers(files); }
+
+    public static String driversInstalled(File files) { return org.projectyouri.winehost.Launch.driversInstalled(files); }
 }

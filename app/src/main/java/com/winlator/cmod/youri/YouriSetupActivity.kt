@@ -105,7 +105,7 @@ class YouriSetupActivity : ComponentActivity() {
     }
 
     private fun tagOf(i: Item): String? =
-        if (i.key == "drivers") org.projectyouri.winehost.Launch.driversInstalled(filesDir)?.lineSequence()?.firstOrNull()
+        if (i.key == "drivers") YouriInstaller.driversInstalled(filesDir)?.lines()?.firstOrNull()
         else YouriInstaller.installedTag(filesDir, i.key)
 
     private fun installAll() = install(items.filter { it.required || it.installed == null })
@@ -122,7 +122,7 @@ class YouriSetupActivity : ComponentActivity() {
                         "fex" -> YouriInstaller.installFex(filesDir)
                         "dxvk" -> YouriInstaller.installDxvk(filesDir)
                         "zink" -> YouriInstaller.installZink(filesDir)
-                        "drivers" -> org.projectyouri.winehost.Launch.installDrivers(filesDir)
+                        "drivers" -> YouriInstaller.installDrivers(filesDir)
                     } } catch (e: Exception) { if (i.key != "drivers" || manager) throw e }
                     i.installed = tagOf(i)
                 }
