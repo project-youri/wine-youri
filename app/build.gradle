@@ -20,97 +20,6 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
-tasks.register("downloadImageFS") {
-    def assetDir = new File(project.rootDir, ["app","src","main","assets"].join(File.separator))
-    File imageFS = new File(assetDir, "imagefs.tar.zst")
-    int parts = 2
-
-    doLast {
-        if (!imageFS.exists()) {
-            println("ImageFS was not present, downloading...\n")
-            FileOutputStream outputStream = new FileOutputStream(imageFS)
-            for (int i = 0; i < parts; i++) {
-                File partFile = new File(assetDir, String.format("imagefs.tar.zst.%02d", i))
-                String partURL = String.format("https://raw.githubusercontent.com/Other-backup/winlator-imagefs-v2/main/imagefs.tar.zst.%02d", i)
-                new URL(partURL).withInputStream { p ->
-                    partFile.withOutputStream { it << p }
-                    outputStream << partFile.bytes
-                }
-                partFile.delete()
-            }
-            outputStream.close()
-        }
-    }
-}
-
-tasks.register("downloadProton") {
-    def assetDir = new File(project.rootDir, ["app","src","main","assets"].join(File.separator))
-    File protonARM64EC = new File(assetDir, "proton-11.0-7-arm64ec.tar.zst")
-    File staleProtonARM64EC = new File(assetDir, "proton-9.0-arm64ec.tar.zst")
-    // The .wcp release is a Zstandard tar archive. Keep the bundled name aligned with wine_entries.
-    String protonURL = "https://github.com/Other-backup/winlator-imagefs-v2/releases/download/pnew2/proton-wine-11.0-7-arm64ec.wcp"
-    String protonSHA256 = "1ef0bb9efceb2278933b3fa2bfd374999b0d9a7c74045b67b9af8a9b5260f734"
-    long protonSize = 112607135L
-
-    def fileSHA256 = { File file ->
-        MessageDigest digest = MessageDigest.getInstance("SHA-256")
-        file.withInputStream { input ->
-            byte[] buffer = new byte[64 * 1024]
-            int read
-            while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read)
-        }
-        digest.digest().collect { String.format("%02x", ((int) it) & 0xff) }.join()
-    }
-
-    doLast {
-        if (staleProtonARM64EC.exists()) staleProtonARM64EC.delete()
-        File staleProton10 = new File(assetDir, "proton-10.0-5-arm64ec.tar.zst")
-        if (staleProton10.exists()) staleProton10.delete()
-
-        boolean valid = protonARM64EC.isFile()
-                && protonARM64EC.length() == protonSize
-                && fileSHA256(protonARM64EC).equalsIgnoreCase(protonSHA256)
-        if (!valid) {
-            if (protonARM64EC.exists()) protonARM64EC.delete()
-            println("Proton 11 ARM64EC was not present or failed validation, downloading...\n")
-            String protonApiURL = "https://api.github.com/repos/Other-backup/winlator-imagefs-v2/releases/assets/695820250"
-            File partial = new File(assetDir, protonARM64EC.name + ".part")
-            Exception lastFailure = null
-            for (int attempt = 1; attempt <= 4 && !valid; attempt++) {
-                for (String candidate : [protonApiURL, protonURL]) {
-                    try {
-                        partial.delete()
-                        def connection = new URL(candidate).openConnection()
-                        connection.setConnectTimeout(30000)
-                        connection.setReadTimeout(120000)
-                        connection.setRequestProperty("Accept", "application/octet-stream")
-                        connection.setRequestProperty("User-Agent", "Winlator-Ludashi-build")
-                        if (candidate == protonApiURL && System.getenv("GITHUB_TOKEN")) {
-                            connection.setRequestProperty("Authorization", "Bearer " + System.getenv("GITHUB_TOKEN"))
-                        }
-                        connection.getInputStream().withCloseable { input ->
-                            partial.withOutputStream { output -> output << input }
-                        }
-                        if (!partial.isFile() || partial.length() != protonSize || !fileSHA256(partial).equalsIgnoreCase(protonSHA256)) {
-                            throw new GradleException("Proton 11 ARM64EC size/SHA-256 verification failed")
-                        }
-                        java.nio.file.Files.move(partial.toPath(), protonARM64EC.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-                        valid = true
-                        break
-                    } catch (Exception error) {
-                        lastFailure = error
-                        println("Proton 11 download attempt ${attempt} failed; trying another endpoint.")
-                    } finally {
-                        partial.delete()
-                    }
-                }
-                if (!valid && attempt < 4) Thread.sleep(4000L * attempt)
-            }
-            if (!valid) throw new GradleException("Could not download the verified Proton 11 ARM64EC archive after retries", lastFailure)
-        }
-    }
-}
-
 tasks.register("prepareKotlinBuildScriptModel"){}
 tasks.register("downloadComponentTools") {
     def nativeTools = layout.buildDirectory.dir("generated/component-tools/arm64-v8a")
@@ -145,45 +54,6 @@ tasks.register("downloadComponentTools") {
         }
     }
 }
-// Pin the bundled driver to a verified Freedreno release, independent of the
-// downloadable Components catalog. Never silently substitute another build.
-def bundledFreedrenoAssets = layout.buildDirectory.dir("generated/freedreno-assets")
-tasks.register("downloadBundledFreedreno") {
-    def targetFile = bundledFreedrenoAssets.map { it.file("graphics_driver/opengl_freedreno.zip") }
-    String sha256 = "38b1a84e14d9b1fbb6bd697918c4e952113c1f5dbdfd06bfcf8ff98adc75d4b9"
-    String releaseURL = "https://github.com/StevenMXZ/Freedreno/releases/download/freedreno-dri3-dfa64af-10-1/Freedreno-DRI3-dfa64af.zip"
-    inputs.property("releaseURL", releaseURL)
-    inputs.property("sha256", sha256)
-    outputs.file(targetFile)
-    def valid = { File file ->
-        file.isFile() && file.length() == 5425687L &&
-                MessageDigest.getInstance("SHA-256").digest(file.bytes).encodeHex().toString() == sha256
-    }
-    outputs.upToDateWhen { valid(targetFile.get().asFile) }
-    doLast {
-        File target = targetFile.get().asFile
-        if (valid(target)) return
-        target.parentFile.mkdirs()
-        File partial = new File(target.parentFile, target.name + ".part")
-        try {
-            def connection = new URL(releaseURL).openConnection()
-            connection.setConnectTimeout(30000)
-            connection.setReadTimeout(120000)
-            connection.setRequestProperty("User-Agent", "Winlator-Ludashi-build")
-            connection.getInputStream().withCloseable { input ->
-                partial.withOutputStream { output -> output << input }
-            }
-            if (!valid(partial)) throw new GradleException("Bundled Freedreno SHA-256 verification failed")
-            java.nio.file.Files.move(partial.toPath(), target.toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-        } finally { partial.delete() }
-    }
-}
-preBuild.dependsOn(downloadBundledFreedreno)
-downloadProton.dependsOn(downloadImageFS)
-preBuild.dependsOn(downloadProton)
-preBuild.dependsOn(downloadComponentTools)
-
 // Package the NDK C++ runtime separately for the standalone PulseAudio daemon.
 // Do not change the JNI library selected by the app or the ImageFS ALSA runtime.
 def pulseAudioAssets = layout.buildDirectory.dir("generated/pulseaudio-assets")
@@ -201,11 +71,11 @@ tasks.register("preparePulseAudioCpp", Copy) {
     into(pulseAudioAssets.map { it.dir("pulseaudio-runtime") })
 }
 preBuild.dependsOn(tasks.named("preparePulseAudioCpp"))
+preBuild.dependsOn(downloadComponentTools)
 
 android {
     sourceSets.main.assets.srcDir(pulseAudioAssets)
     sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir("generated/component-tools"))
-    sourceSets.main.assets.srcDir(bundledFreedrenoAssets)
     namespace 'com.winlator.cmod'
     // Keep compileSdk from your current config. If you want to match Termux-X11, you could set to 34.
     compileSdk 35
@@ -221,7 +91,7 @@ android {
         // We’re preserving Winlator’s request to keep targetSdkVersion at 28
         targetSdkVersion 28
 
-        versionCode 71
+        versionCode 72
         versionName "5.0"
 
         // Signed provenance for the Actions updater; local builds have no CI identity.
