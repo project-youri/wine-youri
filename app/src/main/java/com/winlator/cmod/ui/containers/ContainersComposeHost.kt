@@ -257,8 +257,9 @@ private fun ContainerDetail(container: ContainerUiModel, callbacks: ContainersCa
                 Surface(
                     onClick = { callbacks.onRun(container.id) },
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(Modifier.padding(horizontal = 22.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(26.dp))
@@ -358,8 +359,9 @@ private fun ContainerCard(
                     onClick = { callbacks.onRun(container.id) },
                     modifier = Modifier.size(if (compact) 44.dp else 48.dp),
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Outlined.PlayArrow, uiStr(R.string.run), modifier = Modifier.size(27.dp))

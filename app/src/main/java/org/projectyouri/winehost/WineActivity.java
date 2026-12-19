@@ -31,6 +31,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceView view;
     private View preparing;
+    private com.winlator.cmod.core.PreloaderDialog loader;
     private TextView status;
     private Button copyError;
     private GameMenu menu;
@@ -132,6 +133,12 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         addHud(screen);
         menu = new GameMenu(this, screen, getIntent().getBooleanExtra("bubble", true));
         setContentView(screen);
+        loader = new com.winlator.cmod.core.PreloaderDialog(this);
+        loader.setLaunchCancel(() -> {
+            new File(Logs.tmp(this), "launched").delete();
+            android.os.Process.killProcess(android.os.Process.myPid());
+        });
+        loader.show(com.winlator.cmod.R.string.starting_up);
         v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
     }
@@ -408,7 +415,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         status.setTextColor(0xffffffff);
         status.setGravity(Gravity.CENTER);
         status.setPadding(32, 32, 32, 32);
-        status.setText("Preparing files...\nThe first run takes a while, this is not an error");
+        status.setText("");
         copyError = button("Copy error", this::copyLog);
         copyError.setVisibility(View.GONE);
         l.addView(status);
@@ -418,7 +425,21 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             android.os.Process.killProcess(android.os.Process.myPid());
         }), new LinearLayout.LayoutParams(-2, -2));
         l.addView(button("Hide this screen", () -> preparing.setVisibility(View.GONE)), new LinearLayout.LayoutParams(-2, -2));
+        l.setVisibility(View.GONE);
         screen.addView(preparing = l);
+    }
+
+    /** The game window is up (or startup was given up on): remove the loading screen. */
+    private void hidePreparing() {
+        preparing.setVisibility(View.GONE);
+        if (loader != null) loader.close();
+    }
+
+    /** Something went wrong: replace the loading screen with the message and the log buttons. */
+    private void showProblem() {
+        if (loader != null) loader.close();
+        preparing.setVisibility(View.VISIBLE);
+        copyError.setVisibility(View.VISIBLE);
     }
 
     private TextView hudLine(int color) {
@@ -561,19 +582,19 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         }
         if (Native.frames() > 0) {
             ready = true;
-            preparing.setVisibility(View.GONE);
+            hidePreparing();
             Logs.write(new File(Logs.tmp(this), "window-shown"), "");
             return;
         }
         if (++waited == 90) {
             status.setText("Taking longer than usual and no window yet\nCheck or copy the log");
-            copyError.setVisibility(View.VISIBLE);
+            showProblem();
         }
         try {
             PixelCopy.request(view, Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888), result -> {
                 if (result != PixelCopy.SUCCESS) { ui.postDelayed(this::checkWindow, 1000); return; }
                 ready = true;
-                preparing.setVisibility(View.GONE);
+                hidePreparing();
                 Logs.write(new File(Logs.tmp(this), "window-shown"), "");
             }, ui);
         } catch (IllegalArgumentException e) { ui.postDelayed(this::checkWindow, 1000); }
@@ -581,7 +602,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
 
     private void fail(String error) {
         status.setText("Failed to start\n" + (error.length() > 600 ? error.substring(error.length() - 600) : error));
-        copyError.setVisibility(View.VISIBLE);
+        showProblem();
     }
 
     void copyLog() {

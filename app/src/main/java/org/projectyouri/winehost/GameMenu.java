@@ -86,7 +86,7 @@ final class GameMenu {
         root.addView(panel, plp);
         screen.addView(root, new FrameLayout.LayoutParams(-1, -1));
 
-        if (showHandle) screen.addView(handle(), new FrameLayout.LayoutParams(Ui.dp(a, 14), Ui.dp(a, 80), Gravity.LEFT | Gravity.CENTER_VERTICAL));
+        if (showHandle) screen.addView(handle(), new FrameLayout.LayoutParams(Ui.dp(a, 12), Ui.dp(a, 52), Gravity.LEFT | Gravity.CENTER_VERTICAL));
         select(0);
     }
 
@@ -158,11 +158,26 @@ final class GameMenu {
         g.setColor(0x66ffffff);
         g.setCornerRadii(new float[] { 0, 0, Ui.dp(a, 7), Ui.dp(a, 7), Ui.dp(a, 7), Ui.dp(a, 7), 0, 0 });
         h.setBackground(g);
+        // Tap opens the panel. Dragging moves the handle up and down the edge and keeps it where it is let go.
+        final float[] st = new float[3];
+        final boolean[] moved = new boolean[1];
         h.setOnTouchListener((v, e) -> {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) startX = e.getRawX();
-            else if (e.getActionMasked() == MotionEvent.ACTION_UP
-                    || (e.getActionMasked() == MotionEvent.ACTION_MOVE && e.getRawX() - startX > Ui.dp(a, 24)))
-                open();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    st[0] = e.getRawX(); st[1] = e.getRawY(); st[2] = v.getTranslationY(); moved[0] = false;
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.abs(e.getRawY() - st[1]) > Ui.dp(a, 8)) moved[0] = true;
+                    if (moved[0]) {
+                        View parent = (View) v.getParent();
+                        float limit = parent.getHeight() / 2f - v.getHeight() / 2f;
+                        v.setTranslationY(Math.max(-limit, Math.min(limit, st[2] + e.getRawY() - st[1])));
+                    } else if (e.getRawX() - st[0] > Ui.dp(a, 24)) open();
+                    break;
+                case MotionEvent.ACTION_UP:
+                    if (!moved[0]) open();
+                    break;
+            }
             return true;
         });
         return h;
