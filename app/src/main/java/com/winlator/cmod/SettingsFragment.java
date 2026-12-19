@@ -339,7 +339,7 @@ public class SettingsFragment extends Fragment {
         etDownloadableContentsURL.setText(preferences.getString("downloadable_contents_url", ContentsManager.REMOTE_PROFILES));
 
         view.findViewById(R.id.BTReInstallImagefs).setOnClickListener(v -> {
-            ContentDialog.confirm(context, R.string.do_you_want_to_reinstall_imagefs, () -> ImageFsInstaller.installFromAssets((MainActivity) getActivity(), null));
+            android.widget.Toast.makeText(context, "Not needed: Winedroid is managed from Components.", android.widget.Toast.LENGTH_SHORT).show();
         });
 
         view.findViewById(R.id.BTConfirm).setOnClickListener((v) -> {
@@ -583,11 +583,7 @@ public class SettingsFragment extends Fragment {
 
             @Override
             public void onReinstallImageFs() {
-                ContentDialog.confirm(
-                        requireContext(),
-                        R.string.do_you_want_to_reinstall_imagefs,
-                        () -> ImageFsInstaller.installFromAssets((MainActivity) requireActivity(), null)
-                );
+                android.widget.Toast.makeText(requireContext(), "Not needed: Winedroid is managed from Components.", android.widget.Toast.LENGTH_SHORT).show();
             }
 
             @Override
