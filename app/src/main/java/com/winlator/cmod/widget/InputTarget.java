@@ -7,6 +7,7 @@ import com.winlator.cmod.xserver.XKeycode;
 /** What the touch and on-screen control views need from whatever displays the game. */
 public interface InputTarget {
     boolean isRelativeMouseMovement();
+    void setRelativeMouseMovement(boolean relative);
     void setSimulateTouchScreen(boolean simulate);
 
     void mouseEvent(int flags, int dx, int dy, int wheelDelta);

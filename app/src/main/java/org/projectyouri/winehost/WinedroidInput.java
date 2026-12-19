@@ -96,7 +96,9 @@ public final class WinedroidInput implements InputTarget {
         }
     }
 
-    @Override public boolean isRelativeMouseMovement() { return false; }
+    private boolean relative;
+    @Override public boolean isRelativeMouseMovement() { return relative; }
+    @Override public void setRelativeMouseMovement(boolean on) { relative = on; }
     @Override public void setSimulateTouchScreen(boolean simulate) { }
 
     @Override public void mouseEvent(int flags, int dx, int dy, int wheelDelta) {
