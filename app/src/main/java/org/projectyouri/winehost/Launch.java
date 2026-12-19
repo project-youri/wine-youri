@@ -49,7 +49,9 @@ public final class Launch {
 
     public static void run(Activity a, String exe, String args) { run(a, exe, args, -1); }
 
-    public static void run(Activity a, String exe, String args, int controlsProfile) {
+    public static void run(Activity a, String exe, String args, int controlsProfile) { run(a, exe, args, controlsProfile, null, null); }
+
+    public static void run(Activity a, String exe, String args, int controlsProfile, String name, String path) {
         if (!ready(a)) {
             Toast.makeText(a, "Winedroid is not installed yet. Open Components to install it.", Toast.LENGTH_LONG).show();
             return;
@@ -59,7 +61,7 @@ public final class Launch {
         Logs.write(new File(Logs.tmp(a), "launched"), exe);
         Prefs p = new Prefs(a);
         a.startActivity(new Intent(a, WineActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("controls_profile", controlsProfile).putExtra("exe", exe).putExtra("args", args == null ? "" : args)
+                .putExtra("controls_profile", controlsProfile).putExtra("shortcut_name", name).putExtra("shortcut_path", path).putExtra("exe", exe).putExtra("args", args == null ? "" : args)
                 .putExtra("env", p.envBlock()).putExtra("scale", p.scale()).putExtra("fit", p.fit())
                 .putExtra("orientation", p.orientation()).putExtra("fps", p.fps()).putExtra("bubble", p.bubble()));
     }
