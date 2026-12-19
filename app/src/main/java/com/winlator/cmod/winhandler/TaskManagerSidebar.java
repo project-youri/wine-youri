@@ -20,9 +20,6 @@ import com.winlator.cmod.contentdialog.ContentDialog;
 import com.winlator.cmod.core.CPUStatus;
 import com.winlator.cmod.core.ProcessHelper;
 import com.winlator.cmod.widget.CPUListView;
-import com.winlator.cmod.xserver.Window;
-import com.winlator.cmod.xserver.XLock;
-import com.winlator.cmod.xserver.XServer;
 
 import java.util.Locale;
 import java.util.Timer;
@@ -174,18 +171,8 @@ public class TaskManagerSidebar implements OnGetProcessInfoListener {
                 itemView.findViewById(R.id.BTMenu)
                         .setOnClickListener(v -> showListItemMenu(v, processInfo));
 
-                XServer xServer = activity.getXServer();
-                Window window;
-                try (XLock xlock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
-                    window = xServer.windowManager.findWindowByProcessName(processInfo.name);
-                }
-
                 ImageView ivIcon = itemView.findViewById(R.id.IVIcon);
                 ivIcon.setImageResource(R.drawable.taskmgr_process);
-                if (window != null) {
-                    Bitmap icon = xServer.pixmapManager.getWindowIcon(window);
-                    if (icon != null) ivIcon.setImageBitmap(icon);
-                }
 
                 if (index >= childCount) container.addView(itemView);
 
