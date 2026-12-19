@@ -41,7 +41,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     private long lastFrames, lastTime;
     boolean haptic;
 
-    @Override protected void onCreate(Bundle b) {
+    @Override public void onCreate(Bundle b) {
         hudPrefs = getSharedPreferences("hud", MODE_PRIVATE);
         String o = getIntent().getStringExtra("orientation");
         setRequestedOrientation("portrait".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
