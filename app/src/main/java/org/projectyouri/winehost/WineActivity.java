@@ -26,7 +26,7 @@ import android.widget.TextView;
 
 import java.io.File;
 
-public class WineActivity extends Activity implements SurfaceHolder.Callback {
+public class WineActivity extends androidx.activity.ComponentActivity implements SurfaceHolder.Callback, com.winlator.cmod.youri.SidebarHost {
     private boolean started, ready;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceView view;
@@ -34,7 +34,10 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     private com.winlator.cmod.core.PreloaderDialog loader;
     private TextView status;
     private Button copyError;
-    private GameMenu menu;
+    private com.winlator.cmod.youri.WinedroidSidebar menu;
+    private com.winlator.cmod.widget.InputControlsView icvView;
+    private float edgeStartX;
+    private boolean edge, swallow;
     private boolean autoKbd = true;
     private int waited;
 
@@ -105,8 +108,6 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         screen.addView(v);
         view = v;
         addPreparing(screen);
-        pad = new Pad(this);
-        applyPad();
         android.os.Handler th = new android.os.Handler(android.os.Looper.getMainLooper());
         Runnable keep = () -> { };
         WinedroidInput input = new WinedroidInput();
@@ -120,6 +121,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         icv.setXServer(input);
         input.attach(icv);
         icv.setVisibility(View.GONE);
+        icvView = icv;
         screen.addView(icv, new FrameLayout.LayoutParams(-1, -1));
         int profileId = getIntent().getIntExtra("controls_profile", -1);
         if (profileId > 0) {
@@ -131,7 +133,8 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
             }
         }
         addHud(screen);
-        menu = new GameMenu(this, screen, getIntent().getBooleanExtra("bubble", true));
+        menu = com.winlator.cmod.youri.WinedroidSidebar.attach(screen, this);
+        if (getIntent().getBooleanExtra("bubble", true)) screen.addView(handle(), new FrameLayout.LayoutParams(Ui.dp(this, 12), Ui.dp(this, 52), Gravity.LEFT | Gravity.CENTER_VERTICAL));
         setContentView(screen);
         loader = new com.winlator.cmod.core.PreloaderDialog(this);
         loader.setLaunchCancel(() -> {
@@ -292,7 +295,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private boolean touch(MotionEvent e) {
-        if (menu.edgeSwipe(e)) return true;
+        if (edgeSwipe(e)) return true;
         int a = e.getActionMasked(), i = e.getActionIndex();
         int act = (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) ? 0
                 : (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) ? 1
@@ -327,16 +330,16 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         else imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
     }
 
-    boolean autoKeyboard() { return autoKbd; }
-    void setAutoKeyboard(boolean on) { autoKbd = on; }
-    boolean hudShown() { return hudContainer.getVisibility() == View.VISIBLE; }
-    void showHud(boolean on) { hudPrefs.edit().putBoolean("on", on).apply(); hudContainer.setVisibility(on ? View.VISIBLE : View.GONE); }
+    public boolean autoKeyboard() { return autoKbd; }
+    public void setAutoKeyboard(boolean on) { autoKbd = on; }
+    public boolean hudShown() { return hudContainer.getVisibility() == View.VISIBLE; }
+    public void showHud(boolean on) { hudPrefs.edit().putBoolean("on", on).apply(); hudContainer.setVisibility(on ? View.VISIBLE : View.GONE); }
 
-    boolean hudOpt(String k, boolean def) { return hudPrefs.getBoolean("hud_" + k, def); }
-    void setHudOpt(String k, boolean v) { hudPrefs.edit().putBoolean("hud_" + k, v).apply(); applyHud(); }
-    int hudInt(String k, int def) { return hudPrefs.getInt("hud_" + k, def); }
-    void setHudInt(String k, int v) { hudPrefs.edit().putInt("hud_" + k, v).apply(); applyHud(); }
-    void resetHud() {
+    public boolean hudOpt(String k, boolean def) { return hudPrefs.getBoolean("hud_" + k, def); }
+    public void setHudOpt(String k, boolean v) { hudPrefs.edit().putBoolean("hud_" + k, v).apply(); applyHud(); }
+    public int hudInt(String k, int def) { return hudPrefs.getInt("hud_" + k, def); }
+    public void setHudInt(String k, int v) { hudPrefs.edit().putInt("hud_" + k, v).apply(); applyHud(); }
+    public void resetHud() {
         hudPrefs.edit().remove("hud_fps").remove("hud_ram").remove("hud_cpu").remove("hud_gpu").remove("hud_bat").remove("hud_graph").remove("hud_pwr").remove("hud_size").remove("hud_opacity").apply();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) hudContainer.getLayoutParams();
         lp.leftMargin = lp.topMargin = Ui.dp(this, 16);
@@ -344,27 +347,79 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         applyHud();
     }
 
-    boolean dxvkOn() { return hudPrefs.getBoolean("dxvk_on", true); }
-    void setDxvkOn(boolean on) { hudPrefs.edit().putBoolean("dxvk_on", on).apply(); }
+    public boolean dxvkOn() { return hudPrefs.getBoolean("dxvk_on", true); }
+    public void setDxvkOn(boolean on) { hudPrefs.edit().putBoolean("dxvk_on", on).apply(); }
 
-    boolean zinkOn() { return hudPrefs.getBoolean("zink_on", true); }
-    void setZinkOn(boolean on) { hudPrefs.edit().putBoolean("zink_on", on).apply(); }
+    public boolean zinkOn() { return hudPrefs.getBoolean("zink_on", true); }
+    public void setZinkOn(boolean on) { hudPrefs.edit().putBoolean("zink_on", on).apply(); }
 
-    private Pad pad;
 
-    boolean padOn() { return hudPrefs.getBoolean("pad_on", false); }
-    void setPadOn(boolean on) { hudPrefs.edit().putBoolean("pad_on", on).apply(); applyPad(); }
-    int padInt(String k, int def) { return hudPrefs.getInt("pad_" + k, def); }
-    void setPadInt(String k, int v) { hudPrefs.edit().putInt("pad_" + k, v).apply(); applyPad(); }
-    private void applyPad() {
-        pad.setVisibility(padOn() ? View.VISIBLE : View.GONE);
-        pad.configure(padInt("preset", 0), padInt("size", 100), padInt("opacity", 80));
+    public int fpsLimit() { return hudPrefs.getInt("fps_limit", 0); }
+    public void setFpsLimit(int n) { hudPrefs.edit().putInt("fps_limit", n).apply(); Native.setFpsLimit(n); }
+
+    @Override public boolean touchControlsShown() { return icvView != null && icvView.getVisibility() == View.VISIBLE; }
+    @Override public void showTouchControls(boolean on) { if (icvView != null) icvView.setVisibility(on ? View.VISIBLE : View.GONE); }
+    @Override public boolean touchControlsAvailable() { return icvView != null && getIntent().getIntExtra("controls_profile", -1) > 0; }
+    @Override public boolean hapticOn() { return haptic; }
+    @Override public void setHapticOn(boolean on) { haptic = on; }
+    @Override public String[][] runtimeRows() {
+        String env = getIntent().getStringExtra("env");
+        String renderer = env != null && env.toLowerCase(java.util.Locale.US).contains("renderer=vulkan") ? "Vulkan"
+                : env != null && env.toLowerCase(java.util.Locale.US).contains("renderer=gl") ? "OpenGL" : "Default";
+        String st = Dev.status(this);
+        return new String[][] {
+            { "Renderer", renderer, "active" },
+            { "FEXCore", st.contains("FEX: yes") ? "Installed" : "Not installed", st.contains("FEX: yes") ? "active" : "off" },
+            { "DXVK", st.contains("DXVK: yes") ? "Installed" : "Not installed", st.contains("DXVK: yes") ? "active" : "off" },
+            { "Zink", st.contains("Zink: yes") ? "Installed" : "Not installed", st.contains("Zink: yes") ? "active" : "off" },
+        };
     }
 
-    int fpsLimit() { return hudPrefs.getInt("fps_limit", 0); }
-    void setFpsLimit(int n) { hudPrefs.edit().putInt("fps_limit", n).apply(); Native.setFpsLimit(n); }
+    /** A swipe from the left edge opens the sidebar and keeps that gesture away from Wine. */
+    private boolean edgeSwipe(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                swallow = false;
+                edge = e.getX() < Ui.dp(this, 24);
+                edgeStartX = e.getX();
+                return edge;
+            case MotionEvent.ACTION_MOVE:
+                if (edge && e.getX() - edgeStartX > Ui.dp(this, 36)) { edge = false; swallow = true; menu.open(); }
+                return edge || swallow;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                boolean was = edge || swallow;
+                edge = swallow = false;
+                return was;
+            default:
+                return edge || swallow;
+        }
+    }
 
-    void setOrientationMode(int mode) {
+    /** Small handle on the left edge: tap opens the sidebar, drag moves it up and down. */
+    private View handle() {
+        View h = new View(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x99ffffff);
+        g.setCornerRadius(Ui.dp(this, 6));
+        h.setBackground(g);
+        final float[] st = new float[2];
+        final boolean[] moved = { false };
+        h.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: st[0] = e.getRawY(); st[1] = v.getTranslationY(); moved[0] = false; return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.abs(e.getRawY() - st[0]) > Ui.dp(this, 6)) moved[0] = true;
+                    if (moved[0]) v.setTranslationY(st[1] + e.getRawY() - st[0]);
+                    return true;
+                case MotionEvent.ACTION_UP: if (!moved[0]) menu.open(); return true;
+                default: return true;
+            }
+        });
+        return h;
+    }
+
+    public void setOrientationMode(int mode) {
         setRequestedOrientation(mode == 0 ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 : mode == 1 ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
@@ -383,7 +438,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         hudContainer.setAlpha(hudInt("opacity", 100) / 100f);
     }
 
-    void toggleKeyboard() {
+    public void toggleKeyboard() {
         android.view.inputmethod.InputMethodManager imm =
                 (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         view.requestFocus();
@@ -395,7 +450,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         android.os.Process.killProcess(android.os.Process.myPid());
     }
 
-    void exitWine() {
+    public void exitWine() {
         finishAndRemoveTask();
         Dev.stopWine(this);
     }
