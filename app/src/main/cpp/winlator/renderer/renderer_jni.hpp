@@ -119,6 +119,7 @@ class JNICache {
         
         void init (JavaVM *vm, JNIEnv *env) {
             this->vm = vm;
+            if (env != nullptr) return;
             
             jclass xServerClass = env->FindClass("com/winlator/cmod/xserver/XServer");
             jclass windowClass = env->FindClass("com/winlator/cmod/xserver/Window");

@@ -39,7 +39,6 @@ import com.winlator.cmod.math.Mathf;
 import com.winlator.cmod.winhandler.MouseEventFlags;
 import com.winlator.cmod.winhandler.WinHandler;
 import com.winlator.cmod.xserver.Pointer;
-import com.winlator.cmod.xserver.XServer;
 
 import java.io.File;
 import java.io.IOException;

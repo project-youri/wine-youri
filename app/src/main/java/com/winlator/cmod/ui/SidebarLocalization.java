@@ -17,8 +17,6 @@ public final class SidebarLocalization {
                     "string", view.getContext().getPackageName());
             if (text != 0) ((TextView) view).setText(text);
         }
-        if (view instanceof FpsLimiterControl) ((FpsLimiterControl) view).refreshLocale();
-        else if (tag instanceof FpsLimiterControl) ((FpsLimiterControl) tag).refreshLocale();
         if (view instanceof Spinner) {
             Spinner spinner = (Spinner) view;
             View selected = spinner.getSelectedView();

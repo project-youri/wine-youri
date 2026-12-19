@@ -88,7 +88,7 @@ public class NotificationService extends Service {
         if (!exiting.compareAndSet(false, true)) return;
 
         com.winlator.cmod.steam.SteamService.shutdown(this);
-        androidx.core.app.NotificationManagerCompat.from(this).cancel(com.winlator.cmod.XServerDisplayActivity.NOTIFICATION_ID);
+        androidx.core.app.NotificationManagerCompat.from(this).cancel(com.winlator.cmod.youri.GameNotification.ID);
         // Do not block the service main thread while terminating Wine processes.
         new Thread(() -> {
             try {
@@ -123,7 +123,7 @@ public class NotificationService extends Service {
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         com.winlator.cmod.steam.SteamService.shutdown(this);
-        androidx.core.app.NotificationManagerCompat.from(this).cancel(com.winlator.cmod.XServerDisplayActivity.NOTIFICATION_ID);
+        androidx.core.app.NotificationManagerCompat.from(this).cancel(com.winlator.cmod.youri.GameNotification.ID);
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         isRunning = false;

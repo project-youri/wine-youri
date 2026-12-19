@@ -76,7 +76,7 @@ public abstract class AppUtils {
         android.app.NotificationManager notifications = (android.app.NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (notifications != null) {
             notifications.cancel(com.winlator.cmod.MainActivity.NOTIFICATION_ID);
-            notifications.cancel(com.winlator.cmod.XServerDisplayActivity.NOTIFICATION_ID);
+            notifications.cancel(com.winlator.cmod.youri.GameNotification.ID);
         }
         Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         Intent mainIntent = Intent.makeRestartActivityTask(intent.getComponent());
