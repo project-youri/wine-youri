@@ -18,7 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.winlator.cmod.MainActivity
-import com.winlator.cmod.XServerDisplayActivity
 import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.ui.library.*
 import com.winlator.cmod.ui.shortcut.ShortcutSettingsComposeDialog
@@ -50,7 +49,7 @@ class SteamGameDetailFragment : Fragment() {
                     } }
                     preparing = false
                     if (isAdded) result.onSuccess { prepared ->
-                        startActivity(Intent(context, XServerDisplayActivity::class.java).putExtra("container_id", prepared.container.id)
+                        startActivity(Intent(context, com.winlator.cmod.youri.LaunchActivity::class.java).putExtra("container_id", prepared.container.id)
                             .putExtra("shortcut_path", prepared.file.path).putExtra("shortcut_name", title))
                     }.onFailure { notice(it.message.orEmpty()) }
                 }.invokeOnCompletion { preparing = false }
@@ -89,7 +88,7 @@ class SteamGameDetailFragment : Fragment() {
             }
             override fun onArguments() {
                 val shortcut = SteamGames.shortcut(context, appId) ?: return notice(uiStr(R.string.steam_ui_choose_container))
-                startActivity(Intent(context, XServerDisplayActivity::class.java).putExtra("container_id", shortcut.container.id))
+                startActivity(Intent(context, com.winlator.cmod.youri.LaunchActivity::class.java).putExtra("container_id", shortcut.container.id))
             }
             override fun onSaves() {
                 viewLifecycleOwner.lifecycleScope.launch {
@@ -144,7 +143,7 @@ class SteamGameDetailFragment : Fragment() {
                     ) {
                         SteamPlaySetup(appId, play, done = { shortcut ->
                             dismiss()
-                            if (play) startActivity(Intent(requireContext(), XServerDisplayActivity::class.java)
+                            if (play) startActivity(Intent(requireContext(), com.winlator.cmod.youri.LaunchActivity::class.java)
                                 .putExtra("container_id", shortcut.container.id).putExtra("shortcut_path", shortcut.file.path)
                                 .putExtra("shortcut_name", SteamGames.displayName(shortcut)))
                         }, dismiss = dismiss)

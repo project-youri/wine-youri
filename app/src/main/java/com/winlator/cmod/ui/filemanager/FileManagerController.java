@@ -691,7 +691,7 @@ public class FileManagerController {
             }
 
             Intent intent = new Intent();
-            intent.setClassName(activity.getPackageName(), "com.winlator.cmod.XServerDisplayActivity");
+            intent.setClassName(activity.getPackageName(), "com.winlator.cmod.youri.LaunchActivity");
             intent.putExtra("container_id", container.id);
             intent.putExtra("shortcut_path", tempShortcut.getAbsolutePath());
             activity.startActivity(intent);

@@ -80,6 +80,8 @@
                   android:configChanges="orientation|screenSize|keyboardHidden|keyboard|smallestScreenSize|screenLayout"
                   android:theme="@style/Theme.Winehost.Wine" />
 
+        <activity android:name="com.winlator.cmod.youri.LaunchActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" />
+
         <activity
             android:name="com.winlator.cmod.youri.YouriSetupActivity"
             android:theme="@style/AppThemeFullscreen.Dark"

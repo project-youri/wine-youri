@@ -11,7 +11,6 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.os.Build
 import com.winlator.cmod.R
-import com.winlator.cmod.XServerDisplayActivity
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.core.FileUtils
 import android.os.Environment
@@ -33,7 +32,7 @@ object HomeShortcuts {
         icon: Icon,
         uuid: String
     ): ShortcutInfo {
-        val intent = Intent(context, XServerDisplayActivity::class.java)
+        val intent = Intent(context, com.winlator.cmod.youri.LaunchActivity::class.java)
         intent.action = Intent.ACTION_VIEW
         intent.putExtra("container_id", containerId)
         intent.putExtra("shortcut_path", shortcutPath)

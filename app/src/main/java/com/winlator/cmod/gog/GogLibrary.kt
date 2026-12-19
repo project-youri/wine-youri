@@ -2,7 +2,6 @@ package com.winlator.cmod.gog
 
 import android.content.Context
 import android.content.Intent
-import com.winlator.cmod.XServerDisplayActivity
 import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.ui.library.LibraryItem
@@ -216,7 +215,7 @@ object GogLibrary {
         val shortcut = shortcut(context, id)
         context.getSharedPreferences("gog-settings", 0).edit().putLong("last-run-$id", System.currentTimeMillis()).apply()
         mutable.update { it.copy(revision = it.revision + 1) }
-        context.startActivity(Intent(context, XServerDisplayActivity::class.java).putExtra("container_id", shortcut.container.id)
+        context.startActivity(Intent(context, com.winlator.cmod.youri.LaunchActivity::class.java).putExtra("container_id", shortcut.container.id)
             .putExtra("shortcut_path", shortcut.file.path).putExtra("shortcut_name", shortcut.name))
     }
     internal fun art(context: Context, game: GogGame, ticket: Int = backgroundTicket()) {

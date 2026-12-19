@@ -1072,7 +1072,7 @@ public class ShortcutsFragment extends Fragment {
                     Bitmap bitmap = getDynamicShortcutBitmap(entry, shortcutManager, appContext);
                     if (bitmap == null) continue;
 
-                    Intent intent = new Intent(appContext, XServerDisplayActivity.class);
+                    Intent intent = new Intent(appContext, com.winlator.cmod.youri.LaunchActivity.class);
                     intent.setAction(Intent.ACTION_VIEW);
                     intent.putExtra("container_id", entry.containerId);
                     intent.putExtra("shortcut_path", entry.shortcutPath);
@@ -1096,7 +1096,7 @@ public class ShortcutsFragment extends Fragment {
     }
 
     private ShortcutInfo buildScreenShortCut(String shortLabel, String longLabel, int containerId, String shortcutPath, Icon icon, String uuid) {
-        Intent intent = new Intent(getActivity(), XServerDisplayActivity.class);
+        Intent intent = new Intent(getActivity(), com.winlator.cmod.youri.LaunchActivity.class);
         intent.setAction(Intent.ACTION_VIEW);
         intent.putExtra("container_id", containerId);
         intent.putExtra("shortcut_path", shortcutPath);
