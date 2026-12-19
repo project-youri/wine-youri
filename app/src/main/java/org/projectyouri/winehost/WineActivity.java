@@ -248,6 +248,11 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                 + " dxgi.length=" + dxgi.length()
                 + " env=" + env);
 
+        for (String dir : new String[] { "system32", "syswow64" })
+            for (String dll : new String[] { "dxgi.dll", "d3d11.dll", "d3d10core.dll", "d3d9.dll" })
+                android.util.Log.i("winehost", "dxvk check " + dir + "/" + dll + ": " + peInfo(new File(prefix, "drive_c/windows/" + dir + "/" + dll)));
+        android.util.Log.i("winehost", "dxvk env: " + (env.contains("WINEDLLOVERRIDES=") ? env.replaceAll("(?s).*(WINEDLLOVERRIDES=[^\\n]*).*", "$1") : "no overrides"));
+
         env += "\nWINEHOST_NOTE=dxvk " + (dxvkOn() ? "on" : "off") + ", zink switch " + (zinkOn() ? "on" : "off")
                 + ", applied " + Installer.dxvkApplied(getFilesDir())
                 + ", zink " + (zink == null ? "NOT FOUND in components/zink" : zink.getPath());
@@ -403,6 +408,19 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         if (e.getRepeatCount() == 0 || e.getAction() == KeyEvent.ACTION_UP)
             Native.key(e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN ? 1 : 0);
         return true;
+    }
+
+    /** Size and CPU type of a DLL in the prefix, so the log shows which DXVK build is really in use. */
+    private static String peInfo(File f) {
+        if (!f.exists()) return "missing";
+        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+            r.seek(0x3c);
+            int lfanew = Integer.reverseBytes(r.readInt());
+            r.seek(lfanew + 4);
+            int machine = Short.reverseBytes(r.readShort()) & 0xffff;
+            String kind = machine == 0xAA64 ? "arm64" : machine == 0x8664 ? "x64" : machine == 0x14c ? "x86" : String.format("0x%x", machine);
+            return f.length() + " bytes, " + kind;
+        } catch (Exception e) { return f.length() + " bytes, unreadable"; }
     }
 
     private void addPreparing(FrameLayout screen) {

@@ -115,7 +115,6 @@ object SteamCloud {
                                             cloudBypassed = choice == "continue"
                                             previous = if (choice == "retry") "" else reportText
                                             close()
-                                            if (choice == "cancel") (activity as? com.winlator.cmod.XServerDisplayActivity)?.exitSteamLaunchFailure()
                                         }.onFailure { android.widget.Toast.makeText(activity, uiStr(R.string.steam_cloud_pending), android.widget.Toast.LENGTH_LONG).show() }
                                     }
                                 }

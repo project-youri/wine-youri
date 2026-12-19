@@ -5,8 +5,6 @@ import android.net.Uri;
 
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.xenvironment.ImageFs;
-import com.winlator.cmod.xenvironment.XEnvironment;
-import com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent;
 
 import org.json.JSONArray;
 import org.json.JSONException;

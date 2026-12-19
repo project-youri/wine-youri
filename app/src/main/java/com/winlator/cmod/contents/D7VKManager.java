@@ -3,7 +3,6 @@ package com.winlator.cmod.contents;
 import android.content.Context;
 import android.util.Log;
 
-import com.winlator.cmod.XServerDisplayActivity;
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.WineInfo;
@@ -172,10 +171,7 @@ public final class D7VKManager {
     }
 
     private static WineInfo resolveWineInfo(Context context, ContentsManager manager) {
-        if (!(context instanceof XServerDisplayActivity)) return null;
-        Container container = ((XServerDisplayActivity) context).getContainer();
-        if (container == null) return null;
-        return WineInfo.fromIdentifier(context, manager, container.getWineVersion());
+        return null;
     }
 
     private static boolean extractBundled(Context context, File destination) {

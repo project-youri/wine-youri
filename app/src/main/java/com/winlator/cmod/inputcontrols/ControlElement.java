@@ -19,7 +19,6 @@ import com.winlator.cmod.widget.InputControlsView;
 import com.winlator.cmod.widget.TouchpadView;
 import com.winlator.cmod.winhandler.MouseEventFlags;
 import com.winlator.cmod.winhandler.WinHandler;
-import com.winlator.cmod.xserver.XServer;
 
 import org.json.JSONArray;
 import org.json.JSONException;

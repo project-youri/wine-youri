@@ -25,7 +25,6 @@ import com.winlator.cmod.renderer.ViewTransformation;
 import com.winlator.cmod.winhandler.MouseEventFlags;
 import com.winlator.cmod.winhandler.WinHandler;
 import com.winlator.cmod.xserver.Pointer;
-import com.winlator.cmod.xserver.XServer;
 
 public class TouchpadView extends View {
     private static final byte MAX_FINGERS = 4;
