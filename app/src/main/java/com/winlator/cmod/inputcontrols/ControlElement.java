@@ -1188,9 +1188,9 @@ public class ControlElement {
                     }
 
                     if (cursorDx != 0 || cursorDy != 0)  {
-                        XServer xServer = inputControlsView.getXServer();
+                        com.winlator.cmod.widget.InputTarget xServer = inputControlsView.getXServer();
                         if (xServer.isRelativeMouseMovement())
-                            xServer.getWinHandler().mouseEvent(MouseEventFlags.MOVE, cursorDx, cursorDy, 0);
+                            xServer.mouseEvent(MouseEventFlags.MOVE, cursorDx, cursorDy, 0);
                         else
                             inputControlsView.getXServer().injectPointerMoveDelta(cursorDx, cursorDy);
                     }

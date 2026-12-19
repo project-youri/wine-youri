@@ -43,7 +43,7 @@ public class TouchpadView extends View {
     private Finger fingerPointerButtonRight;
     private float scrollAccumY = 0;
     private boolean scrolling = false;
-    private final XServer xServer;
+    private final InputTarget xServer;
     private Runnable fourFingersTapCallback;
     private final float[] xform = XForm.getInstance();
     private boolean simTouchScreen = false;
@@ -65,7 +65,7 @@ public class TouchpadView extends View {
     // Flag to control touchpad vs touchscreen mode
 
     @SuppressLint("ResourceType")
-    public TouchpadView(Context context, XServer xServer, Handler timeoutHandler, Runnable hideControlsRunnable) {
+    public TouchpadView(Context context, InputTarget xServer, Handler timeoutHandler, Runnable hideControlsRunnable) {
         super(context);
         this.xServer = xServer;
 
@@ -78,7 +78,7 @@ public class TouchpadView extends View {
         setFocusable(true);
         setFocusableInTouchMode(false);
         setPointerIcon(PointerIcon.load(getResources(), R.drawable.hidden_pointer_arrow));
-        updateXform(AppUtils.getScreenWidth(), AppUtils.getScreenHeight(), xServer.screenInfo.width, xServer.screenInfo.height);
+        updateXform(AppUtils.getScreenWidth(), AppUtils.getScreenHeight(), xServer.screenWidth(), xServer.screenHeight());
         // Initialize SharedPreferences here
         this.preferences = PreferenceManager.getDefaultSharedPreferences(context);
 
@@ -100,17 +100,17 @@ public class TouchpadView extends View {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        updateXform(w, h, xServer.screenInfo.width, xServer.screenInfo.height);
-        resolutionScale = 1000.0f / Math.min(xServer.screenInfo.width, xServer.screenInfo.height);
+        updateXform(w, h, xServer.screenWidth(), xServer.screenHeight());
+        resolutionScale = 1000.0f / Math.min(xServer.screenWidth(), xServer.screenHeight());
     }
 
     private void updateXform(int outerWidth, int outerHeight, int innerWidth, int innerHeight) {
         ViewTransformation viewTransformation = new ViewTransformation();
         viewTransformation.update(outerWidth, outerHeight, innerWidth, innerHeight,
-                xServer.getXServerView().isIntegerScaling());
+                xServer.isIntegerScaling());
 
         float invAspect = 1.0f / viewTransformation.aspect;
-        if (!xServer.getXServerView().isFullscreen()) {
+        if (!xServer.isFullscreen()) {
             XForm.makeTranslation(xform, -viewTransformation.viewOffsetX, -viewTransformation.viewOffsetY);
             XForm.scale(xform, invAspect, invAspect);
         } else
@@ -312,7 +312,7 @@ public class TouchpadView extends View {
                 if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
                     float[] transformedPoint = XForm.transformPoint(xform, event.getX(), event.getY());
                     if (xServer.isRelativeMouseMovement())
-                        xServer.getWinHandler().mouseEvent(MouseEventFlags.MOVE, (int)transformedPoint[0], (int)transformedPoint[1], 0);
+                        xServer.mouseEvent(MouseEventFlags.MOVE, (int)transformedPoint[0], (int)transformedPoint[1], 0);
                     else
                         xServer.injectPointerMove((int)transformedPoint[0], (int)transformedPoint[1]);
                 } else {
@@ -374,8 +374,8 @@ public class TouchpadView extends View {
                 break;
             case MotionEvent.ACTION_CANCEL:
                 if (xServer.isRelativeMouseMovement()) {
-                    xServer.getWinHandler().mouseEvent(MouseEventFlags.LEFTUP, 0, 0, 0);
-                    xServer.getWinHandler().mouseEvent(MouseEventFlags.RIGHTUP, 0, 0, 0);
+                    xServer.mouseEvent(MouseEventFlags.LEFTUP, 0, 0, 0);
+                    xServer.mouseEvent(MouseEventFlags.RIGHTUP, 0, 0, 0);
                 }
                 else {
                     xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
@@ -389,14 +389,14 @@ public class TouchpadView extends View {
     private void handleTouchDown(MotionEvent event) {
         float[] transformedPoint = XForm.transformPoint(xform, event.getX(), event.getY());
         if (xServer.isRelativeMouseMovement())
-            xServer.getWinHandler().mouseEvent(MouseEventFlags.MOVE, (int)transformedPoint[0], (int)transformedPoint[1], 0);
+            xServer.mouseEvent(MouseEventFlags.MOVE, (int)transformedPoint[0], (int)transformedPoint[1], 0);
         else
             xServer.injectPointerWarp((int) transformedPoint[0], (int) transformedPoint[1]); // new touch is a jump, not raw motion
 
         // Handle long press for right click (or use a dedicated method to detect long press)
         if (event.getPointerCount() == 1) {
             if (xServer.isRelativeMouseMovement())
-                xServer.getWinHandler().mouseEvent(MouseEventFlags.LEFTDOWN, 0, 0, 0);
+                xServer.mouseEvent(MouseEventFlags.LEFTDOWN, 0, 0, 0);
             else
                 xServer.injectPointerButtonPress(Pointer.Button.BUTTON_LEFT);
         }
@@ -405,14 +405,14 @@ public class TouchpadView extends View {
     private void handleTouchMove(MotionEvent event) {
         float[] transformedPoint = XForm.transformPoint(xform, event.getX(), event.getY());
         if (xServer.isRelativeMouseMovement())
-            xServer.getWinHandler().mouseEvent(MouseEventFlags.MOVE, (int)transformedPoint[0], (int)transformedPoint[1], 0);
+            xServer.mouseEvent(MouseEventFlags.MOVE, (int)transformedPoint[0], (int)transformedPoint[1], 0);
         else
             xServer.injectPointerMove((int) transformedPoint[0], (int) transformedPoint[1]);
     }
 
     private void handleTouchUp(MotionEvent event) {
         if (xServer.isRelativeMouseMovement())
-            xServer.getWinHandler().mouseEvent(MouseEventFlags.LEFTUP, 0, 0, 0);
+            xServer.mouseEvent(MouseEventFlags.LEFTUP, 0, 0, 0);
         else
             xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
     }
@@ -433,8 +433,8 @@ public class TouchpadView extends View {
     private void handleTwoFingerTap(MotionEvent event) {
         if (event.getPointerCount() == 2) {
             if (xServer.isRelativeMouseMovement()) {
-                xServer.getWinHandler().mouseEvent(MouseEventFlags.RIGHTDOWN, 0, 0, 0);
-                xServer.getWinHandler().mouseEvent(MouseEventFlags.RIGHTUP, 0, 0, 0);
+                xServer.mouseEvent(MouseEventFlags.RIGHTDOWN, 0, 0, 0);
+                xServer.mouseEvent(MouseEventFlags.RIGHTUP, 0, 0, 0);
             }
             else {
                 xServer.injectPointerButtonPress(Pointer.Button.BUTTON_RIGHT);
@@ -480,7 +480,7 @@ public class TouchpadView extends View {
 
         Finger finger2 = numFingers == 2 ? findSecondFinger(finger1) : null;
         if (finger2 != null) {
-            final float resolutionScale = 1000.0f / Math.min(xServer.screenInfo.width, xServer.screenInfo.height);
+            final float resolutionScale = 1000.0f / Math.min(xServer.screenWidth(), xServer.screenHeight());
             float currDistance = (float)Math.hypot(finger1.x - finger2.x, finger1.y - finger2.y) * resolutionScale;
 
             if (currDistance < MAX_TWO_FINGERS_SCROLL_DISTANCE) {
@@ -498,7 +498,7 @@ public class TouchpadView extends View {
                 }
                 scrolling = true;
             }
-            else if (currDistance >= MAX_TWO_FINGERS_SCROLL_DISTANCE && !xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT) &&
+            else if (currDistance >= MAX_TWO_FINGERS_SCROLL_DISTANCE && !xServer.isButtonPressed(Pointer.Button.BUTTON_LEFT) &&
                      finger2.travelDistance() < MAX_TAP_TRAVEL_DISTANCE) {
                 pressPointerButtonLeft(finger1);
                 skipPointerMove = true;
@@ -514,7 +514,7 @@ public class TouchpadView extends View {
                     xServer.injectPointerMove(finger1.x, finger1.y);
             }
             else if (xServer.isRelativeMouseMovement()) {
-                WinHandler winHandler = xServer.getWinHandler();
+                InputTarget winHandler = xServer;
                 winHandler.mouseEvent(MouseEventFlags.MOVE, dx, dy, 0);
             }
             else xServer.injectPointerMoveDelta(dx, dy);
@@ -529,21 +529,21 @@ public class TouchpadView extends View {
     }
 
     private void pressPointerButtonLeft(Finger finger) {
-        if (pointerButtonLeftEnabled && !xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT)) {
+        if (pointerButtonLeftEnabled && !xServer.isButtonPressed(Pointer.Button.BUTTON_LEFT)) {
             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_LEFT);
             fingerPointerButtonLeft = finger;
         }
     }
 
     private void pressPointerButtonRight(Finger finger) {
-        if (pointerButtonRightEnabled && !xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_RIGHT)) {
+        if (pointerButtonRightEnabled && !xServer.isButtonPressed(Pointer.Button.BUTTON_RIGHT)) {
             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_RIGHT);
             fingerPointerButtonRight = finger;
         }
     }
 
     private void releasePointerButtonLeft(final Finger finger) {
-        if (pointerButtonLeftEnabled && finger == fingerPointerButtonLeft && xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT)) {
+        if (pointerButtonLeftEnabled && finger == fingerPointerButtonLeft && xServer.isButtonPressed(Pointer.Button.BUTTON_LEFT)) {
             postDelayed(() -> {
                 xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
                 fingerPointerButtonLeft = null;
@@ -552,7 +552,7 @@ public class TouchpadView extends View {
     }
 
     private void releasePointerButtonRight(final Finger finger) {
-        if (pointerButtonRightEnabled && finger == fingerPointerButtonRight && xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_RIGHT)) {
+        if (pointerButtonRightEnabled && finger == fingerPointerButtonRight && xServer.isButtonPressed(Pointer.Button.BUTTON_RIGHT)) {
             postDelayed(() -> {
                 xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT);
                 fingerPointerButtonRight = null;
@@ -589,7 +589,7 @@ public class TouchpadView extends View {
 
                 if (dx != 0 || dy != 0) {
                     if (xServer.isRelativeMouseMovement())
-                        xServer.getWinHandler().mouseEvent(MouseEventFlags.MOVE, dx, dy, 0);
+                        xServer.mouseEvent(MouseEventFlags.MOVE, dx, dy, 0);
                     else
                         xServer.injectPointerMoveDelta(dx, dy);
                 }
@@ -630,17 +630,17 @@ public class TouchpadView extends View {
                 case MotionEvent.ACTION_BUTTON_PRESS:
                     if (actionButton == MotionEvent.BUTTON_PRIMARY) {
                         if (xServer.isRelativeMouseMovement())
-                            xServer.getWinHandler().mouseEvent(MouseEventFlags.LEFTDOWN, 0, 0, 0);
+                            xServer.mouseEvent(MouseEventFlags.LEFTDOWN, 0, 0, 0);
                         else
                             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_LEFT);
                     } else if (actionButton == MotionEvent.BUTTON_SECONDARY) {
                         if (xServer.isRelativeMouseMovement())
-                            xServer.getWinHandler().mouseEvent(MouseEventFlags.RIGHTDOWN, 0, 0, 0);
+                            xServer.mouseEvent(MouseEventFlags.RIGHTDOWN, 0, 0, 0);
                         else
                             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_RIGHT);
                     } else if (actionButton == MotionEvent.BUTTON_TERTIARY) {
                         if (xServer.isRelativeMouseMovement())
-                            xServer.getWinHandler().mouseEvent(MouseEventFlags.MIDDLEDOWN, 0, 0, 0);
+                            xServer.mouseEvent(MouseEventFlags.MIDDLEDOWN, 0, 0, 0);
                         else
                             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_MIDDLE);
                     }
@@ -649,17 +649,17 @@ public class TouchpadView extends View {
                 case MotionEvent.ACTION_BUTTON_RELEASE:
                     if (actionButton == MotionEvent.BUTTON_PRIMARY) {
                         if (xServer.isRelativeMouseMovement())
-                            xServer.getWinHandler().mouseEvent(MouseEventFlags.LEFTUP, 0, 0, 0);
+                            xServer.mouseEvent(MouseEventFlags.LEFTUP, 0, 0, 0);
                         else
                             xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
                     } else if (actionButton == MotionEvent.BUTTON_SECONDARY) {
                         if (xServer.isRelativeMouseMovement())
-                            xServer.getWinHandler().mouseEvent(MouseEventFlags.RIGHTUP, 0, 0, 0);
+                            xServer.mouseEvent(MouseEventFlags.RIGHTUP, 0, 0, 0);
                         else
                             xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT);
                     } else if (actionButton == MotionEvent.BUTTON_TERTIARY) {
                         if (xServer.isRelativeMouseMovement())
-                            xServer.getWinHandler().mouseEvent(MouseEventFlags.MIDDLEUP, 0, 0, 0);
+                            xServer.mouseEvent(MouseEventFlags.MIDDLEUP, 0, 0, 0);
                         else
                             xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_MIDDLE);
                     }
@@ -669,7 +669,7 @@ public class TouchpadView extends View {
                 case MotionEvent.ACTION_HOVER_MOVE:
                     float[] transformedPoint = XForm.transformPoint(xform, event.getX(), event.getY());
                     if (xServer.isRelativeMouseMovement())
-                        xServer.getWinHandler().mouseEvent(MouseEventFlags.MOVE, (int)transformedPoint[0], (int)transformedPoint[1], 0);
+                        xServer.mouseEvent(MouseEventFlags.MOVE, (int)transformedPoint[0], (int)transformedPoint[1], 0);
                     else
                         xServer.injectPointerMove((int)transformedPoint[0], (int)transformedPoint[1]);
                     handled = true;
@@ -678,14 +678,14 @@ public class TouchpadView extends View {
                     float scrollY = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
                     if (scrollY <= -1.0f) {
                         if (xServer.isRelativeMouseMovement())
-                            xServer.getWinHandler().mouseEvent(MouseEventFlags.WHEEL, 0, 0, (int)scrollY);
+                            xServer.mouseEvent(MouseEventFlags.WHEEL, 0, 0, (int)scrollY);
                         else {
                             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_SCROLL_DOWN);
                             xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_SCROLL_DOWN);
                         }
                     } else if (scrollY >= 1.0f) {
                         if (xServer.isRelativeMouseMovement())
-                            xServer.getWinHandler().mouseEvent(MouseEventFlags.WHEEL, 0, 0,(int)scrollY);
+                            xServer.mouseEvent(MouseEventFlags.WHEEL, 0, 0,(int)scrollY);
                         else {
                             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_SCROLL_UP);
                             xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_SCROLL_UP);
@@ -737,7 +737,7 @@ public class TouchpadView extends View {
     }
 
     public void toggleFullscreen() {
-        new Handler().postDelayed(() -> updateXform(getWidth(), getHeight(), xServer.screenInfo.width, xServer.screenInfo.height),
+        new Handler().postDelayed(() -> updateXform(getWidth(), getHeight(), xServer.screenWidth(), xServer.screenHeight()),
                 UPDATE_FORM_DELAYED_TIME);
     }
     

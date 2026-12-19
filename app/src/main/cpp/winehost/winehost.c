@@ -37,6 +37,7 @@ static unsigned (*p_frames)(void);
 static void (*p_touch)(int, int, float, float);
 static void (*p_key)(int, int);
 static void (*p_button)(int, int, float, float);
+static void (*p_scroll)(float, float);
 static float g_last_x, g_last_y;   /* where the pointer last was: a mouse button click lands there */
 static void (*p_text)(int);
 
@@ -269,6 +270,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         p_key = dlsym(g_android, "wine_android_input_key");
         p_button = dlsym(g_android, "wine_android_input_button");
         p_text = dlsym(g_android, "wine_android_input_text");
+        p_scroll = dlsym(g_android, "wine_android_input_scroll");
         if (set_surface) set_surface(g_window, hz);
         else LOG("wine_android_set_surface not found");
     }
@@ -377,6 +379,20 @@ JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_mouseButton(JNIEnv *env, jclass cls, jint button, jint down)
 {
     if (p_button) p_button(button, down, g_last_x, g_last_y);
+}
+
+/* Moves the pointer without pressing anything (a button number below zero is a plain move in the driver). */
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_mouseMove(JNIEnv *env, jclass cls, jfloat x, jfloat y)
+{
+    g_last_x = x; g_last_y = y;
+    if (p_button) p_button(-1, 0, x, y);
+}
+
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_scroll(JNIEnv *env, jclass cls, jfloat dx, jfloat dy)
+{
+    if (p_scroll) p_scroll(dx, dy);
 }
 
 JNIEXPORT void JNICALL

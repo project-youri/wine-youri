@@ -66,7 +66,7 @@ public class InputControlsView extends View {
     private ControlsProfile profile;
     private float overlayOpacity = DEFAULT_OVERLAY_OPACITY;
     private TouchpadView touchpadView;
-    private XServer xServer;
+    private InputTarget xServer;
     private final android.util.SparseArray<Bitmap> icons = new android.util.SparseArray<>();
     private Timer mouseMoveTimer;
     private final PointF mouseMoveOffset = new PointF();
@@ -427,11 +427,11 @@ public class InputControlsView extends View {
         this.touchpadView = touchpadView;
     }
 
-    public XServer getXServer() {
+    public InputTarget getXServer() {
         return xServer;
     }
 
-    public void setXServer(XServer xServer) {
+    public void setXServer(InputTarget xServer) {
         if (mouseMoveTimer != null) {
             mouseMoveTimer.cancel();
             mouseMoveTimer = null;
@@ -466,7 +466,7 @@ public class InputControlsView extends View {
             return;
         }
         if (xServer == null || profile == null || mouseMoveTimer != null) return;
-        WinHandler winHandler = xServer.getWinHandler();
+        InputTarget winHandler = xServer;
         {
             final float cursorSpeed = profile.getCursorSpeed();
             mouseMoveTimer = new Timer();
@@ -528,7 +528,7 @@ public class InputControlsView extends View {
         processTriggerInput(controller, controller.state.triggerR, KeyEvent.KEYCODE_BUTTON_R2, false);
 
         // Send the updated state once after processing all axes
-        WinHandler winHandler = xServer != null ? xServer.getWinHandler() : null;
+        InputTarget winHandler = xServer;
         if (winHandler != null) {
             winHandler.sendGamepadState(controller);
         }
@@ -820,7 +820,7 @@ public class InputControlsView extends View {
         if (!firstBinding.isGamepad() || profile == null) return;
 
         GamepadState state = profile.getGamepadState();
-        WinHandler winHandler = xServer != null ? xServer.getWinHandler() : null;
+        InputTarget winHandler = xServer;
 
         boolean isLeftStick = firstBinding == Binding.GAMEPAD_LEFT_THUMB_UP ||
                               firstBinding == Binding.GAMEPAD_LEFT_THUMB_DOWN ||
@@ -860,7 +860,7 @@ public class InputControlsView extends View {
         state.dpad[2] = down;
         state.dpad[3] = left;
 
-        WinHandler winHandler = xServer != null ? xServer.getWinHandler() : null;
+        InputTarget winHandler = xServer;
         if (winHandler != null) {
             winHandler.sendGamepadState();
         }
@@ -877,7 +877,7 @@ public class InputControlsView extends View {
     public void handleInputEvent(ExternalController controller, Binding binding, boolean isActionDown, float offset, boolean sendUpdate) {
         if (binding == Binding.NONE) return;
 
-        WinHandler winHandler = xServer != null ? xServer.getWinHandler() : null;
+        InputTarget winHandler = xServer;
         if (binding.isGamepad()) {
             if (profile == null && controller == null) return;
 
