@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.winlator.cmod.R
-import com.winlator.cmod.XServerDisplayActivity
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.gog.*
 import com.winlator.cmod.steam.ImmersiveSteamActivity
@@ -78,7 +77,7 @@ class StoreDetailFragment : Fragment() {
                     prefs.edit().putLong(key, System.currentTimeMillis()).apply()
                     if (storeId == "gog") GogLibrary.mutable.update { it.copy(revision = it.revision + 1) }
                     else LudashiStore.find(storeId)?.let { store -> StoreSessions.state(store).update { it.copy(revision = it.revision + 1) } }
-                    startActivity(Intent(context, XServerDisplayActivity::class.java).putExtra("container_id", shortcut.container.id).putExtra("shortcut_path", shortcut.file.path).putExtra("shortcut_name", shortcut.name))
+                    startActivity(Intent(context, com.winlator.cmod.youri.LaunchActivity::class.java).putExtra("container_id", shortcut.container.id).putExtra("shortcut_path", shortcut.file.path).putExtra("shortcut_name", shortcut.name))
                 }
                 LaunchedEffect(pendingLaunch, item.shortcut) { if (pendingLaunch && item.shortcut != null) { pendingLaunch = false; launch() } }
                 val callbacks = object : StoreDetailCallbacks {
@@ -88,7 +87,7 @@ class StoreDetailFragment : Fragment() {
                         if (item.shortcut == null) { launchAfterChoice = false; choose = true } else com.winlator.cmod.ui.shortcut.ShortcutSettingsComposeDialog.show(this@StoreDetailFragment, item.shortcut)
                     }
                     override fun onArguments() {
-                        startActivity(Intent(context, XServerDisplayActivity::class.java).putExtra("container_id", item.record.getInt("container")))
+                        startActivity(Intent(context, com.winlator.cmod.youri.LaunchActivity::class.java).putExtra("container_id", item.record.getInt("container")))
                     }
                     override fun onSaves() { item.shortcut?.let { GameSavesComposeDialog.show(this@StoreDetailFragment, it) } ?: notice(uiStr(R.string.gog_choose_executable)) }
                     override fun onFavorite(favorite: Boolean) {
