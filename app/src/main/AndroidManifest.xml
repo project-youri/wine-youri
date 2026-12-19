@@ -77,8 +77,9 @@
 
         <activity android:name="org.projectyouri.winehost.WineActivity" android:process=":wine" android:exported="false"
                   android:label="Wine" android:taskAffinity="youri.tono.wine" android:launchMode="singleTask"
-                  android:configChanges="orientation|screenSize|keyboardHidden|keyboard|smallestScreenSize|screenLayout"
-                  android:theme="@style/Theme.Winehost.Wine" />
+                  android:supportsPictureInPicture="true"
+                  android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation|locale|layoutDirection"
+                  android:theme="@style/AppThemeFullscreen" />
 
         <activity android:name="com.winlator.cmod.youri.LaunchActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" />
 
