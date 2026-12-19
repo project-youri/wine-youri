@@ -177,7 +177,6 @@ object SteamLaunch {
         }
         check(shortcut?.getExtra("steamConfigured") == "1") { "Configure the Steam launch method and executable before playing" }
         SteamSession.beginGame(context)
-        owner?.markSteamSessionPaused()
         SteamAchievements.begin(context, shortcut!!)
         val game = SteamGames.directory(context, id)
         val infoFile = File(context.filesDir, "steam-library/$id.json")
