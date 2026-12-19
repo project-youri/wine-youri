@@ -22,7 +22,7 @@ import java.nio.charset.Charset;
 import java.util.EnumMap;
 import java.util.concurrent.locks.ReentrantLock;
 
-public class XServer {
+public class XServer implements com.winlator.cmod.widget.InputTarget {
     public enum Lockable {WINDOW_MANAGER, PIXMAP_MANAGER, DRAWABLE_MANAGER, GRAPHIC_CONTEXT_MANAGER, INPUT_DEVICE, CURSOR_MANAGER, SHMSEGMENT_MANAGER}
     public static final short VERSION = 11;
     public static final String VENDOR_NAME = "Elbrus Technologies, LLC";
@@ -282,5 +282,25 @@ public class XServer {
 
     public synchronized boolean isGrabbedBy(XClient client) {
         return isGrabbed && grabbingClient == client;
+    }
+
+    @Override public void mouseEvent(int flags, int dx, int dy, int wheelDelta) {
+        if (winHandler != null) winHandler.mouseEvent(flags, dx, dy, wheelDelta);
+    }
+
+    @Override public boolean isButtonPressed(Pointer.Button button) { return pointer.isButtonPressed(button); }
+
+    @Override public int screenWidth() { return screenInfo.width; }
+
+    @Override public int screenHeight() { return screenInfo.height; }
+
+    @Override public boolean isIntegerScaling() { return xServerView != null && xServerView.isIntegerScaling(); }
+
+    @Override public boolean isFullscreen() { return xServerView != null && xServerView.isFullscreen(); }
+
+    @Override public void sendGamepadState(com.winlator.cmod.inputcontrols.ExternalController controller) {
+        if (winHandler == null) return;
+        if (controller == null) winHandler.sendGamepadState();
+        else winHandler.sendGamepadState(controller);
     }
 }

@@ -105,8 +105,30 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         view = v;
         addPreparing(screen);
         pad = new Pad(this);
-        screen.addView(pad, new FrameLayout.LayoutParams(-1, -1));
         applyPad();
+        android.os.Handler th = new android.os.Handler(android.os.Looper.getMainLooper());
+        Runnable keep = () -> { };
+        WinedroidInput input = new WinedroidInput();
+        com.winlator.cmod.widget.TouchpadView tp = new com.winlator.cmod.widget.TouchpadView(this, input, th, keep);
+        tp.setFocusable(true);
+        tp.setFocusableInTouchMode(true);
+        tp.setFourFingersTapCallback(() -> { if (menu != null) menu.open(); });
+        screen.addView(tp, new FrameLayout.LayoutParams(-1, -1));
+        com.winlator.cmod.widget.InputControlsView icv = new com.winlator.cmod.widget.InputControlsView(this, th, keep);
+        icv.setTouchpadView(tp);
+        icv.setXServer(input);
+        input.attach(icv);
+        icv.setVisibility(View.GONE);
+        screen.addView(icv, new FrameLayout.LayoutParams(-1, -1));
+        int profileId = getIntent().getIntExtra("controls_profile", -1);
+        if (profileId > 0) {
+            com.winlator.cmod.inputcontrols.ControlsProfile prof = new com.winlator.cmod.inputcontrols.InputControlsManager(this).getProfile(profileId);
+            if (prof != null) {
+                icv.setProfile(prof);
+                icv.setVisibility(View.VISIBLE);
+                tp.setSensitivity(prof.getCursorSpeed());
+            }
+        }
         addHud(screen);
         menu = new GameMenu(this, screen, getIntent().getBooleanExtra("bubble", true));
         setContentView(screen);
@@ -114,8 +136,21 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
     }
 
+    /** True when the surface already has the shape of the requested orientation (Wine takes its display size from it). */
+    private boolean shapeMatches(SurfaceHolder h) {
+        android.graphics.Rect r = h.getSurfaceFrame();
+        String o = getIntent().getStringExtra("orientation");
+        if ("auto".equals(o)) return true;
+        return "portrait".equals(o) ? r.height() >= r.width() : r.width() >= r.height();
+    }
+
     @Override public void surfaceCreated(SurfaceHolder h) {
         if (started) { Native.setSurface(h.getSurface()); return; }
+        if (shapeMatches(h)) begin(h);
+    }
+
+    private void begin(SurfaceHolder h) {
+        if (started) return;
         started = true;
         String abi = Installer.abi();
         File root = new File(getFilesDir(), "winedroid-" + abi + "/" + abi);
@@ -230,7 +265,7 @@ public class WineActivity extends Activity implements SurfaceHolder.Callback {
         ui.post(graphTick);
     }
 
-    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {}
+    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) { if (!started && shapeMatches(h)) begin(h); }
     @Override public void surfaceDestroyed(SurfaceHolder h) { if (started) Native.setSurface(null); }
 
     private void immersive() {

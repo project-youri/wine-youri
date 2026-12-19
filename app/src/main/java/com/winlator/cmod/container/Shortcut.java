@@ -427,7 +427,12 @@ public class Shortcut {
     /** Runs this shortcut on Winedroid. */
     public void runOnWinedroid(android.app.Activity activity) {
         String line = getExecLine();
-        org.projectyouri.winehost.Launch.run(activity, org.projectyouri.winehost.Launch.programOf(line), org.projectyouri.winehost.Launch.argsOf(line));
+        org.projectyouri.winehost.Launch.run(activity, org.projectyouri.winehost.Launch.programOf(line), org.projectyouri.winehost.Launch.argsOf(line), profileId());
+    }
+
+    private int profileId() {
+        try { String v = getExtra("controlsProfile"); return v == null || v.isEmpty() ? -1 : Integer.parseInt(v); }
+        catch (NumberFormatException e) { return -1; }
     }
 
     public String getExecutable() {

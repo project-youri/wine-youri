@@ -17,5 +17,7 @@ final class Native {
     static native void padOff();
     static native void mouseButton(int button, int down);
     static native void text(int codepoint);
+    static native void mouseMove(float x, float y);
+    static native void scroll(float dx, float dy);
     private Native() {}
 }
