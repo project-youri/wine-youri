@@ -526,12 +526,7 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
     }
 
     fun createContainer() {
-        if (creating || state.runtime.isBlank()) return
-        val wineInfo = WineInfo.fromIdentifier(context, contents, state.runtime)
-        if (wineInfo.path.isNullOrBlank()) {
-            Toast.makeText(context, uiStr(R.string.ui_selected_wine_proton_is_not_installed), Toast.LENGTH_LONG).show()
-            return
-        }
+        if (creating) return
         creating = true
         try {
             val data = JSONObject().apply {
@@ -567,7 +562,7 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
                 put("fexcoreVersion", state.fexVersion)
                 put("fexcorePreset", state.fexPreset)
                 put("desktopTheme", containerDesktopThemeValueV2(state.desktopTheme, state.desktopBackground, state.wallpaperStamp))
-                put("wineVersion", state.runtime)
+                put("wineVersion", state.runtime.ifBlank { "winedroid" })
                 put("midiSoundFont", state.soundFont)
                 put("lc_all", state.locale)
                 put("extraData", JSONObject(state.audioOptions.toMap()).put("freedrenoVersion", state.freedrenoVersion)
@@ -625,7 +620,7 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
                 ) {
                     Button(
                         onClick = ::createContainer,
-                        enabled = state.runtime.isNotBlank() && !creating,
+                        enabled = !creating,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp).height(50.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -762,8 +757,6 @@ private fun ContainerCategoryV2(
         "General" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsCard {
                 SettingText(uiStr(R.string.name), s.name) { s.name = it }
-                SettingsDivider()
-                SettingWineRuntimeChoice(uiStr(R.string.ui_wine_proton), s.runtime, runtimes, installing, installWine) { s.runtime = it }
             }
             SettingsCard {
                 AudioDriverOptions(
