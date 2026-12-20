@@ -41,6 +41,23 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     private long lastFrames, lastTime;
     boolean haptic;
 
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(base);
+        final android.content.Context c = base;
+        final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            try {
+                File dir = c.getExternalFilesDir(null);
+                if (dir != null) {
+                    java.io.StringWriter w = new java.io.StringWriter();
+                    e.printStackTrace(new java.io.PrintWriter(w));
+                    Logs.write(new File(dir, "crash-game.txt"), new java.util.Date() + " thread=" + t.getName() + "\n" + w);
+                }
+            } catch (Throwable ignored) { }
+            if (old != null) old.uncaughtException(t, e);
+        });
+    }
+
     @Override public void onCreate(Bundle b) {
         hudPrefs = getSharedPreferences("hud", MODE_PRIVATE);
         String o = getIntent().getStringExtra("orientation");
