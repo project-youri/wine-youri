@@ -7,7 +7,7 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -Wno-unused-function -Wimplicit-function
 add_subdirectory(patchelf)
 add_subdirectory(adrenotools)
 
-add_library(winehost SHARED winehost/winehost.c winehost/compositor.c winehost/sc_compositor.c)
+add_library(winehost SHARED winehost/winehost.c winehost/compositor.c winehost/sc_compositor.c winehost/vkprobe.c)
 target_link_libraries(winehost log android EGL GLESv2)
 
 add_library(gpuusage SHARED gpuusage/kgsl_busy.c)
