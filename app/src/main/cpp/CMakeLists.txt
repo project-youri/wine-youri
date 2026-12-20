@@ -4,7 +4,6 @@ project(Winlator)
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -Wno-unused-function -Wimplicit-function-declaration")
 
-add_subdirectory(OpenXR-SDK)
 add_subdirectory(patchelf)
 add_subdirectory(adrenotools)
 
@@ -36,29 +35,8 @@ add_custom_target(labs_cube_shaders DEPENDS
 
 # Add Winlator shared library
 add_library(winlator SHARED
-        xr/engine.c
-        xr/framebuffer.c
-        xr/input.c
-        xr/main.c
-        xr/math.c
-        xr/renderer.c
-        winlator/drawable.c
-        winlator/gpu_image.c
         winlator/process_helper.c
-        winlator/sysvshared_memory.c
-        winlator/xinput_stream.c
-        winlator/xoutput_stream.c
-        winlator/xconnector_epoll.c
         winlator/vulkan.c
-        winlator/renderer/egl.cpp
-        winlator/renderer/renderer_jni.cpp
-        winlator/renderer/shader.cpp
-        winlator/renderer/window.cpp
-        winlator/renderer/cursor.cpp
-        winlator/renderer/xform.cpp
-        winlator/renderer/view_transformation.cpp
-        winlator/renderer/displayx.cpp
-        winlator/renderer/effectcomposer/effect_composer.cpp
 )
 
 add_dependencies(winlator labs_cube_shaders)
@@ -72,7 +50,6 @@ target_link_libraries(winlator
         m
         android
         jnigraphics
-        openxr_loader
         EGL
         GLESv2
         GLESv3
@@ -307,9 +284,6 @@ target_link_libraries(vulkan_renderer
 
 
 
-# A separate native X11 session. Its core and renderer have no per-frame Java callbacks.
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/ludashix11
-                 ${CMAKE_CURRENT_BINARY_DIR}/ludashix11)
 
 add_subdirectory(ludashi-steam-client)
 add_dependencies(winlator ludashisteam_rust_build)
