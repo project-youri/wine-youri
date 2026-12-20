@@ -75,10 +75,18 @@ public final class WinedroidInput implements InputTarget {
     private static int width() { long s = Native.displaySize(); return s == 0 ? 1280 : (int) (s >> 32); }
     private static int height() { long s = Native.displaySize(); return s == 0 ? 720 : (int) (s & 0xffffffffL); }
 
+    interface Moved { void at(float x, float y); }
+    private Moved moved;
+    void onMoved(Moved m) { moved = m; if (m != null) m.at(px, py); }
+
+    /** Puts the pointer in the middle of the screen. */
+    void center() { moveTo(width() / 2f, height() / 2f); }
+
     private void moveTo(float x, float y) {
         px = Math.max(0, Math.min(width() - 1, x));
         py = Math.max(0, Math.min(height() - 1, y));
         Native.mouseMove(px, py);
+        if (moved != null) moved.at(px, py);
     }
 
     private void button(int idx, boolean pressed) {
