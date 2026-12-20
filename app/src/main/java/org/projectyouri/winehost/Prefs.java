@@ -46,7 +46,7 @@ final class Prefs {
     boolean gpuClock() { return sp.getBoolean("gpu_clock", true); }
     /** Top GPU clock of the phone, used by the clock estimate. Mali-G57 MP1 in the Unisoc T606 is listed at 650 MHz. */
     int gpuMaxMhz() { return sp.getInt("gpu_max_mhz", 650); }
-    boolean dxvkLog() { return sp.getBoolean("dxvk_log", false); }
+    boolean dxvkLog() { return sp.getBoolean("dxvk_log", true); }
     /** "windows" game arguments, saved per program. */
     String gameArgs(String exe) { return sp.getString("args:" + exe, ""); }
     void gameArgs(String exe, String a) { sp.edit().putString("args:" + exe, a).apply(); }
