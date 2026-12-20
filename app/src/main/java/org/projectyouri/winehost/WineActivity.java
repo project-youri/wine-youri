@@ -122,7 +122,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                         if (tasks == null) return;
                         for (java.io.File t : tasks) {
                             Process pr = new ProcessBuilder("taskset", hex, "-p", t.getName()).redirectErrorStream(true).start();
-                            pr.getInputStream().readAllBytes();
+                            while (pr.getInputStream().read() >= 0) { }
                             pr.waitFor();
                         }
                     } catch (Throwable e) { android.util.Log.w("winehost", "affinity failed for " + pid + ": " + e); }
