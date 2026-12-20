@@ -138,9 +138,87 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         } catch (Throwable t) { android.util.Log.w("winehost", "GPU driver switch failed: " + t); }
     }
 
+    private CursorOverlay cursor;
+    private boolean cursorCentered;
+    private static final int PICK_CURSOR = 7311;
+
+    private java.io.File cursorFile() { return new java.io.File(getFilesDir(), "cursor/custom.bin"); }
+
+    private void loadSavedCursor() {
+        java.io.File f = cursorFile();
+        if (!f.isFile()) return;
+        try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+            cursor.setImage(CursorImage.load(in));
+        } catch (Throwable t) {
+            android.util.Log.w("winehost", "saved cursor not readable: " + t);
+        }
+    }
+
+    private void toast(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show(); }
+
+    /** The mouse cursor drawn over the game, with its switches on the Controls page of the sidebar. */
+    private void addCursor() {
+        try {
+            cursor = new CursorOverlay(this);
+            cursor.setShown(hudPrefs.getBoolean("cursor_show", true));
+            getDisplayRoot().addView(cursor, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            input.onMoved(cursor::setPosition);
+            loadSavedCursor();
+
+            android.view.View panel = findViewById(com.winlator.cmod.R.id.LLSubInput);
+            android.view.View inner = panel instanceof android.widget.ScrollView ? ((android.widget.ScrollView) panel).getChildAt(0) : panel;
+            if (!(inner instanceof android.widget.LinearLayout)) return;
+            android.widget.LinearLayout box = (android.widget.LinearLayout) inner;
+
+            android.widget.Switch sw = new android.widget.Switch(this);
+            sw.setText("Show mouse cursor");
+            sw.setTextColor(0xFFFFFFFF);
+            sw.setChecked(hudPrefs.getBoolean("cursor_show", true));
+            sw.setOnCheckedChangeListener((b, on) -> { hudPrefs.edit().putBoolean("cursor_show", on).apply(); cursor.setShown(on); });
+            box.addView(sw, Math.min(1, box.getChildCount()));
+
+            android.widget.Button pick = new android.widget.Button(this);
+            pick.setText("Custom cursor (.ani .cur .png .zip)");
+            pick.setOnClickListener(v -> {
+                android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                try { startActivityForResult(i, PICK_CURSOR); } catch (Throwable t) { toast("No file picker available"); }
+            });
+            box.addView(pick, Math.min(2, box.getChildCount()));
+
+            android.widget.Button reset = new android.widget.Button(this);
+            reset.setText("Default cursor");
+            reset.setOnClickListener(v -> { cursorFile().delete(); cursor.setImage(null); toast("Default cursor"); });
+            box.addView(reset, Math.min(3, box.getChildCount()));
+        } catch (Throwable t) { android.util.Log.w("winehost", "cursor setup failed: " + t); }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_CURSOR || resultCode != RESULT_OK || data == null || data.getData() == null || cursor == null) return;
+        try {
+            CursorImage img;
+            try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) { img = CursorImage.load(in); }
+            java.io.File f = cursorFile();
+            f.getParentFile().mkdirs();
+            try (java.io.InputStream in = getContentResolver().openInputStream(data.getData());
+                 java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            cursor.setImage(img);
+            toast("Cursor changed");
+        } catch (Throwable t) {
+            toast("Cursor not loaded: " + t.getMessage());
+        }
+    }
+
     @Override protected void onSidebarReady() {
         startLogcatFeed();
         addGpuDriverSwitch();
+        addCursor();
         input.attach(getInputControlsView());
         getWinHandler().setBackend(new com.winlator.cmod.winhandler.WinHandler.Backend() {
             @Override public com.winlator.cmod.widget.InputTarget input() { return input; }
@@ -181,6 +259,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     private final Runnable frameTick = new Runnable() {
         @Override public void run() {
             long f = Native.frames(), now = SystemClock.elapsedRealtime();
+            if (f > 0 && !cursorCentered) { cursorCentered = true; input.center(); }
             if (f >= 0) {
                 if (lastTime != 0 && now > lastTime) {
                     Gpu.setFps((f - lastFrames) * 1000f / (now - lastTime));
