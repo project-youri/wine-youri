@@ -110,6 +110,9 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                 java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
                 String line;
                 while ((line = r.readLine()) != null) {
+                    // SELinux audit lines and Mesa property probes are noise that buries the real errors
+                    if (line.contains("avc: ") || line.contains("Access denied finding property")
+                            || line.contains("OpenGLRenderer") || line.contains("E/Dialog")) continue;
                     final String l = "[logcat] " + line;
                     runOnUiThread(() -> engineLog.append(l));
                 }
