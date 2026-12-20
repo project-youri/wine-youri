@@ -122,8 +122,25 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         t.start();
     }
 
+    /** A switch on the Rendering page: the downloaded GPU driver through the wrapper, or the phone's own driver. Applies at the next start. */
+    private void addGpuDriverSwitch() {
+        try {
+            android.view.View panel = findViewById(R.id.LLSubGraphics);
+            if (!(panel instanceof android.widget.ScrollView)) return;
+            android.view.View inner = ((android.widget.ScrollView) panel).getChildAt(0);
+            if (!(inner instanceof android.widget.LinearLayout)) return;
+            android.widget.Switch sw = new android.widget.Switch(this);
+            sw.setText("Downloaded GPU driver (applies on next start)");
+            sw.setTextColor(0xFFFFFFFF);
+            sw.setChecked(hudPrefs.getBoolean("gpu_driver_on", true));
+            sw.setOnCheckedChangeListener((b, on) -> hudPrefs.edit().putBoolean("gpu_driver_on", on).apply());
+            ((android.widget.LinearLayout) inner).addView(sw, 1);
+        } catch (Throwable t) { android.util.Log.w("winehost", "GPU driver switch failed: " + t); }
+    }
+
     @Override protected void onSidebarReady() {
         startLogcatFeed();
+        addGpuDriverSwitch();
         input.attach(getInputControlsView());
         getWinHandler().setBackend(new com.winlator.cmod.winhandler.WinHandler.Backend() {
             @Override public com.winlator.cmod.widget.InputTarget input() { return input; }
