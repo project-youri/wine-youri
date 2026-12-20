@@ -125,7 +125,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     /** A switch on the Rendering page: the downloaded GPU driver through the wrapper, or the phone's own driver. Applies at the next start. */
     private void addGpuDriverSwitch() {
         try {
-            android.view.View panel = findViewById(R.id.LLSubGraphics);
+            android.view.View panel = findViewById(com.winlator.cmod.R.id.LLSubGraphics);
             if (!(panel instanceof android.widget.ScrollView)) return;
             android.view.View inner = ((android.widget.ScrollView) panel).getChildAt(0);
             if (!(inner instanceof android.widget.LinearLayout)) return;
