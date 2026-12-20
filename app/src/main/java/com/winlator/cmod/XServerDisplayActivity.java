@@ -145,6 +145,9 @@ public class XServerDisplayActivity extends AppCompatActivity {
 
     private volatile boolean logTailRunning;
 
+    /** Live engine log shown on the Logs page of the Task Manager. */
+    public final com.winlator.cmod.ui.DebugLogState engineLog = new com.winlator.cmod.ui.DebugLogState();
+
     private void startLogTail() {
         final java.io.File f = getEngineLogFile();
         if (f == null || logTailRunning) return;
@@ -159,7 +162,8 @@ public class XServerDisplayActivity extends AppCompatActivity {
                             r.seek(pos);
                             String line;
                             while ((line = r.readLine()) != null) {
-                                if (debugDialog != null) debugDialog.call(line);
+                                final String l = line;
+                                runOnUiThread(() -> engineLog.append(l));
                             }
                             pos = r.getFilePointer();
                         }
@@ -402,7 +406,8 @@ public class XServerDisplayActivity extends AppCompatActivity {
                 || preferences.getBoolean("enable_box64_logs", false);
         boolean enableWinlatorLogs = preferences.getBoolean("enable_winlator_logs", false);
 
-        wireSidebarListeners(true);
+        wireSidebarListeners(enableLogs);
+        startLogTail();
         modernSidebar = com.winlator.cmod.ui.ModernSidebarHost.attach(this);
 
         containerManager = new ContainerManager(this);
@@ -1169,11 +1174,8 @@ public class XServerDisplayActivity extends AppCompatActivity {
 
         if (btItemLogs != null) {
             btItemLogs.setOnClickListener(v -> {
-                if (debugDialog == null) {
-                    debugDialog = new DebugDialog(this);
-                    startLogTail();
-                }
-                debugDialog.show();
+                if (debugDialog != null)
+                    debugDialog.show();
                 drawerLayout.closeDrawers();
             });
         }

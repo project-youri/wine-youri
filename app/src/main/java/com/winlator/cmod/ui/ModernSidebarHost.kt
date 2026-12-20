@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.graphics.Color
@@ -157,7 +158,7 @@ private fun Sidebar(state: ModernSidebarController) {
                 ) {
                     val revision = state.revision
                     if (panel == -310) { if (state.opened) com.winlator.cmod.steam.SteamFriendsScreen() } else if (panel == R.id.LLSubTaskManager && source != null) {
-                        TaskManagerPanel(source, true)
+                        TaskManagerPanel(source, true, state.activity.engineLog)
                     } else {
                         Text(stringResource(section.label),
                             style = MaterialTheme.typography.titleLarge,
@@ -187,8 +188,45 @@ private fun RailButton(selected: Boolean, click: () -> Unit, cellSize: androidx.
 }
 
 @Composable
-internal fun TaskManagerPanel(view: View, active: Boolean) {
-    NativeBlock(view, active, Modifier.fillMaxSize())
+internal fun TaskManagerPanel(view: View, active: Boolean, logs: DebugLogState?) {
+    var page by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (logs != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(page == 0, { page = 0 }, label = { Text("Processes") })
+            FilterChip(page == 1, { page = 1 }, label = { Text("Logs") })
+        }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            // The process list stays composed (at zero size) while the log page is shown,
+            // because its native view is moved into this host only once.
+            NativeBlock(view, active && page == 0, if (page == 0) Modifier.fillMaxSize() else Modifier.size(0.dp))
+            if (page == 1 && logs != null) EngineLogPage(logs)
+        }
+    }
+}
+
+@Composable
+private fun EngineLogPage(logs: DebugLogState) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val count = logs.lines.size
+    LaunchedEffect(count, logs.paused) {
+        if (!logs.paused && count > 0) listState.scrollToItem(count - 1)
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton({ logs.paused = !logs.paused }, shape = WinZShapes.Small) { Text(if (logs.paused) "Resume" else "Pause") }
+            OutlinedButton({ logs.clear() }, shape = WinZShapes.Small) { Text("Clear") }
+            Text("$count lines", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Surface(Modifier.fillMaxSize(), shape = WinZShapes.Medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(8.dp), state = listState) {
+                items(count) { i ->
+                    Text(logs.lines.getOrElse(i) { "" },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+            }
+        }
+    }
 }
 
 @Composable
