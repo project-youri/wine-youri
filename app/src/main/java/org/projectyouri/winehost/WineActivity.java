@@ -397,6 +397,15 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
 
             Native.setFit(getIntent().getIntExtra("fit", 1));
             Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, getIntent().getIntExtra("scale", 100));
+            final String probeEnv = env;
+            new Thread(() -> {
+                try {
+                    Thread.sleep(5000);
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^WINE_VULKAN_LIBRARY=(.*)$").matcher(probeEnv);
+                    if (m.find()) Native.vkProbe(m.group(1).trim());
+                    Native.vkProbe("libvulkan.so");
+                } catch (Throwable ignored) { }
+            }, "vk-probe").start();
         } catch (Throwable t) {
             fail(android.util.Log.getStackTraceString(t));
             return;
