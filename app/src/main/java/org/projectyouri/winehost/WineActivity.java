@@ -47,11 +47,18 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             try {
+                java.io.StringWriter w = new java.io.StringWriter();
+                e.printStackTrace(new java.io.PrintWriter(w));
+                String report = new java.util.Date() + " thread=" + t.getName() + "\n" + w;
                 File dir = c.getExternalFilesDir(null);
-                if (dir != null) {
-                    java.io.StringWriter w = new java.io.StringWriter();
-                    e.printStackTrace(new java.io.PrintWriter(w));
-                    Logs.write(new File(dir, "crash-game.txt"), new java.util.Date() + " thread=" + t.getName() + "\n" + w);
+                if (dir != null) Logs.write(new File(dir, "crash-game.txt"), report);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues v = new android.content.ContentValues();
+                    v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "Tono-Youri-crash.txt");
+                    v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
+                    v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                    android.net.Uri u = c.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (u != null) try (java.io.OutputStream os = c.getContentResolver().openOutputStream(u)) { os.write(report.getBytes()); }
                 }
             } catch (Throwable ignored) { }
             if (old != null) old.uncaughtException(t, e);
