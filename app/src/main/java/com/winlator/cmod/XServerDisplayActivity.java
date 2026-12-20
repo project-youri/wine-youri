@@ -139,6 +139,40 @@ public class XServerDisplayActivity extends AppCompatActivity {
     /** The screen that actually shows the game; subclasses return their Winedroid surface. */
     protected XServerRendererView createRendererView() { return null; }
     protected void onSidebarReady() { }
+
+    /** The engine log file that feeds the Logs section, or null when there is none. */
+    protected java.io.File getEngineLogFile() { return null; }
+
+    private volatile boolean logTailRunning;
+
+    private void startLogTail() {
+        final java.io.File f = getEngineLogFile();
+        if (f == null || logTailRunning) return;
+        logTailRunning = true;
+        Thread t = new Thread(() -> {
+            long pos = 0;
+            while (logTailRunning) {
+                try {
+                    if (f.length() < pos) pos = 0;
+                    if (f.length() > pos) {
+                        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+                            r.seek(pos);
+                            String line;
+                            while ((line = r.readLine()) != null) {
+                                if (debugDialog != null) debugDialog.call(line);
+                            }
+                            pos = r.getFilePointer();
+                        }
+                    }
+                    Thread.sleep(500);
+                } catch (Throwable e) {
+                    try { Thread.sleep(1000); } catch (InterruptedException ie) { return; }
+                }
+            }
+        }, "log-tail");
+        t.setDaemon(true);
+        t.start();
+    }
     protected com.winlator.cmod.widget.InputTarget createInputTarget() { return null; }
 
     private static final boolean DISABLE_TOUCHSCREEN_AUTO_HIDE = true;
@@ -368,7 +402,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
                 || preferences.getBoolean("enable_box64_logs", false);
         boolean enableWinlatorLogs = preferences.getBoolean("enable_winlator_logs", false);
 
-        wireSidebarListeners(enableLogs);
+        wireSidebarListeners(true);
         modernSidebar = com.winlator.cmod.ui.ModernSidebarHost.attach(this);
 
         containerManager = new ContainerManager(this);
@@ -671,6 +705,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        logTailRunning = false;
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID);
         runtimeStatusProbeStopped = true;
         if (runtimeStatusProbeThread != null) runtimeStatusProbeThread.interrupt();
@@ -1134,8 +1169,11 @@ public class XServerDisplayActivity extends AppCompatActivity {
 
         if (btItemLogs != null) {
             btItemLogs.setOnClickListener(v -> {
-                if (debugDialog != null)
-                    debugDialog.show();
+                if (debugDialog == null) {
+                    debugDialog = new DebugDialog(this);
+                    startLogTail();
+                }
+                debugDialog.show();
                 drawerLayout.closeDrawers();
             });
         }

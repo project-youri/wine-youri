@@ -99,6 +99,8 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         return v;
     }
 
+    @Override protected java.io.File getEngineLogFile() { return new java.io.File(Logs.tmp(this), "wine.log"); }
+
     @Override protected void onSidebarReady() {
         input.attach(getInputControlsView());
         getWinHandler().setBackend(new com.winlator.cmod.winhandler.WinHandler.Backend() {

@@ -66,7 +66,7 @@ public class FrameRating extends FrameLayout implements Runnable {
         tvRenderer = view.findViewById(R.id.TVRenderer);
         tvRenderer.setText("Vulkan");
         tvGPU = view.findViewById(R.id.TVGPU);
-        tvGPU.setText(GPUInformation.getRenderer(graphicsDriverConfig.get("version").toString(), context));
+        tvGPU.setText(gpuText(graphicsDriverConfig, context));
         tvRAM = view.findViewById(R.id.TVRAM);
         totalRAM = getTotalRAM();
         this.graphicsDriverConfig = graphicsDriverConfig;
@@ -107,7 +107,10 @@ public class FrameRating extends FrameLayout implements Runnable {
         tvRenderer.setText(renderer);
     }
 
+    private static String lastKnownGpu = null;
+
     public void setGpuName (String gpuName) {
+        lastKnownGpu = gpuName;
         tvGPU.setText(gpuName);
     }
 
@@ -118,7 +121,7 @@ public class FrameRating extends FrameLayout implements Runnable {
         frameGenerationActive = false;
         tvFPS.setTextColor(defaultFpsColor);
         tvRenderer.setText(lastKnownRenderer != null ? lastKnownRenderer : "Vulkan");
-        tvGPU.setText(GPUInformation.getRenderer(graphicsDriverConfig.get("version").toString(), context));
+        tvGPU.setText(gpuText(graphicsDriverConfig, context));
     }
 
     public boolean hasSavedPref() {
@@ -222,5 +225,12 @@ public class FrameRating extends FrameLayout implements Runnable {
         return Math.max(0L, delta);
     }
 
-}
 
+    private static String gpuText(java.util.HashMap cfg, Context context) {
+        try {
+            if (cfg != null && cfg.get("version") != null)
+                return GPUInformation.getRenderer(cfg.get("version").toString(), context);
+        } catch (Throwable ignored) { }
+        return lastKnownGpu != null ? lastKnownGpu : "GPU";
+    }
+}
