@@ -4,6 +4,7 @@ import com.winlator.cmod.ui.uiStr
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -241,7 +242,7 @@ private fun ContainerDetail(container: ContainerUiModel, callbacks: ContainersCa
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f))
     ) {
-        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     modifier = Modifier.size(64.dp),
@@ -273,7 +274,7 @@ private fun ContainerDetail(container: ContainerUiModel, callbacks: ContainersCa
             DetailLine("Runtime", runtime)
             DetailLine("Screen size", container.screenSize)
             DetailLine("Storage used", storage)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ContainerAction(Icons.Outlined.Edit, uiStr(R.string.edit)) { callbacks.onEdit(container.id) }
                 ContainerAction(Icons.Outlined.ContentCopy, uiStr(R.string.duplicate)) { callbacks.onDuplicate(container.id) }
