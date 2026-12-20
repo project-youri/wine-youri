@@ -101,7 +101,26 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
 
     @Override protected java.io.File getEngineLogFile() { return new java.io.File(Logs.tmp(this), "wine.log"); }
 
+    /** Adds this app's own warnings and errors (the driver wrapper, the compositor) to the log page. */
+    private void startLogcatFeed() {
+        Thread t = new Thread(() -> {
+            try {
+                Process p = new ProcessBuilder("logcat", "-v", "brief", "-T", "1", "*:W", "winehost:I", "compositor:I", "sc_compositor:I", "wrapper:I")
+                        .redirectErrorStream(true).start();
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+                String line;
+                while ((line = r.readLine()) != null) {
+                    final String l = "[logcat] " + line;
+                    runOnUiThread(() -> engineLog.append(l));
+                }
+            } catch (Throwable ignored) { }
+        }, "logcat-feed");
+        t.setDaemon(true);
+        t.start();
+    }
+
     @Override protected void onSidebarReady() {
+        startLogcatFeed();
         input.attach(getInputControlsView());
         getWinHandler().setBackend(new com.winlator.cmod.winhandler.WinHandler.Backend() {
             @Override public com.winlator.cmod.widget.InputTarget input() { return input; }
