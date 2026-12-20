@@ -114,7 +114,20 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                 for (Procs.P p : Procs.list()) if (p.name.equals(name)) android.os.Process.killProcess(p.pid);
             }
             @Override public void exec(String command) { android.util.Log.i("winehost", "exec is not available yet: " + command); }
-            @Override public void setAffinity(int pid, int mask) { android.util.Log.i("winehost", "affinity is not available yet for " + pid); }
+            @Override public void setAffinity(int pid, int mask) {
+                new Thread(() -> {
+                    try {
+                        String hex = Integer.toHexString(mask);
+                        java.io.File[] tasks = new java.io.File("/proc/" + pid + "/task").listFiles();
+                        if (tasks == null) return;
+                        for (java.io.File t : tasks) {
+                            Process pr = new ProcessBuilder("taskset", hex, "-p", t.getName()).redirectErrorStream(true).start();
+                            pr.getInputStream().readAllBytes();
+                            pr.waitFor();
+                        }
+                    } catch (Throwable e) { android.util.Log.w("winehost", "affinity failed for " + pid + ": " + e); }
+                }, "affinity").start();
+            }
         });
         ui.post(frameTick);
     }
