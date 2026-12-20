@@ -22,6 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -189,33 +191,44 @@ private fun RailButton(selected: Boolean, click: () -> Unit, cellSize: androidx.
 
 @Composable
 internal fun TaskManagerPanel(view: View, active: Boolean, logs: DebugLogState?) {
-    var page by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (logs != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(page == 0, { page = 0 }, label = { Text("Processes") })
-            FilterChip(page == 1, { page = 1 }, label = { Text("Logs") })
+    if (logs == null) { NativeBlock(view, active, Modifier.fillMaxSize()); return }
+    val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 2 })
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Both pages stay composed: the process list is a native view that can be moved into the host only once.
+        androidx.compose.foundation.pager.HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            beyondViewportPageCount = 1
+        ) { page ->
+            if (page == 0) NativeBlock(view, active, Modifier.fillMaxSize())
+            else EngineLogPage(logs)
         }
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            // The process list stays composed (at zero size) while the log page is shown,
-            // because its native view is moved into this host only once.
-            NativeBlock(view, active && page == 0, if (page == 0) Modifier.fillMaxSize() else Modifier.size(0.dp))
-            if (page == 1 && logs != null) EngineLogPage(logs)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            repeat(2) { i ->
+                Box(Modifier.padding(3.dp).size(if (pager.currentPage == i) 8.dp else 6.dp)
+                    .background(if (pager.currentPage == i) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant, CircleShape))
+            }
         }
     }
 }
 
 @Composable
 private fun EngineLogPage(logs: DebugLogState) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val count = logs.lines.size
-    LaunchedEffect(count, logs.paused) {
-        if (!logs.paused && count > 0) listState.scrollToItem(count - 1)
-    }
+    LaunchedEffect(count) { if (count > 0) listState.scrollToItem(count - 1) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton({ logs.paused = !logs.paused }, shape = WinZShapes.Small) { Text(if (logs.paused) "Resume" else "Pause") }
+            Text("Logs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            OutlinedButton({
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("log", logs.lines.joinToString("\n")))
+                android.widget.Toast.makeText(context, "Log copied", android.widget.Toast.LENGTH_SHORT).show()
+            }, shape = WinZShapes.Small) { Text("Copy") }
             OutlinedButton({ logs.clear() }, shape = WinZShapes.Small) { Text("Clear") }
-            Text("$count lines", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Surface(Modifier.fillMaxSize(), shape = WinZShapes.Medium, color = MaterialTheme.colorScheme.surfaceVariant) {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(8.dp), state = listState) {
