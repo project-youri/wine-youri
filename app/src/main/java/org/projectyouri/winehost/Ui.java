@@ -80,7 +80,7 @@ final class Ui {
     static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
     static MaterialButton button(Context c, int style, String text, View.OnClickListener l) {
-        MaterialButton b = (MaterialButton) LayoutInflater.from(c).inflate(style, null);
+        MaterialButton b = (MaterialButton) LayoutInflater.from(new android.view.ContextThemeWrapper(c, com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar)).inflate(style, null);
         b.setText(text);
         b.setOnClickListener(l);
         
