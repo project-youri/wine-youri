@@ -36,6 +36,16 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     private WinedroidInput input;
     private boolean autoKbd = true;
     private int waited;
+    private android.content.SharedPreferences cursorPreferences;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener cursorPreferenceListener =
+            (preferences, key) -> {
+                if ("cursor_show".equals(key)) {
+                    boolean shown = preferences.getBoolean("cursor_show", true);
+                    ui.post(() -> {
+                        if (cursor != null) cursor.setShown(shown);
+                    });
+                }
+            };
 
     private android.content.SharedPreferences hudPrefs;
     private long lastFrames, lastTime;
@@ -100,6 +110,21 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     }
 
     @Override protected java.io.File getEngineLogFile() { return new java.io.File(Logs.tmp(this), "wine.log"); }
+
+    @Override protected void onStart() {
+        super.onStart();
+        cursorPreferences = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
+        cursorPreferences.registerOnSharedPreferenceChangeListener(cursorPreferenceListener);
+        if (cursor != null) cursor.setShown(cursorPreferences.getBoolean("cursor_show", true));
+    }
+
+    @Override protected void onStop() {
+        if (cursorPreferences != null) {
+            cursorPreferences.unregisterOnSharedPreferenceChangeListener(cursorPreferenceListener);
+            cursorPreferences = null;
+        }
+        super.onStop();
+    }
 
     /** Adds this app's own warnings and errors (the driver wrapper, the compositor) to the log page. */
     private void startLogcatFeed() {
