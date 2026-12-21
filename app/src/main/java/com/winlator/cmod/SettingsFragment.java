@@ -102,6 +102,7 @@ public class SettingsFragment extends Fragment {
     private static final int REQUEST_CODE_SHORTCUT_EXPORT_PATH = 1003;
     private static final int REQUEST_CODE_INSTALL_SOUNDFONT = 1001;
     private static final int REQUEST_CODE_IMPORT_BOX64_PRESET = 1004;
+    private static final int REQUEST_CODE_CURSOR = 1011;
     private static final int REQUEST_CODE_IMPORT_FEXCORE_PRESET = 1005;
 
     @Override
@@ -456,7 +457,10 @@ public class SettingsFragment extends Fragment {
                 preferences.getBoolean("enable_winlator_logs", false),
                 preferences.getBoolean("enable_box64_logs", false),
                 preferences.getString("downloadable_contents_url", ContentsManager.REMOTE_PROFILES),
-                wineDebugOptions
+                wineDebugOptions,
+                preferences.getBoolean("cursor_show", true),
+                org.projectyouri.winehost.CursorStore.name(requireContext()),
+                preferences.getBoolean("gpu_driver_on", true)
         );
     }
 
@@ -562,6 +566,21 @@ public class SettingsFragment extends Fragment {
             public void onCursorSpeedChanged(int percent) {
                 int clamped = Math.max(10, Math.min(200, percent));
                 preferences.edit().putFloat("cursor_speed", clamped / 100.0f).apply();
+                refreshCompose();
+            }
+
+            @Override
+            public void onChooseCursor() {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                startActivityForResult(intent, REQUEST_CODE_CURSOR);
+            }
+
+            @Override
+            public void onResetCursor() {
+                org.projectyouri.winehost.CursorStore.reset(requireContext());
+                AppUtils.showToast(requireContext(), "Default cursor");
                 refreshCompose();
             }
 
@@ -943,6 +962,13 @@ public class SettingsFragment extends Fragment {
                 SharedPreferences.Editor editor = preferences.edit();
 
                 switch (requestCode) {
+
+                    case REQUEST_CODE_CURSOR: {
+                        String error = org.projectyouri.winehost.CursorStore.save(requireContext(), uri);
+                        AppUtils.showToast(requireContext(), error == null ? "Cursor changed" : "Cursor not loaded: " + error);
+                        refreshCompose();
+                        break;
+                    }
 
                     case REQUEST_CODE_WINLATOR_PATH:
                         // Save the selected URI as a string in SharedPreferences

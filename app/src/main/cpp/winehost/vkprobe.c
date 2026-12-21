@@ -5,19 +5,54 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <elf.h>
 #include <vulkan/vulkan.h>
 
 #define P(...) do { fprintf(stderr, __VA_ARGS__); fputc(10, stderr); } while (0)
 
 static void feature(const char *name, VkBool32 v) { P("vkprobe:   %-28s %s", name, v ? "yes" : "NO"); }
 
+/* The Vulkan symbols a library file exports (read from its ELF dynamic symbol table) */
+static void exports(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) { P("vkprobe: cannot read %s", path); return; }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    unsigned char *d = malloc(size);
+    if (!d || fread(d, 1, size, f) != (size_t)size) { fclose(f); free(d); return; }
+    fclose(f);
+    Elf64_Ehdr *eh = (Elf64_Ehdr *)d;
+    if (size < (long)sizeof *eh || memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0 || eh->e_ident[EI_CLASS] != ELFCLASS64) { free(d); return; }
+    Elf64_Shdr *sh = (Elf64_Shdr *)(d + eh->e_shoff);
+    int shown = 0, total = 0;
+    for (int i = 0; i < eh->e_shnum; i++) {
+        if (sh[i].sh_type != SHT_DYNSYM) continue;
+        Elf64_Sym *sym = (Elf64_Sym *)(d + sh[i].sh_offset);
+        const char *str = (const char *)(d + sh[sh[i].sh_link].sh_offset);
+        int n = sh[i].sh_size / sizeof(Elf64_Sym);
+        for (int k = 0; k < n; k++) {
+            if (sym[k].st_shndx == SHN_UNDEF || sym[k].st_name == 0) continue;
+            const char *name = str + sym[k].st_name;
+            if (strncmp(name, "vk", 2) != 0) continue;
+            total++;
+            if (shown < 12 || strstr(name, "InstanceProcAddr") || strstr(name, "icd") || strstr(name, "Negotiate")) { P("vkprobe:   exports %s", name); shown++; }
+        }
+    }
+    P("vkprobe: %d exported vk* symbols", total);
+    free(d);
+}
+
 static void probe(const char *lib)
 {
     P("vkprobe: ===== %s =====", lib);
+    if (strchr(lib, '/')) exports(lib);
     void *h = dlopen(lib, RTLD_NOW | RTLD_LOCAL);
     if (!h) { P("vkprobe: dlopen failed: %s", dlerror()); return; }
     PFN_vkGetInstanceProcAddr gipa = (PFN_vkGetInstanceProcAddr)dlsym(h, "vkGetInstanceProcAddr");
-    if (!gipa) { P("vkprobe: no vkGetInstanceProcAddr"); return; }
+    if (!gipa) gipa = (PFN_vkGetInstanceProcAddr)dlsym(h, "vk_icdGetInstanceProcAddr");
+    if (!gipa) { P("vkprobe: no vkGetInstanceProcAddr or vk_icdGetInstanceProcAddr"); return; }
 
     PFN_vkEnumerateInstanceExtensionProperties eiep =
         (PFN_vkEnumerateInstanceExtensionProperties)gipa(NULL, "vkEnumerateInstanceExtensionProperties");
