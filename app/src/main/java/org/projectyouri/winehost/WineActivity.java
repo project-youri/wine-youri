@@ -296,7 +296,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                 env += "\n" + vk.trim();
                 // Wine's child processes are started fresh by the system linker: they find the wrapper's own
                 // libadrenotools.so and libdrm.so only through this path (the System.load above covers this process only)
-                String wdir = new File(Drivers.dir(getFilesDir()), "wrapper").getAbsolutePath();
+                String wdir = Drivers.wrapperDir(getFilesDir()).getAbsolutePath();
                 if (env.contains("LD_LIBRARY_PATH=")) env = env.replaceAll("(?m)^LD_LIBRARY_PATH=(.*)$", "LD_LIBRARY_PATH=$1:" + java.util.regex.Matcher.quoteReplacement(wdir));
                 else env += "\nLD_LIBRARY_PATH=" + wdir;
             }
