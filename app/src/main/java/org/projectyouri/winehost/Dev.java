@@ -82,7 +82,7 @@ final class Dev {
         sb.append("   prefix: ").append(new File(files, "prefix").exists() ? "yes" : "no");
         String drv = Drivers.installed(files);
         sb.append("\nGPU driver: ").append(drv == null ? "none" : drv);
-        sb.append("   Wrapper: ").append(new File(files, "components/drivers/wrapper").exists() ? "yes" : "no");
+        sb.append("   Wrapper: ").append(new File(Drivers.wrapperDir(files), "libvulkan_wrapper.so").isFile() ? "yes" : "no");
         return sb.toString();
     }
 

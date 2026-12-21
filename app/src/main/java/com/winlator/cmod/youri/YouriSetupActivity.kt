@@ -42,6 +42,7 @@ class YouriSetupActivity : ComponentActivity() {
         Item("dxvk", "DXVK", "Direct3D 9 to 11 on Vulkan", "youri-dxvk", "dxvk-android.tar.xz", false),
         Item("zink", "Zink", "OpenGL on Vulkan", "youri-zink", "zink-android-arm64.zip", false),
         Item("drivers", "GPU driver", "Vulkan driver for your device", "youri-drivers", "manifest.json", false),
+        Item("wrapper", "Vulkan wrapper", "Downloads separately from the GPU driver", "youri-wrapper", "youri-wrapper.zip", false),
     ).filter { it.key != "fex" && it.key != "zink" || YouriInstaller.arm64() }
 
     private var status by mutableStateOf("")
@@ -170,12 +171,13 @@ class YouriSetupActivity : ComponentActivity() {
                             "dxvk" -> YouriInstaller.installDxvk(filesDir)
                             "zink" -> YouriInstaller.installZink(filesDir)
                             "drivers" -> YouriInstaller.installDrivers(filesDir)
+                            "wrapper" -> YouriInstaller.installWrapper(filesDir)
                         }
                         i.installed = tagOf(i)
                         i.state = State.Done
                     } catch (e: Exception) {
                         i.state = State.Failed
-                        if (i.key != "drivers" || manager) throw e
+                        if ((i.key != "drivers" && i.key != "wrapper") || manager) throw e
                     }
                 }
                 runOnUiThread { working = false; if (!manager) enter() }

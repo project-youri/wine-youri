@@ -14,7 +14,7 @@ import java.security.MessageDigest;
 import java.util.Iterator;
 import java.util.Locale;
 
-/** Reads manifest.json from youri-drivers and installs the driver (and wrapper) that matches this device. */
+/** Reads manifest.json from youri-drivers and installs the GPU driver that matches this device. */
 final class Drivers {
     static final String RAW = "https://raw.githubusercontent.com/project-youri/youri-drivers/main/manifest.json";
     static final String RELEASES = "https://github.com/project-youri/youri-drivers/releases/download/";
@@ -41,6 +41,10 @@ final class Drivers {
         JSONArray req = driver.optJSONArray("requires");
         if (req != null) for (int i = 0; i < req.length(); i++) {
             String id = req.getString(i);
+            if ("wrapper".equals(id)) {
+                log.append("wrapper: installed separately from Components\n");
+                continue;
+            }
             JSONObject d = find(manifest, id);
             if (d == null) { log.append("Required component missing from the manifest: ").append(id).append('\n'); continue; }
             if (channel(d, "stable") == null && channel(d, "nightly") == null) {
@@ -73,10 +77,18 @@ final class Drivers {
                 if (sb.length() > 0) sb.append(", ");
                 sb.append(p[0]).append(' ').append(p.length > 1 ? p[1] : "");
             }
+
             return sb.length() == 0 ? null : sb.toString();
         } catch (Exception e) {
             return null;
         }
+    }
+
+    static File wrapperDir(File files) {
+        File separate = new File(files, "components/wrapper");
+        if (new File(separate, "libvulkan_wrapper.so").isFile()
+                && new File(separate, "libadrenotools.so").isFile()) return separate;
+        return new File(dir(files), "wrapper");
     }
 
     static JSONObject manifest(File files) throws Exception {
@@ -217,7 +229,7 @@ final class Drivers {
      *  libadrenotools, which loads it in place of the system one. Any missing piece: system driver, as before. */
     static String vulkanEnv(File files, StringBuilder why) {
         if (Build.VERSION.SDK_INT < 30) { why.append("Android 11 or newer needed for the wrapper\n"); return ""; }
-        File wrapperDir = new File(dir(files), "wrapper");
+        File wrapperDir = wrapperDir(files);
         File wrapperLib = new File(wrapperDir, "libvulkan_wrapper.so");
         File adreno = new File(wrapperDir, "libadrenotools.so");
         if (!wrapperLib.isFile() || !adreno.isFile()) { why.append("wrapper not installed (or without libadrenotools.so)\n"); return ""; }

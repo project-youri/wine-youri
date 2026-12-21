@@ -13,6 +13,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -39,15 +40,20 @@ public final class YouriInstaller {
                 for (int i = 0; i < assets.length(); i++) {
                     org.json.JSONObject a = assets.getJSONObject(i);
                     if (asset.equals(a.getString("name")))
-                        return new String[] { r.getString("tag_name"), a.getString("browser_download_url"), String.valueOf(a.optLong("size")) };
+                        return new String[] {
+                                r.getString("tag_name"),
+                                a.getString("browser_download_url"),
+                                String.valueOf(a.optLong("size")),
+                                a.optString("digest", "")
+                        };
                 }
             }
         } catch (Exception ignored) {
         }
-        return new String[] { "latest", ORG + repo + "/releases/latest/download/" + asset, "0" };
+        return new String[] { "latest", ORG + repo + "/releases/latest/download/" + asset, "0", "" };
     }
 
-    /** Release tag installed for a component ("winedroid", "fex", "dxvk", "zink"), or null. */
+    /** Release tag installed for a component, or null. */
     public static String installedTag(File files, String component) {
         try {
             File f = new File(files, "components/" + component + ".tag");
@@ -208,6 +214,51 @@ public final class YouriInstaller {
         saveTag(files, "zink", rel[0]);
     }
 
+    public static void installWrapper(File files) throws Exception {
+        String[] rel = latest("youri-wrapper", "youri-wrapper.zip");
+        String expectedDigest = rel.length > 3 ? rel[3] : "";
+        if (!expectedDigest.matches("(?i)sha256:[0-9a-f]{64}"))
+            throw new java.io.IOException("Latest Youri wrapper release has no SHA-256 digest");
+
+        File archive = fetch(files, rel[1]);
+        try {
+            String actualDigest = "sha256:" + sha256(archive);
+            if (!expectedDigest.equalsIgnoreCase(actualDigest))
+                throw new java.io.IOException("SHA-256 mismatch for youri-wrapper.zip");
+
+            File target = new File(files, "components/wrapper");
+            java.nio.file.Files.deleteIfExists(new File(files, "components/wrapper.tag").toPath());
+            deleteTree(target);
+            target.mkdirs();
+            unzip(archive, target);
+            for (String required : new String[] {
+                    "libvulkan_wrapper.so", "libadrenotools.so", "libhook_impl.so", "libmain_hook.so",
+                    "libfile_redirect_hook.so", "libgsl_alloc_hook.so", "libdrm.so",
+                    "appns/libcutils.so", "appns/libhardware.so"
+            }) {
+                if (!new File(target, required).isFile()) {
+                    deleteTree(target);
+                    throw new java.io.IOException("Youri wrapper archive is missing " + required);
+                }
+            }
+            saveTag(files, "wrapper", rel[0]);
+        } finally {
+            archive.delete();
+        }
+    }
+
+    private static String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[1 << 16];
+            int count;
+            while ((count = input.read(buffer)) > 0) digest.update(buffer, 0, count);
+        }
+        StringBuilder result = new StringBuilder(64);
+        for (byte value : digest.digest()) result.append(String.format("%02x", value & 0xff));
+        return result.toString();
+    }
+
     /** Unpacks a zip into dir (no path escape), then deletes the zip. */
     static void unzip(File zip, File dir) throws Exception {
         try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(new java.io.FileInputStream(zip)))) {
@@ -287,7 +338,9 @@ public final class YouriInstaller {
     }
 
     private static boolean inside(File f, File dir) throws Exception {
-        return f.getCanonicalPath().startsWith(dir.getCanonicalPath());
+        String root = dir.getCanonicalPath();
+        String path = f.getCanonicalPath();
+        return path.equals(root) || path.startsWith(root + File.separator);
     }
 
     private static void copy(InputStream in, File out) throws Exception {
