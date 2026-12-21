@@ -36,6 +36,8 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     private WinedroidInput input;
     private boolean autoKbd = true;
     private int waited;
+    private CursorOverlay cursor;
+    private boolean cursorCentered;
     private android.content.SharedPreferences cursorPreferences;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener cursorPreferenceListener =
             (preferences, key) -> {
@@ -153,9 +155,6 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         t.setDaemon(true);
         t.start();
     }
-
-    private CursorOverlay cursor;
-    private boolean cursorCentered;
 
     /** The mouse cursor drawn over the game. Its settings are in the app's Settings. */
     private void addCursor() {
