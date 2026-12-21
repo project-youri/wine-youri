@@ -105,12 +105,19 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     private void startLogcatFeed() {
         Thread t = new Thread(() -> {
             try {
-                Process p = new ProcessBuilder("logcat", "-v", "brief", "-T", "1", "*:W", "winehost:I", "compositor:I", "sc_compositor:I", "wrapper:I")
+                Process p = new ProcessBuilder("logcat", "-v", "brief", "-T", "1", "*:I")
                         .redirectErrorStream(true).start();
                 java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
                 String line;
                 while ((line = r.readLine()) != null) {
                     // SELinux audit lines and Mesa property probes are noise that buries the real errors
+                    // Information lines only from the graphics side; warnings and errors from everything
+                    if (!(line.startsWith("W/") || line.startsWith("E/") || line.startsWith("F/"))) {
+                        String low = line.toLowerCase();
+                        if (!(low.contains("winehost") || low.contains("compositor") || low.contains("wrapper") || low.contains("vulkan")
+                                || low.contains("adreno") || low.contains("panvk") || low.contains("panfrost") || low.contains("mesa")
+                                || low.contains("zink") || low.contains("mali") || low.contains("dxvk"))) continue;
+                    }
                     if (line.contains("avc: ") || line.contains("Access denied finding property")
                             || line.contains("OpenGLRenderer") || line.contains("E/Dialog")) continue;
                     final String l = "[logcat] " + line;
@@ -122,102 +129,22 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         t.start();
     }
 
-    /** A switch on the Rendering page: the downloaded GPU driver through the wrapper, or the phone's own driver. Applies at the next start. */
-    private void addGpuDriverSwitch() {
-        try {
-            android.view.View panel = findViewById(com.winlator.cmod.R.id.LLSubGraphics);
-            if (!(panel instanceof android.widget.ScrollView)) return;
-            android.view.View inner = ((android.widget.ScrollView) panel).getChildAt(0);
-            if (!(inner instanceof android.widget.LinearLayout)) return;
-            android.widget.Switch sw = new android.widget.Switch(this);
-            sw.setText("Downloaded GPU driver (applies on next start)");
-            sw.setTextColor(0xFFFFFFFF);
-            sw.setChecked(hudPrefs.getBoolean("gpu_driver_on", true));
-            sw.setOnCheckedChangeListener((b, on) -> hudPrefs.edit().putBoolean("gpu_driver_on", on).apply());
-            ((android.widget.LinearLayout) inner).addView(sw, 1);
-        } catch (Throwable t) { android.util.Log.w("winehost", "GPU driver switch failed: " + t); }
-    }
-
     private CursorOverlay cursor;
     private boolean cursorCentered;
-    private static final int PICK_CURSOR = 7311;
 
-    private java.io.File cursorFile() { return new java.io.File(getFilesDir(), "cursor/custom.bin"); }
-
-    private void loadSavedCursor() {
-        java.io.File f = cursorFile();
-        if (!f.isFile()) return;
-        try (java.io.InputStream in = new java.io.FileInputStream(f)) {
-            cursor.setImage(CursorImage.load(in));
-        } catch (Throwable t) {
-            android.util.Log.w("winehost", "saved cursor not readable: " + t);
-        }
-    }
-
-    private void toast(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show(); }
-
-    /** The mouse cursor drawn over the game, with its switches on the Controls page of the sidebar. */
+    /** The mouse cursor drawn over the game. Its settings are in the app's Settings. */
     private void addCursor() {
         try {
             cursor = new CursorOverlay(this);
-            cursor.setShown(hudPrefs.getBoolean("cursor_show", true));
+            cursor.setShown(androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("cursor_show", true));
             getDisplayRoot().addView(cursor, new android.widget.FrameLayout.LayoutParams(-1, -1));
             input.onMoved(cursor::setPosition);
-            loadSavedCursor();
-
-            android.view.View panel = findViewById(com.winlator.cmod.R.id.LLSubInput);
-            android.view.View inner = panel instanceof android.widget.ScrollView ? ((android.widget.ScrollView) panel).getChildAt(0) : panel;
-            if (!(inner instanceof android.widget.LinearLayout)) return;
-            android.widget.LinearLayout box = (android.widget.LinearLayout) inner;
-
-            android.widget.Switch sw = new android.widget.Switch(this);
-            sw.setText("Show mouse cursor");
-            sw.setTextColor(0xFFFFFFFF);
-            sw.setChecked(hudPrefs.getBoolean("cursor_show", true));
-            sw.setOnCheckedChangeListener((b, on) -> { hudPrefs.edit().putBoolean("cursor_show", on).apply(); cursor.setShown(on); });
-            box.addView(sw, Math.min(1, box.getChildCount()));
-
-            android.widget.Button pick = new android.widget.Button(this);
-            pick.setText("Custom cursor (.ani .cur .png .zip)");
-            pick.setOnClickListener(v -> {
-                android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
-                try { startActivityForResult(i, PICK_CURSOR); } catch (Throwable t) { toast("No file picker available"); }
-            });
-            box.addView(pick, Math.min(2, box.getChildCount()));
-
-            android.widget.Button reset = new android.widget.Button(this);
-            reset.setText("Default cursor");
-            reset.setOnClickListener(v -> { cursorFile().delete(); cursor.setImage(null); toast("Default cursor"); });
-            box.addView(reset, Math.min(3, box.getChildCount()));
+            cursor.setImage(CursorStore.load(this));
         } catch (Throwable t) { android.util.Log.w("winehost", "cursor setup failed: " + t); }
-    }
-
-    @Override protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != PICK_CURSOR || resultCode != RESULT_OK || data == null || data.getData() == null || cursor == null) return;
-        try {
-            CursorImage img;
-            try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) { img = CursorImage.load(in); }
-            java.io.File f = cursorFile();
-            f.getParentFile().mkdirs();
-            try (java.io.InputStream in = getContentResolver().openInputStream(data.getData());
-                 java.io.OutputStream out = new java.io.FileOutputStream(f)) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            }
-            cursor.setImage(img);
-            toast("Cursor changed");
-        } catch (Throwable t) {
-            toast("Cursor not loaded: " + t.getMessage());
-        }
     }
 
     @Override protected void onSidebarReady() {
         startLogcatFeed();
-        addGpuDriverSwitch();
         addCursor();
         input.attach(getInputControlsView());
         getWinHandler().setBackend(new com.winlator.cmod.winhandler.WinHandler.Backend() {
@@ -337,7 +264,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         }
 
         // GPU driver: the downloaded driver through the wrapper, unless the user turned it off
-        if (hudPrefs.getBoolean("gpu_driver_on", true) && !env.contains("WINE_VULKAN_LIBRARY=")) {
+        if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("gpu_driver_on", true) && !env.contains("WINE_VULKAN_LIBRARY=")) {
             StringBuilder why = new StringBuilder();
             String vk = Drivers.vulkanEnv(getFilesDir(), why);
             if (!vk.isEmpty()) {

@@ -130,7 +130,10 @@ data class SettingsModel(
     val winlatorLogs: Boolean,
     val box64Logs: Boolean,
     val contentsUrl: String,
-    val wineDebugOptions: List<String>
+    val wineDebugOptions: List<String>,
+    val showCursor: Boolean,
+    val cursorName: String,
+    val gpuDriver: Boolean
 )
 
 @Stable
@@ -144,6 +147,8 @@ interface SettingsCallbacks {
     fun onChooseShortcutPath()
     fun onBooleanChanged(key: String, value: Boolean)
     fun onCursorSpeedChanged(percent: Int)
+    fun onChooseCursor()
+    fun onResetCursor()
     fun onContentsUrlChanged(value: String)
     fun onWineDebugChannelsChanged(value: String)
     fun onReinstallImageFs()
@@ -314,20 +319,22 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
 
         },
         SettingsCategory("input", "Input and display", Icons.Outlined.Tune) {
-            item("xserver-title") { SectionTitle(stringResource(R.string.xserver)) }
-            item("xserver") {
+            item("mouse-title") { SectionTitle("Mouse") }
+            item("mouse") {
                 GroupCard {
+                    ToggleRow("Show mouse cursor", model.showCursor) { callbacks.onBooleanChanged("cursor_show", it) }
+                    GroupDivider()
+                    NavigationRow(Icons.Outlined.Tune, "Custom cursor", model.cursorName + " (.ani .cur .png .zip)", callbacks::onChooseCursor)
+                    GroupDivider()
+                    NavigationRow(Icons.Outlined.Tune, "Default cursor", null, callbacks::onResetCursor)
+                    GroupDivider()
                     CursorSpeedRow(model.cursorSpeedPercent, callbacks::onCursorSpeedChanged)
-                    GroupDivider()
-                    ToggleRow(stringResource(R.string.use_dri3_extension), model.useDri3) { callbacks.onBooleanChanged("use_dri3", it) }
-                    if (model.xrSupported) {
-                        GroupDivider()
-                        ToggleRow(stringResource(R.string.use_xr), model.useXr) { callbacks.onBooleanChanged("use_xr", it) }
-                    }
-                    GroupDivider()
-                    ToggleRow(uiStr(R.string.ui_capture_external_pointer), model.cursorLock) { callbacks.onBooleanChanged("cursor_lock", it) }
-                    GroupDivider()
-                    ToggleRow(uiStr(R.string.ui_disable_xinput_used_for_exclusive_m_kb_support), model.xInput) { callbacks.onBooleanChanged("xinput_toggle", it) }
+                }
+            }
+            item("gpu-title") { SectionTitle("Graphics") }
+            item("gpu") {
+                GroupCard {
+                    ToggleRow("Downloaded GPU driver (applies on next start)", model.gpuDriver) { callbacks.onBooleanChanged("gpu_driver_on", it) }
                 }
             }
 
