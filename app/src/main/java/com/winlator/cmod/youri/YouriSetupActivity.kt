@@ -149,7 +149,7 @@ class YouriSetupActivity : ComponentActivity() {
         items.forEach { i ->
             i.installed = tagOf(i)
             if (i.installed != null) i.state = State.Done
-            i.latest = if (i.key == "drivers") "nightly" else YouriInstaller.latest(i.repo, i.asset)[0]
+            i.latest = if (i.key == "drivers") "nightly" else YouriInstaller.latestVersion(i.repo, i.asset)
         }
     }
 

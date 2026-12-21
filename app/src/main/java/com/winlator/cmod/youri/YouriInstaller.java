@@ -214,6 +214,14 @@ public final class YouriInstaller {
         saveTag(files, "zink", rel[0]);
     }
 
+    /** The wrapper release keeps the same tag for every build, so its version is taken from the zip's digest. */
+    public static String latestVersion(String repo, String asset) {
+        String[] rel = latest(repo, asset);
+        if ("youri-wrapper".equals(repo) && rel[3].startsWith("sha256:") && rel[3].length() >= 15)
+            return rel[0] + "-" + rel[3].substring(7, 15);
+        return rel[0];
+    }
+
     public static void installWrapper(File files) throws Exception {
         String[] rel = latest("youri-wrapper", "youri-wrapper.zip");
         String expectedDigest = rel.length > 3 ? rel[3] : "";
@@ -241,7 +249,7 @@ public final class YouriInstaller {
                     throw new java.io.IOException("Youri wrapper archive is missing " + required);
                 }
             }
-            saveTag(files, "wrapper", rel[0]);
+            saveTag(files, "wrapper", rel[0] + "-" + expectedDigest.substring(7, 15));
         } finally {
             archive.delete();
         }
