@@ -341,7 +341,8 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                 + ", applied " + Installer.dxvkApplied(getFilesDir())
                 + ", zink " + (zink == null ? "NOT FOUND in components/zink" : zink.getPath());
 
-        int hz = (int) getWindowManager().getDefaultDisplay().getRefreshRate();
+        float refreshRate = getWindowManager().getDefaultDisplay().getRefreshRate();
+        int hz = refreshRate > 1f ? Math.round(refreshRate) : 60;
         try {
             String path = exe;
             if (!exe.contains(":") && !exe.contains("\\") && !exe.contains("/"))

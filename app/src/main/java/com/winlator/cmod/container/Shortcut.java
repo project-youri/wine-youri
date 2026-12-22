@@ -427,7 +427,8 @@ public class Shortcut {
     /** Runs this shortcut on Winedroid. */
     public void runOnWinedroid(android.app.Activity activity) {
         String line = getExecLine();
-        org.projectyouri.winehost.Launch.run(activity, org.projectyouri.winehost.Launch.programOf(line), org.projectyouri.winehost.Launch.argsOf(line), profileId(), name, file.getPath());
+        String args = org.projectyouri.winehost.Launch.argumentsForShortcut(line, getExtra("execArgs"));
+        org.projectyouri.winehost.Launch.run(activity, org.projectyouri.winehost.Launch.programOf(line), args, profileId(), name, file.getPath());
     }
 
     private int profileId() {

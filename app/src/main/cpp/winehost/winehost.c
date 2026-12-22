@@ -3,6 +3,7 @@
 #include <jni.h>
 #include <spawn.h>
 #include <stdint.h>
+#include <ctype.h>
 #include <sys/wait.h>
 #include <dlfcn.h>
 #include <dirent.h>
@@ -68,26 +69,33 @@ static void *wine_thread(void *arg)
     char path[640], loader[640];
     void *ntdll, *android;
     void (*wine_main)(int, char **);
-    char *argv[40], *p = g_cmd;
+    char **argv, *p = g_cmd;
+    size_t argv_size = strlen(g_cmd) + 2;
     int argc = 1;
 
+    if (!(argv = calloc(argv_size, sizeof(*argv))))
+    {
+        LOG("could not allocate wine arguments");
+        return NULL;
+    }
+
     snprintf(path, sizeof(path), "%s/lib/wine/" UNIX_DIR "/ntdll.so", g_root);
-    if (!(ntdll = dlopen(path, RTLD_NOW | RTLD_GLOBAL))) { LOG("ntdll.so: %s", dl_why(path)); return NULL; }
-    if (!(wine_main = dlsym(ntdll, "__wine_main"))) { LOG("no __wine_main: %s", dlerror()); return NULL; }
+    if (!(ntdll = dlopen(path, RTLD_NOW | RTLD_GLOBAL))) { LOG("ntdll.so: %s", dl_why(path)); free(argv); return NULL; }
+    if (!(wine_main = dlsym(ntdll, "__wine_main"))) { LOG("no __wine_main: %s", dlerror()); free(argv); return NULL; }
 
     snprintf(loader, sizeof(loader), "%s/bin/wine", g_root);
     LOG("starting wine: %s %s", loader, g_cmd);
     argv[0] = loader;
-    /* program and arguments, split on spaces; "double quotes" keep a space inside one argument */
-    while (*p && argc < 38)
+    /* Program and arguments, split on whitespace; double quotes keep spaces inside one argument. */
+    while (*p)
     {
         char *out = p;
         int quoted = 0, more;
-        while (*p == ' ') p++;
+        while (isspace((unsigned char)*p)) p++;
         if (!*p) break;
         out = p;
         argv[argc++] = p;
-        while (*p && (quoted || *p != ' '))
+        while (*p && (quoted || !isspace((unsigned char)*p)))
         {
             if (*p == '"') { quoted = !quoted; p++; continue; }
             *out++ = *p++;
@@ -98,6 +106,7 @@ static void *wine_thread(void *arg)
     }
     argv[argc] = NULL;
     wine_main(argc, argv);   /* does not return: Wine calls exit() */
+    free(argv);
     return NULL;
 }
 
@@ -174,6 +183,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     void *ntdll;
     void (*set_surface)(ANativeWindow *, int);
     pthread_t th;
+    int display_hz = hz > 1 ? hz : 60;
 
     snprintf(g_root, sizeof(g_root), "%s", r);
     g_window = ANativeWindow_fromSurface(env, surface);
@@ -191,7 +201,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
             g_fw = fw;
             g_fh = fh;
             setenv("WINEANDROID_FB", fbenv, 1);
-            snprintf(fbenv, sizeof(fbenv), "%dx%d@%d", fw, fh, hz);
+            snprintf(fbenv, sizeof(fbenv), "%dx%d@%d", fw, fh, display_hz);
             setenv("WINEANDROID_DISPLAY", fbenv, 1);
         }
         else LOG("compositor failed to start");
@@ -336,7 +346,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         p_button = dlsym(g_android, "wine_android_input_button");
         p_text = dlsym(g_android, "wine_android_input_text");
         p_scroll = dlsym(g_android, "wine_android_input_scroll");
-        if (set_surface) set_surface(g_game ? g_game : g_window, hz);
+        if (set_surface) set_surface(g_game ? g_game : g_window, display_hz);
         else LOG("wine_android_set_surface not found");
     }
     ANativeWindow_release(g_window);   /* the compositor and the driver hold their own references */
