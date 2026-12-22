@@ -133,7 +133,8 @@ data class SettingsModel(
     val wineDebugOptions: List<String>,
     val showCursor: Boolean,
     val cursorName: String,
-    val gpuDriver: Boolean
+    val gpuDriver: Boolean,
+    val renderScalePercent: Int
 )
 
 @Stable
@@ -147,6 +148,7 @@ interface SettingsCallbacks {
     fun onChooseShortcutPath()
     fun onBooleanChanged(key: String, value: Boolean)
     fun onCursorSpeedChanged(percent: Int)
+    fun onRenderScaleChanged(percent: Int)
     fun onChooseCursor()
     fun onResetCursor()
     fun onContentsUrlChanged(value: String)
@@ -335,6 +337,8 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
             item("gpu") {
                 GroupCard {
                     ToggleRow("Downloaded GPU driver (applies on next start)", model.gpuDriver) { callbacks.onBooleanChanged("gpu_driver_on", it) }
+                    GroupDivider()
+                    RenderScaleRow(model.renderScalePercent, callbacks::onRenderScaleChanged)
                 }
             }
 
@@ -569,6 +573,29 @@ private fun CursorSpeedRow(value: Int, onChanged: (Int) -> Unit) {
             onValueChange = { draft = it },
             onValueChangeFinished = { onChanged(draft.roundToInt()) },
             valueRange = 10f..200f
+        )
+    }
+}
+
+@Composable
+private fun RenderScaleRow(value: Int, onChanged: (Int) -> Unit) {
+    var draft by remember(value) { mutableFloatStateOf(value.coerceIn(50, 100).toFloat()) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Render resolution", modifier = Modifier.weight(1f))
+            Text("${draft.roundToInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            "Lower is faster. Turn on an upscaler (FSR, SGSR) in the game sidebar to sharpen it. Applies on next start.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Slider(
+            value = draft,
+            onValueChange = { draft = it },
+            onValueChangeFinished = { onChanged(draft.roundToInt()) },
+            valueRange = 50f..100f,
+            steps = 9
         )
     }
 }

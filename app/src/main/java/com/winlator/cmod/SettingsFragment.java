@@ -460,8 +460,19 @@ public class SettingsFragment extends Fragment {
                 wineDebugOptions,
                 preferences.getBoolean("cursor_show", true),
                 org.projectyouri.winehost.CursorStore.name(requireContext()),
-                preferences.getBoolean("gpu_driver_on", true)
+                preferences.getBoolean("gpu_driver_on", true),
+                renderScale()
         );
+    }
+
+    private int renderScale() {
+        try { return Integer.parseInt(hostPreferences().getString("scale", "100").trim()); }
+        catch (NumberFormatException e) { return 100; }
+    }
+
+    /** The Winedroid screen keeps its own settings file. */
+    private SharedPreferences hostPreferences() {
+        return requireContext().getSharedPreferences("host", android.content.Context.MODE_PRIVATE);
     }
 
     private String resolveStoredPath(String key, String fallback) {
@@ -560,6 +571,11 @@ public class SettingsFragment extends Fragment {
                     AppUtils.showToast(requireContext(), R.string.take_effect_next_startup);
                 }
                 refreshCompose();
+            }
+
+            @Override
+            public void onRenderScaleChanged(int percent) {
+                hostPreferences().edit().putString("scale", String.valueOf(percent)).apply();
             }
 
             @Override
