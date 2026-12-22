@@ -10,6 +10,8 @@ final class Native {
     static native void vkProbe(String library);
     /** Wine presents into this surface instead of the screen; call before start (effects path). */
     static native void setGameSurface(Surface surface);
+    /** Starts another program inside the running session. */
+    static native boolean exec(String command);
     static native void setFit(int mode);
     static native void setFpsLimit(int perSecond);
     static native int kbd();
