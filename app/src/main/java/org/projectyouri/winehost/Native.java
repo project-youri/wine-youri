@@ -8,6 +8,8 @@ final class Native {
     static native long frames();
     /** Writes what the Vulkan library offers (extensions, features DXVK needs) to Wine's log. */
     static native void vkProbe(String library);
+    /** Wine presents into this surface instead of the screen; call before start (effects path). */
+    static native void setGameSurface(Surface surface);
     static native void setFit(int mode);
     static native void setFpsLimit(int perSecond);
     static native int kbd();

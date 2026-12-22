@@ -29,7 +29,7 @@ import java.io.File;
 public class WineActivity extends com.winlator.cmod.XServerDisplayActivity implements SurfaceHolder.Callback {
     private boolean started, ready;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private SurfaceView view;
+    private WinedroidView view;
     private View preparing;
     private TextView status;
     private Button copyError;
@@ -233,7 +233,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     }
 
     @Override public void surfaceCreated(SurfaceHolder h) {
-        if (started) { Native.setSurface(h.getSurface()); return; }
+        if (started) { Native.setSurface(h.getSurface()); view.screenCreated(h.getSurface()); return; }
         if (shapeMatches(h)) begin(h);
     }
 
@@ -347,7 +347,12 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             String cmd = (path.contains(" ") ? "\"" + path + "\"" : path) + (args == null || args.isEmpty() ? "" : " " + args);
 
             Native.setFit(getIntent().getIntExtra("fit", 1));
-            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, getIntent().getIntExtra("scale", 100));
+            int scale = getIntent().getIntExtra("scale", 100);
+            int percent = Math.max(25, Math.min(100, scale));
+            android.graphics.Rect size = h.getSurfaceFrame();
+            view.startEffects(h.getSurface(), Math.max(320, (size.width() * percent / 100) & ~1),
+                    Math.max(240, (size.height() * percent / 100) & ~1));
+            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, scale);
             final String probeEnv = env;
             new Thread(() -> {
                 try {
@@ -365,8 +370,13 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         ui.postDelayed(this::checkWindow, 1000);
     }
 
-    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) { if (!started && shapeMatches(h)) begin(h); }
-    @Override public void surfaceDestroyed(SurfaceHolder h) { if (started) Native.setSurface(null); }
+    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {
+        if (started) view.screenChanged(w, hh);
+        else if (shapeMatches(h)) begin(h);
+    }
+    @Override public void surfaceDestroyed(SurfaceHolder h) {
+        if (started) { view.screenDestroyed(); Native.setSurface(null); }
+    }
 
     private void immersive() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -497,7 +507,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             fail(log);
             return;
         }
-        if (Native.frames() > 0) {
+        if (Native.frames() > 0 || view.effectsInputFrames() > 0) {
             ready = true;
             hidePreparing();
             onGameRenderer(dxvkOn() ? "DXVK" : "OpenGL", Gpu.text(this));
@@ -508,6 +518,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             status.setText("Taking longer than usual and no window yet\nCheck or copy the log");
             showProblem();
         }
+        if (view.effectsActive()) { ui.postDelayed(this::checkWindow, 1000); return; }
         try {
             PixelCopy.request(view, Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888), result -> {
                 if (result != PixelCopy.SUCCESS) { ui.postDelayed(this::checkWindow, 1000); return; }

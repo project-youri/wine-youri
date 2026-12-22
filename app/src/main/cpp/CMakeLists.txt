@@ -227,6 +227,7 @@ add_subdirectory(lsfg-import)
 
 add_library(vulkan_renderer SHARED
         winlator/renderer/vulkan/vulkan_jni.cpp
+        winlator/renderer/vulkan/fx_bridge.cpp
         ${VULKAN_CONTEXT_LEGACY}
         winlator/renderer/vulkan/VulkanRendererFilters.cpp
         winlator/renderer/vulkan/VulkanRendererWfg.cpp
@@ -272,6 +273,7 @@ target_compile_options(vulkan_renderer PRIVATE
 target_compile_definitions(vulkan_renderer PRIVATE LSFG_DXBC_TRANSLATION=1)
 
 target_link_libraries(vulkan_renderer
+        mediandk
         lsfg_dxbc
         wfg
         log
