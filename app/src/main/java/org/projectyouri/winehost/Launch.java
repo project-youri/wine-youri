@@ -42,6 +42,10 @@ public final class Launch {
         return sp > 0 ? s.substring(sp + 1).trim() : "";
     }
 
+    public static String argumentsForShortcut(String execLine, String configuredArgs) {
+        return configuredArgs != null && !configuredArgs.trim().isEmpty() ? configuredArgs : argsOf(execLine);
+    }
+
     public static boolean ready(Activity a) {
         File root = new File(a.getFilesDir(), "winedroid-" + Installer.abi() + "/" + Installer.abi());
         return new File(root, "bin/wine").exists();
