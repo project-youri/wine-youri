@@ -1,6 +1,9 @@
 /* Minimal host for Winedroid: runs Wine's unix loader inside this process and hands it the Surface.
  * See android/HOST_API.md in youri-winedroid. */
 #include <jni.h>
+#include <spawn.h>
+#include <stdint.h>
+#include <sys/wait.h>
 #include <dlfcn.h>
 #include <dirent.h>
 #include <errno.h>
@@ -29,6 +32,7 @@ extern volatile float fit_k[2], fit_o[2];
 #endif
 
 static char g_root[512], g_cmd[2048];
+extern char **environ;
 static ANativeWindow *g_window;
 static int g_comp, g_fw, g_fh;
 static void *g_android;
@@ -95,6 +99,57 @@ static void *wine_thread(void *arg)
     argv[argc] = NULL;
     wine_main(argc, argv);   /* does not return: Wine calls exit() */
     return NULL;
+}
+
+/* "New Task": another program in the running session, started the way Wine starts its own children
+ * (the loader with our environment, which points at the same prefix and wineserver) */
+static void *reap(void *arg)
+{
+    int status = 0;
+    waitpid((pid_t)(intptr_t)arg, &status, 0);
+    LOG("task finished: 0x%x", status);
+    return NULL;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_org_projectyouri_winehost_Native_exec(JNIEnv *env, jclass cls, jstring command)
+{
+    char loader_path[640], line[1024], *argv[40], *p = line;
+    const char *c;
+    int argc = 0, err;
+    pid_t pid;
+    pthread_t th;
+
+    if (!g_root[0]) return JNI_FALSE;
+    c = (*env)->GetStringUTFChars(env, command, NULL);
+    snprintf(line, sizeof(line), "%s", c);
+    (*env)->ReleaseStringUTFChars(env, command, c);
+    snprintf(loader_path, sizeof(loader_path), "%s/bin/wine", g_root);
+    argv[argc++] = loader_path;
+    argv[argc++] = "start";
+    /* split on spaces; "double quotes" keep a space inside one argument */
+    while (*p && argc < 38)
+    {
+        char *out;
+        int quoted = 0, more;
+        while (*p == ' ') p++;
+        if (!*p) break;
+        out = p;
+        argv[argc++] = p;
+        while (*p && (quoted || *p != ' '))
+        {
+            if (*p == '"') { quoted = !quoted; p++; continue; }
+            *out++ = *p++;
+        }
+        more = *p;
+        *out = 0;
+        if (more) p++;
+    }
+    argv[argc] = NULL;
+    err = posix_spawn(&pid, loader_path, NULL, NULL, argv, environ);
+    if (err) { LOG("cannot start task: %s", strerror(err)); return JNI_FALSE; }
+    if (!pthread_create(&th, NULL, reap, (void *)(intptr_t)pid)) pthread_detach(th);
+    return JNI_TRUE;
 }
 
 /* effects path: Wine's Vulkan/GL window is this surface instead of the screen (set before start) */

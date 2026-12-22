@@ -181,7 +181,10 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             @Override public void killProcess(String name) {
                 for (Procs.P p : Procs.list()) if (p.name.equals(name)) android.os.Process.killProcess(p.pid);
             }
-            @Override public void exec(String command) { android.util.Log.i("winehost", "exec is not available yet: " + command); }
+            @Override public void exec(String command) {
+                if (!started || !Native.exec(command))
+                    android.widget.Toast.makeText(WineActivity.this, "Could not start " + command, android.widget.Toast.LENGTH_LONG).show();
+            }
             @Override public void setAffinity(int pid, int mask) {
                 new Thread(() -> {
                     try {
