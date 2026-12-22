@@ -97,6 +97,16 @@ static void *wine_thread(void *arg)
     return NULL;
 }
 
+/* effects path: Wine's Vulkan/GL window is this surface instead of the screen (set before start) */
+static ANativeWindow *g_game;
+
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_setGameSurface(JNIEnv *env, jclass cls, jobject surface)
+{
+    if (g_game) ANativeWindow_release(g_game);
+    g_game = surface ? ANativeWindow_fromSurface(env, surface) : NULL;
+}
+
 JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject surface, jstring root,
                                             jstring prefix, jstring tmp, jstring exe, jint hz, jstring envs, jint scale)
@@ -271,7 +281,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         p_button = dlsym(g_android, "wine_android_input_button");
         p_text = dlsym(g_android, "wine_android_input_text");
         p_scroll = dlsym(g_android, "wine_android_input_scroll");
-        if (set_surface) set_surface(g_window, hz);
+        if (set_surface) set_surface(g_game ? g_game : g_window, hz);
         else LOG("wine_android_set_surface not found");
     }
     ANativeWindow_release(g_window);   /* the compositor and the driver hold their own references */
@@ -291,7 +301,7 @@ Java_org_projectyouri_winehost_Native_setSurface(JNIEnv *env, jclass cls, jobjec
 {
     ANativeWindow *w = surface ? ANativeWindow_fromSurface(env, surface) : NULL;
     if (g_comp) comp_set_window(w);   /* returns once the compositor let go of the old Surface */
-    if (p_set_surface) p_set_surface(w, 0);
+    if (p_set_surface && !g_game) p_set_surface(w, 0);
     if (w) ANativeWindow_release(w);   /* both users took their own reference */
 }
 
