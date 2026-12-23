@@ -428,7 +428,8 @@ public class Shortcut {
     public void runOnWinedroid(android.app.Activity activity) {
         String line = getExecLine();
         String args = org.projectyouri.winehost.Launch.argumentsForShortcut(line, getExtra("execArgs"));
-        org.projectyouri.winehost.Launch.run(activity, org.projectyouri.winehost.Launch.programOf(line), args, profileId(), name, file.getPath());
+        org.projectyouri.winehost.Launch.run(activity, org.projectyouri.winehost.Launch.programOf(line), args, profileId(), name, file.getPath(),
+                container, getExtra("envVars"));
     }
 
     private int profileId() {

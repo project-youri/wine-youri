@@ -227,6 +227,21 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     };
 
 
+    /** Switches the phone's screen to the display mode with this refresh rate; false when there is none. */
+    private boolean useRefreshRate(int hz) {
+        android.view.Display display = getWindowManager().getDefaultDisplay();
+        android.view.Display.Mode now = display.getMode();
+        for (android.view.Display.Mode m : display.getSupportedModes()) {
+            if (m.getPhysicalWidth() != now.getPhysicalWidth() || m.getPhysicalHeight() != now.getPhysicalHeight()
+                    || Math.round(m.getRefreshRate()) != hz) continue;
+            android.view.WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.preferredDisplayModeId = m.getModeId();
+            getWindow().setAttributes(p);
+            return true;
+        }
+        return false;
+    }
+
     /** True when the surface already has the shape of the requested orientation (Wine takes its display size from it). */
     private boolean shapeMatches(SurfaceHolder h) {
         android.graphics.Rect r = h.getSurfaceFrame();
@@ -343,6 +358,14 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
 
         float refreshRate = getWindowManager().getDefaultDisplay().getRefreshRate();
         int hz = refreshRate > 1f ? Math.round(refreshRate) : 60;
+        int wantHz = getIntent().getIntExtra("hz", 0);
+        if (wantHz > 0 && useRefreshRate(wantHz)) {
+            hz = wantHz;
+            if (!env.contains("DXVK_FRAME_RATE=")) env += "\nDXVK_FRAME_RATE=" + wantHz;
+        }
+        // DXVK writes its own log files: they are added to the run log
+        File dxvkLogs = Logs.dxvk(this);
+        if (!env.contains("DXVK_LOG_PATH=")) env += "\nDXVK_LOG_PATH=Z:" + dxvkLogs.getAbsolutePath();
         try {
             String path = exe;
             if (!exe.contains(":") && !exe.contains("\\") && !exe.contains("/"))
@@ -354,9 +377,16 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             int scale = getIntent().getIntExtra("scale", 100);
             int percent = Math.max(25, Math.min(100, scale));
             android.graphics.Rect size = h.getSurfaceFrame();
-            view.startEffects(h.getSurface(), Math.max(320, (size.width() * percent / 100) & ~1),
-                    Math.max(240, (size.height() * percent / 100) & ~1));
-            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, scale);
+            int screenW = 0, screenH = 0;
+            String screen = getIntent().getStringExtra("screen");
+            if (screen != null && screen.matches("\\d{3,4}x\\d{3,4}")) {
+                screenW = Integer.parseInt(screen.substring(0, screen.indexOf('x')));
+                screenH = Integer.parseInt(screen.substring(screen.indexOf('x') + 1));
+            }
+            view.startEffects(h.getSurface(),
+                    screenW > 0 ? screenW : Math.max(320, (size.width() * percent / 100) & ~1),
+                    screenH > 0 ? screenH : Math.max(240, (size.height() * percent / 100) & ~1));
+            Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, scale, screenW, screenH);
             final String probeEnv = env;
             new Thread(() -> {
                 try {

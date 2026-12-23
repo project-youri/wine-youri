@@ -4,7 +4,8 @@ import android.view.Surface;
 
 final class Native {
     static { System.loadLibrary("winehost"); }
-    static native void start(Surface surface, String root, String prefix, String tmp, String exe, int hz, String env, int scale);
+    static native void start(Surface surface, String root, String prefix, String tmp, String exe, int hz, String env, int scale,
+                             int screenW, int screenH);
     static native long frames();
     /** Writes what the Vulkan library offers (extensions, features DXVK needs) to Wine's log. */
     static native void vkProbe(String library);

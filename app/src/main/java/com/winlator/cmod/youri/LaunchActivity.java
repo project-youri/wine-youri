@@ -17,7 +17,7 @@ public class LaunchActivity extends Activity {
         String path = getIntent().getStringExtra("shortcut_path");
         Container container = new ContainerManager(this).getContainerById(containerId);
         if (container != null && path != null && new File(path).isFile()) new Shortcut(container, new File(path)).runOnWinedroid(this);
-        else org.projectyouri.winehost.Launch.desktop(this);
+        else org.projectyouri.winehost.Launch.desktop(this, container);
         finish();
     }
 }

@@ -150,7 +150,7 @@ public class ContainerOverviewFragment extends Fragment {
     private void runContainer() {
         Activity activity = requireActivity();
         if (!XrActivity.isEnabled(requireContext())) {
-            org.projectyouri.winehost.Launch.desktop(activity);
+            org.projectyouri.winehost.Launch.desktop(activity, container);
         } else {
             XrActivity.openIntent(activity, container.id, null);
         }
