@@ -429,7 +429,7 @@ public class Shortcut {
         String line = getExecLine();
         String args = org.projectyouri.winehost.Launch.argumentsForShortcut(line, getExtra("execArgs"));
         org.projectyouri.winehost.Launch.run(activity, org.projectyouri.winehost.Launch.programOf(line), args, profileId(), name, file.getPath(),
-                container, getExtra("envVars"));
+                container, getExtra("envVars"), getExtra("fullscreenStretched"));
     }
 
     private int profileId() {
