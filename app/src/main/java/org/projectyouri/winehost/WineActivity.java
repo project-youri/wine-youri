@@ -163,7 +163,9 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             cursor.setShown(androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("cursor_show", true));
             getDisplayRoot().addView(cursor, new android.widget.FrameLayout.LayoutParams(-1, -1));
             input.onMoved(cursor::setPosition);
-            cursor.setImage(CursorStore.load(this));
+            cursorShapes = CursorStore.loadShapes(this);
+            cursor.setImage(cursorShapes[CursorImage.ARROW]);
+            ui.postDelayed(cursorTick, 500);
         } catch (Throwable t) { android.util.Log.w("winehost", "cursor setup failed: " + t); }
     }
 
@@ -209,6 +211,22 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) checkKeyboardSoon();
         return r;
     }
+
+    private CursorImage[] cursorShapes;
+    private int cursorShape;
+    private final Runnable cursorTick = new Runnable() {
+        @Override public void run() {
+            int shape = Native.cursor();
+            if (shape != cursorShape && shape >= 0 && shape < CursorImage.SHAPES && cursor != null) {
+                cursorShape = shape;
+                boolean shown = androidx.preference.PreferenceManager.getDefaultSharedPreferences(WineActivity.this)
+                        .getBoolean("cursor_show", true);
+                cursor.setShown(shown && shape != CursorImage.NONE);
+                if (shape != CursorImage.NONE) cursor.setImage(cursorShapes[shape]);
+            }
+            ui.postDelayed(this, 100);
+        }
+    };
 
     private final Runnable frameTick = new Runnable() {
         @Override public void run() {

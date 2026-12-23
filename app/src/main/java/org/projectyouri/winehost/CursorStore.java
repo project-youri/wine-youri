@@ -46,5 +46,19 @@ public final class CursorStore {
         }
     }
 
+    /** One image per pointer shape: the pack's own where it has one, a built-in drawing otherwise. */
+    static CursorImage[] loadShapes(Context c) {
+        CursorImage[] out = new CursorImage[CursorImage.SHAPES];
+        File f = file(c);
+        if (f.isFile()) try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            out = CursorImage.pack(in);   // finds nothing when the file is a single cursor
+        } catch (Throwable t) {
+            android.util.Log.w("winehost", "cursor pack not readable: " + t);
+        }
+        out[CursorImage.ARROW] = load(c);
+        for (int i = 1; i < out.length; i++) if (out[i] == null) out[i] = CursorImage.drawn(i);
+        return out;
+    }
+
     private CursorStore() { }
 }

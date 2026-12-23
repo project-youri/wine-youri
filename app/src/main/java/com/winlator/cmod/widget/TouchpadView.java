@@ -278,6 +278,8 @@ public class TouchpadView extends View {
                 scrolling = false;
                 fingers[pointerId] = new Finger(event.getX(actionIndex), event.getY(actionIndex));
                 numFingers++;
+                cancelHold();
+                if (numFingers == 1 && !simTouchScreen && !xServer.isRelativeMouseMovement()) startHold(fingers[pointerId]);
                 if (simTouchScreen) {
                     final Runnable clickDelay = () -> {
                         if (continueClick) {
@@ -525,6 +527,29 @@ public class TouchpadView extends View {
             if (fingers[i] != null && fingers[i] != finger) return fingers[i];
         }
         return null;
+    }
+
+    /* Keeping one finger still presses the left button and holds it: moving then selects text or drags. */
+    private static final int HOLD_MILLISECONDS = 450;
+    private Runnable hold;
+
+    private void startHold(final Finger finger) {
+        if (finger == null) return;
+        hold = () -> {
+            hold = null;
+            if (numFingers != 1 || finger.travelDistance() >= MAX_TAP_TRAVEL_DISTANCE) return;
+            boolean present = false;
+            for (Finger f : fingers) present |= f == finger;
+            if (!present) return;
+            pressPointerButtonLeft(finger);
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        };
+        postDelayed(hold, HOLD_MILLISECONDS);
+    }
+
+    private void cancelHold() {
+        if (hold != null) removeCallbacks(hold);
+        hold = null;
     }
 
     private void pressPointerButtonLeft(Finger finger) {

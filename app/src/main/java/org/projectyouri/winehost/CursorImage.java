@@ -44,6 +44,94 @@ final class CursorImage {
         return new CursorImage(new Bitmap[] { b }, new int[] { 1000 }, 1, 1);
     }
 
+    static final int ARROW = 0, NONE = 1, IBEAM = 2, WAIT = 3, CROSS = 4, NWSE = 5, NESW = 6, WE = 7, NS = 8,
+            ALL = 9, NO = 10, HAND = 11, APPSTARTING = 12, HELP = 13, UP = 14, SHAPES = 15;
+
+    /** File name words that mark each shape inside a cursor pack. */
+    private static final String[][] NAMES = {
+        {}, {}, { "text", "beam" }, { "busy", "wait" }, { "precision", "cross" }, { "diagonal1", "diag1", "nwse", "dgn1" },
+        { "diagonal2", "diag2", "nesw", "dgn2" }, { "horizontal", "horz", "sizewe" }, { "vertical", "vert", "sizens" },
+        { "move", "sizeall" }, { "unavail", "forbid" }, { "link", "hand" }, { "working", "work" }, { "help" },
+        { "alternate", "uparrow" },
+    };
+
+    /** The other shapes found in a cursor pack (.zip); a null entry means the pack has none. */
+    static CursorImage[] pack(InputStream in) {
+        CursorImage[] out = new CursorImage[SHAPES];
+        try {
+            ZipInputStream z = new ZipInputStream(in);
+            ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                String name = e.getName().toLowerCase();
+                name = name.substring(name.lastIndexOf('/') + 1);
+                if (e.isDirectory() || !(name.endsWith(".ani") || name.endsWith(".cur") || name.endsWith(".png"))) continue;
+                if (name.contains("handwrit")) continue;
+                int shape = -1;
+                for (int i = 0; i < NAMES.length && shape < 0; i++)
+                    for (String word : NAMES[i]) if (name.contains(word)) { shape = i; break; }
+                if (shape < 0 || out[shape] != null) continue;
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = z.read(buf)) > 0) o.write(buf, 0, n);
+                try { out[shape] = parse(o.toByteArray()); } catch (Exception ignored) { }
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    /** Built-in drawings for the shapes a pack does not have. */
+    static CursorImage drawn(int shape) {
+        if (shape == ARROW || shape == NONE) return arrow();
+        Bitmap b = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Path p = new Path();
+        int hx = 16, hy = 16;
+        switch (shape) {
+            case IBEAM:
+                p.moveTo(11, 6); p.quadTo(16, 6, 16, 10); p.quadTo(16, 6, 21, 6); p.moveTo(16, 9); p.lineTo(16, 23);
+                p.moveTo(11, 26); p.quadTo(16, 26, 16, 22); p.quadTo(16, 26, 21, 26);
+                break;
+            case CROSS:
+                p.moveTo(16, 4); p.lineTo(16, 28); p.moveTo(4, 16); p.lineTo(28, 16);
+                break;
+            case WE: case NS: case NWSE: case NESW:
+                c.rotate(shape == WE ? 0 : shape == NS ? 90 : shape == NWSE ? 45 : -45, 16, 16);
+                p.moveTo(5, 16); p.lineTo(27, 16); p.moveTo(10, 11); p.lineTo(5, 16); p.lineTo(10, 21);
+                p.moveTo(22, 11); p.lineTo(27, 16); p.lineTo(22, 21);
+                break;
+            case ALL:
+                p.moveTo(4, 16); p.lineTo(28, 16); p.moveTo(16, 4); p.lineTo(16, 28);
+                p.moveTo(8, 12); p.lineTo(4, 16); p.lineTo(8, 20); p.moveTo(24, 12); p.lineTo(28, 16); p.lineTo(24, 20);
+                p.moveTo(12, 8); p.lineTo(16, 4); p.lineTo(20, 8); p.moveTo(12, 24); p.lineTo(16, 28); p.lineTo(20, 24);
+                break;
+            case WAIT: case APPSTARTING:
+                p.addArc(new android.graphics.RectF(7, 7, 25, 25), 20, 300);
+                break;
+            case NO:
+                p.addCircle(16, 16, 10, Path.Direction.CW); p.moveTo(9, 9); p.lineTo(23, 23);
+                break;
+            case HAND:
+                p.moveTo(12, 20); p.lineTo(12, 5); p.quadTo(14, 2, 16, 5); p.lineTo(16, 14); p.lineTo(25, 16);
+                p.lineTo(23, 29); p.lineTo(13, 29); p.lineTo(6, 19); p.quadTo(8, 16, 12, 20);
+                hx = 14; hy = 3;
+                break;
+            default:
+                return arrow();
+        }
+        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        line.setStyle(Paint.Style.STROKE);
+        line.setStrokeCap(Paint.Cap.ROUND);
+        line.setStrokeJoin(Paint.Join.ROUND);
+        line.setStrokeWidth(4f);
+        line.setColor(0xFF000000);
+        c.drawPath(p, line);
+        line.setStrokeWidth(1.8f);
+        line.setColor(0xFFFFFFFF);
+        c.drawPath(p, line);
+        return new CursorImage(new Bitmap[] { b }, new int[] { 1000 }, hx, hy);
+    }
+
     /** Reads a cursor from a .ani, .cur, .ico or .png file, or from a .zip holding one (the normal pointer is picked). */
     static CursorImage load(InputStream in) throws Exception {
         ByteArrayOutputStream o = new ByteArrayOutputStream();

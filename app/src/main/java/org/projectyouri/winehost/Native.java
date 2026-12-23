@@ -16,6 +16,8 @@ final class Native {
     static native void setFit(int mode);
     static native void setFpsLimit(int perSecond);
     static native int kbd();
+    /** The pointer shape Windows asks for (youri_fb.h). */
+    static native int cursor();
     static native long displaySize();
     static native void setSurface(Surface surface);
     static native void touch(int action, int id, float x, float y);
