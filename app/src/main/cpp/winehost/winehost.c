@@ -1,6 +1,8 @@
 #define _GNU_SOURCE
 /* Minimal host for Winedroid: runs Wine's unix loader inside this process and hands it the Surface.
  * See android/HOST_API.md in youri-winedroid. */
+#include <fcntl.h>
+#include <sys/socket.h>
 #include <sched.h>
 #include <jni.h>
 #include <spawn.h>
@@ -64,6 +66,36 @@ static const char *dl_why(const char *path)
     else if (st.st_size < 4096) snprintf(msg, sizeof(msg), "file is only %lld bytes: damaged install, reinstall Winedroid", (long long)st.st_size);
     else snprintf(msg, sizeof(msg), "%s (%lld bytes)", e ? e : "no linker message", (long long)st.st_size);
     return msg;
+}
+
+/* Programs run in their own processes, so input goes to Winedroid over a socket they all inherit.
+ * The layout is the driver's struct android_input_event. */
+struct input_packet { int32_t type, a, b; float x, y; };
+enum { INPUT_TOUCH, INPUT_BUTTON, INPUT_KEY, INPUT_SCROLL, INPUT_TEXT };
+static int g_input_fd = -1;
+
+static void send_input(int type, int a, int b, float x, float y)
+{
+    struct input_packet p = { type, a, b, x, y };
+    send(g_input_fd, &p, sizeof(p), MSG_DONTWAIT | MSG_NOSIGNAL);   /* dropped if no program reads */
+}
+static void send_touch(int action, int id, float x, float y) { send_input(INPUT_TOUCH, action, id, x, y); }
+static void send_button(int button, int down, float x, float y) { send_input(INPUT_BUTTON, button, down, x, y); }
+static void send_key(int code, int down) { send_input(INPUT_KEY, code, down, 0, 0); }
+static void send_text(int cp) { send_input(INPUT_TEXT, cp, 0, 0, 0); }
+static void send_scroll(float dx, float dy) { send_input(INPUT_SCROLL, 0, 0, dx, dy); }
+
+static int open_input_channel(void)
+{
+    int fd[2];
+    char value[16];
+    if (g_input_fd >= 0) return 1;
+    if (socketpair(AF_UNIX, SOCK_SEQPACKET, 0, fd)) { LOG("input channel: %s", strerror(errno)); return 0; }
+    fcntl(fd[1], F_SETFD, FD_CLOEXEC);   /* only the read end goes to Wine's processes */
+    snprintf(value, sizeof(value), "%d", fd[0]);
+    setenv("WINEANDROID_INPUT", value, 1);
+    g_input_fd = fd[1];
+    return 1;
 }
 
 /* Processor affinity from the settings ("0,1,6"): Wine's threads and processes started from here inherit it. */
@@ -179,6 +211,45 @@ Java_org_projectyouri_winehost_Native_exec(JNIEnv *env, jclass cls, jstring comm
     if (err) { LOG("cannot start task: %s", strerror(err)); return JNI_FALSE; }
     if (!pthread_create(&th, NULL, reap, (void *)(intptr_t)pid)) pthread_detach(th);
     return JNI_TRUE;
+}
+
+/* Runs wineboot for a new prefix and waits for it. No window is shown. */
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_initPrefix(JNIEnv *env, jclass cls, jstring root, jstring prefix, jstring tmp)
+{
+    const char *r = (*env)->GetStringUTFChars(env, root, NULL);
+    const char *p = (*env)->GetStringUTFChars(env, prefix, NULL);
+    const char *t = (*env)->GetStringUTFChars(env, tmp, NULL);
+    char buf[640], loader[640], logf[640], *argv[] = { loader, "wineboot", "-i", NULL };
+    posix_spawn_file_actions_t files;
+    int err, status = 0;
+    pid_t pid;
+
+    snprintf(loader, sizeof(loader), "%s/bin/wine", r);
+    snprintf(logf, sizeof(logf), "%s/wineboot.log", t);
+    snprintf(buf, sizeof(buf), "%s/lib/wine/" UNIX_DIR, r); setenv("LD_LIBRARY_PATH", buf, 1);
+    snprintf(buf, sizeof(buf), "%s/bin/wineserver", r); setenv("WINESERVER", buf, 1);
+    setenv("WINELOADER", loader, 1);
+    setenv("WINELOADERNOEXEC", "1", 1);
+    setenv("WINEPREFIX", p, 1);
+    setenv("HOME", t, 1);
+    setenv("TMPDIR", t, 1);
+    setenv("WINEDEBUG", "err+all,fixme-all", 1);
+    setenv("WINEDLLOVERRIDES", "winemenubuilder.exe=d;wineandroid.drv=d", 1);
+    posix_spawn_file_actions_init(&files);
+    posix_spawn_file_actions_addopen(&files, 1, logf, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    posix_spawn_file_actions_adddup2(&files, 1, 2);
+    err = posix_spawn(&pid, loader, &files, NULL, argv, environ);
+    posix_spawn_file_actions_destroy(&files);
+    if (err) __android_log_print(ANDROID_LOG_INFO, TAG, "cannot run wineboot: %s", strerror(err));
+    else
+    {
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+        __android_log_print(ANDROID_LOG_INFO, TAG, "wineboot finished: 0x%x", status);
+    }
+    (*env)->ReleaseStringUTFChars(env, root, r);
+    (*env)->ReleaseStringUTFChars(env, prefix, p);
+    (*env)->ReleaseStringUTFChars(env, tmp, t);
 }
 
 /* effects path: Wine's Vulkan/GL window is this surface instead of the screen (set before start) */
@@ -368,6 +439,15 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         p_button = dlsym(g_android, "wine_android_input_button");
         p_text = dlsym(g_android, "wine_android_input_text");
         p_scroll = dlsym(g_android, "wine_android_input_scroll");
+        if (dlsym(g_android, "wine_android_input_channel") && open_input_channel())
+        {
+            p_touch = send_touch;
+            p_button = send_button;
+            p_key = send_key;
+            p_text = send_text;
+            p_scroll = send_scroll;
+        }
+        else LOG("this Winedroid build only takes input in the app's own process: update Winedroid");
         if (set_surface) set_surface(g_game ? g_game : g_window, display_hz);
         else LOG("wine_android_set_surface not found");
     }
