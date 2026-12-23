@@ -267,9 +267,9 @@ private class ContainerEditorStateV2(
 
     var startup by mutableIntStateOf(editing?.startupSelection?.toInt() ?: Container.STARTUP_SELECTION_ESSENTIAL.toInt())
     var openGlDefaultInitialized by mutableStateOf((editing?.getExtra("openGlDefaultInitialized", "0") ?: "0") == "1")
-    private val initialEnvVars = cleanContainerEnvironment(editing?.envVars ?: envPut(Container.DEFAULT_ENV_VARS, "DXVK_HUD", null)).let {
-        if (envValue(it, "FD_MESA_DEBUG").isNullOrBlank()) envPut(it, "FD_MESA_DEBUG", "hiprio,sysmem") else it
-    }
+    private val initialEnvVars = cleanContainerEnvironment(Container.userEnvVars(editing?.envVars))
+    var nativeScreen by mutableStateOf((editing?.getExtra("nativeScreen", "1") ?: "1") != "0")
+    var refreshRate by mutableStateOf(editing?.getExtra("refreshRate", "0") ?: "0")
     var envVars by mutableStateOf(
         OpenGLDriverDefaults.withoutAutomaticMesaOverride(
             initialEnvVars, editing?.getExtra("autoMesaGlVersionOverride", "0") == "1"
@@ -322,7 +322,7 @@ private class ContainerEditorStateV2(
     }
 
     fun fingerprint(): String = listOf(
-        name, screen, audio, audioOptions.toSortedMap(), builtinDecoder, softwareDecoding, hudMode, locale, soundFont,
+        name, screen, nativeScreen, refreshRate, audio, audioOptions.toSortedMap(), builtinDecoder, softwareDecoding, hudMode, locale, soundFont,
         fullscreen, desktopTheme, desktopBackground, wallpaperStamp, mouseWarp, drives,
         displayServer, renderer, rendererPresentMode, rendererDriver, filterMode, surfaceFormat, trueDisplayX,
         displayXPerformanceMode, displayXPresentAtRefreshRate, displayXPresentMode, displayXDynamicRange,
@@ -344,7 +344,7 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
     val scope = rememberCoroutineScope()
 
     var category by remember { mutableStateOf("General") }
-    val categories = listOf("General", "Video", "Compatibility", "Input", "Storage", "Environment", "Advanced")
+    val categories = listOf("General", "Video", "Environment")
     val landscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
     var revision by remember { mutableIntStateOf(0) }
     var installing by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -461,6 +461,8 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
         container.setName(state.name.trim().ifBlank { container.name })
         container.setScreenSize(normalizeResolution(state.screen))
         container.setEnvVars(cleanContainerEnvironment(state.envVars))
+        container.putExtra("nativeScreen", if (state.nativeScreen) "1" else "0")
+        container.putExtra("refreshRate", state.refreshRate)
         container.setDrives(state.drives)
         container.setCPUList(state.cpu64.indices.filter { state.cpu64[it] }.joinToString(","))
         container.setCPUListWoW64(state.cpu32.indices.filter { state.cpu32[it] }.joinToString(","))
@@ -566,6 +568,8 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
                 put("midiSoundFont", state.soundFont)
                 put("lc_all", state.locale)
                 put("extraData", JSONObject(state.audioOptions.toMap()).put("freedrenoVersion", state.freedrenoVersion)
+                    .put("nativeScreen", if (state.nativeScreen) "1" else "0")
+                    .put("refreshRate", state.refreshRate)
                     .put("builtinDecoder", state.builtinDecoder)
                     .put("softwareDecoding", if (state.softwareDecoding) "1" else "0")
                     .put("hudMode", state.hudMode.toString())
@@ -759,64 +763,13 @@ private fun ContainerCategoryV2(
                 SettingText(uiStr(R.string.name), s.name) { s.name = it }
             }
             SettingsCard {
-                AudioDriverOptions(
-                    s.audio,
-                    audioEntries,
-                    value = { s.audioOptions[it].orEmpty() },
-                    onDriverChanged = { s.audio = it },
-                    onOptionsConfirmed = { s.audioOptions.putAll(it) }
-                )
-                SettingsDivider()
-                val hudEntries = listOf("Off", "Classic", "Modern")
-                SettingChoice(uiStr(R.string.ui_winlator_hud), hudEntries.getOrElse(s.hudMode) { "Off" }, hudEntries) {
-                    s.hudMode = hudEntries.indexOf(it).coerceAtLeast(0)
-                }
-            }
-            SettingsCard {
                 SettingToggle(uiStr(R.string.ui_dxvk_hud), !envValue(s.envVars, "DXVK_HUD").isNullOrBlank()) {
                     s.setEnvironment(envPut(s.envVars, "DXVK_HUD", if (it) "fps,devinfo,gpuload,version" else null))
                 }
-            }
-            SettingsCard {
+                SettingsDivider()
                 SettingChoice(uiStr(R.string.ui_locale_lc_all), localeDisplayValue(s.locale), localeEntries) {
                     s.locale = normalizeLocaleValue(it)
                 }
-                SettingsDivider()
-                SettingChoice(uiStr(R.string.midi_sound_font), s.soundFont.ifBlank { "Disabled" }, soundFonts) {
-                    s.soundFont = if (it == "Disabled") "" else it
-                }
-                SettingsDivider()
-                SettingToggle(uiStr(R.string.ui_fullscreen_stretched), s.fullscreen) { s.fullscreen = it }
-            }
-            SettingsCard {
-                SettingChoice(uiStr(R.string.ui_desktop_theme), s.desktopTheme, listOf("Dark", "Light")) { s.desktopTheme = it }
-                SettingsDivider()
-                SettingChoice(uiStr(R.string.ui_desktop_background), s.desktopBackground, listOf("Image", "Solid Color")) { s.desktopBackground = it }
-                if (s.desktopBackground == "Image") {
-                    SettingsDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                uiStr(R.string.ui_wallpaper_image),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                if (s.wallpaperStamp > 0L) uiStr(R.string.ui_custom_image) else uiStr(R.string.ui_default_wallpaper),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                        TextButton(onClick = { wallpaperPicker.launch("image/*") }) {
-                            Text(if (s.wallpaperStamp > 0L) uiStr(R.string.ui_change) else uiStr(R.string.ui_choose))
-                        }
-                    }
-                }
-                SettingsDivider()
-                SettingChoice(uiStr(R.string.mouse_warp_override), s.mouseWarp, listOf("disable", "enable", "force")) { s.mouseWarp = it }
             }
         }
 
@@ -825,158 +778,29 @@ private fun ContainerCategoryV2(
                 var customScreenSelected by remember {
                     mutableStateOf(screenEntries.none { normalizeResolution(it).equals(s.screen, true) })
                 }
-                val shownScreen = if (customScreenSelected) "Custom"
-                else screenEntries.firstOrNull { normalizeResolution(it).equals(s.screen, true) } ?: "Custom"
-                SettingChoice(uiStr(R.string.screen_size), shownScreen, screenEntries) {
-                    if (it.equals("Custom", true)) {
-                        customScreenSelected = true
-                    } else {
-                        customScreenSelected = false
-                        s.screen = normalizeResolution(it)
-                    }
+                val entries = listOf("Device native") + screenEntries
+                val shownScreen = when {
+                    s.nativeScreen -> "Device native"
+                    customScreenSelected -> "Custom"
+                    else -> screenEntries.firstOrNull { normalizeResolution(it).equals(s.screen, true) } ?: "Custom"
+                }
+                SettingChoice(uiStr(R.string.screen_size), shownScreen, entries) {
+                    s.nativeScreen = it == "Device native"
+                    customScreenSelected = it.equals("Custom", true)
+                    if (!s.nativeScreen && !customScreenSelected) s.screen = normalizeResolution(it)
                 }
                 if (shownScreen == "Custom") {
                     SettingsDivider()
                     SettingText(uiStr(R.string.ui_custom_resolution), s.screen) { s.screen = it }
                 }
                 SettingsDivider()
-                SettingChoice(uiStr(R.string.ui_display_server), s.displayServer,
-                    listOf("X11", "X++")) { s.displayServer = it }
-                SettingsDivider()
-                SettingChoice(uiStr(R.string.ui_renderer), s.renderer, listOf("Vulkan", "EGL", "DisplayX")) {
-                    s.renderer = it
-                    s.surfaceFormat = if (it == "DisplayX") "rgba8" else "bgra8"
-                    if (it == "EGL" && s.filterMode > 1) s.filterMode = 0
+                val rates = remember { supportedRefreshRates(context) }
+                SettingChoice("Refresh rate", if (s.refreshRate == "0") "Auto" else "${s.refreshRate} Hz",
+                    listOf("Auto") + rates.map { "$it Hz" }) {
+                    s.refreshRate = if (it == "Auto") "0" else it.removeSuffix(" Hz")
                 }
                 SettingsDivider()
-                SettingChoice(
-                    uiStr(R.string.ui_surface_format),
-                    if (s.surfaceFormat == "bgra8") "BGRA" else "RGBA",
-                    listOf("RGBA", "BGRA")
-                ) { s.surfaceFormat = if (it == "BGRA") "bgra8" else "rgba8" }
-                if (s.renderer == "DisplayX") {
-                    SettingsDivider()
-                    SettingChoice(uiStr(R.string.ui_displayx_backend), if (s.trueDisplayX) "DisplayX+" else "X11", listOf("X11", "DisplayX+")) {
-                        s.trueDisplayX = it == "DisplayX+"
-                    }
-                    SettingsDivider()
-                    SettingToggle(uiStr(R.string.ui_performance_mode), s.displayXPerformanceMode) {
-                        s.displayXPerformanceMode = it
-                    }
-                    SettingsDivider()
-                    SettingToggle(uiStr(R.string.ui_present_at_refresh_rate), s.displayXPresentAtRefreshRate) {
-                        s.displayXPresentAtRefreshRate = it
-                    }
-                    SettingsDivider()
-                    SettingChoice(uiStr(R.string.ui_present_mode), s.displayXPresentMode, listOf("auto", "mailbox", "fifo")) {
-                        s.displayXPresentMode = it
-                    }
-                    if (s.trueDisplayX) {
-                        SettingsDivider()
-                        SettingChoice(uiStr(R.string.ui_dynamic_range), s.displayXDynamicRange.uppercase(), listOf("SDR", "HDR")) {
-                            s.displayXDynamicRange = it.lowercase()
-                        }
-                    }
-                } else {
-                    if (s.renderer != "EGL") {
-                        SettingsDivider()
-                        SettingChoice(uiStr(R.string.ui_present_mode), s.rendererPresentMode, listOf("fifo", "mailbox")) {
-                            s.rendererPresentMode = it
-                        }
-                        catalog?.let { c ->
-                            SettingsDivider()
-                            SettingMappedChoice(uiStr(R.string.ui_renderer_driver), s.rendererDriver, c.rendererDrivers) {
-                                s.rendererDriver = it
-                            }
-                        }
-                    }
-                    SettingsDivider()
-                    val filters = if (s.renderer == "EGL") listOf("Bilinear", "Nearest neighbor")
-                    else listOf(
-                        "Bilinear",
-                        "Nearest neighbor",
-                        "Snapdragon Super Resolution",
-                        "AMD FidelityFX Super Resolution",
-                        "Lanczos 2 (16-tap)",
-                        "Color Boost"
-                    )
-                    SettingChoice(uiStr(R.string.ui_texture_filter), filters.getOrElse(s.filterMode) { filters.first() }, filters) {
-                        s.filterMode = filters.indexOf(it).coerceAtLeast(0)
-                    }
-                }
-            }
-            if (s.renderer == "Vulkan") {
-                FrameGenerationSettings(
-                    engine = s.frameGenEngine,
-                    onEngineChanged = { s.frameGenEngine = it },
-                    enabled = s.frameGenEnabled,
-                    multiplier = s.frameGenMultiplier,
-                    targetRate = s.frameGenTargetRate,
-                    flowScale = s.frameGenFlowScale,
-                    onEnabledChanged = { s.frameGenEnabled = it },
-                    onMultiplierChanged = { s.frameGenMultiplier = it },
-                    onTargetRateChanged = { s.frameGenTargetRate = it },
-                    onFlowScaleChanged = { s.frameGenFlowScale = it },
-                )
-            }
-            SettingsCard {
-                SettingChoice(
-                    uiStr(R.string.graphics_driver),
-                    graphicsEntries.firstOrNull { StringUtils.parseIdentifier(it).equals(s.graphicsDriver, true) } ?: s.graphicsDriver,
-                    graphicsEntries
-                ) { s.selectGraphicsDriver(StringUtils.parseIdentifier(it)) }
-                if (s.graphicsDriver.equals("freedreno", true)) {
-                    SettingsDivider()
-                    SettingMappedChoice("Freedreno OpenGL", s.freedrenoVersion,
-                        com.winlator.cmod.contents.OpenGLDriverManager(context).versionLabels(s.freedrenoVersion)) { s.freedrenoVersion = it }
-                }
-                catalog?.let { c ->
-                    SettingsDivider()
-                    SettingDriverChoice(uiStr(R.string.ui_driver_version), s.driverVersion, c.drivers, installing, installDriver) {
-                        s.driverVersion = it
-                        s.graphics("version", it)
-                    }
-                    SettingsDivider()
-                    ContainerVulkanExtensionsV2(context, s.driverVersion, s.blacklistedExtensions) {
-                        s.graphics("blacklistedExtensions", it)
-                    }
-                    SettingsDivider()
-                }
-                SettingChoice(uiStr(R.string.graphics_driver_vulkan_version), s.vulkanVersion, listOf("1.1", "1.2", "1.3")) {
-                    s.vulkanVersion = it; s.graphics("vulkanVersion", it)
-                }
-                SettingsDivider()
-                SettingChoice(uiStr(R.string.gpu_name), s.gpuName, gpuNames) { s.gpuName = it; s.graphics("gpuName", it) }
-                SettingsDivider()
-                SettingChoice(uiStr(R.string.max_device_memory), s.maxMemory, listOf("0", "512", "1024", "2048", "4096", "8192", "12288", "16384")) {
-                    s.maxMemory = it; s.graphics("maxDeviceMemory", it)
-                }
-                SettingsDivider()
-                SettingChoice(uiStr(R.string.ui_driver_present_mode), s.driverPresentMode, listOf("mailbox", "fifo", "immediate", "relaxed")) {
-                    s.driverPresentMode = it; s.graphics("presentMode", it)
-                }
-                SettingsDivider()
-                SettingToggle(uiStr(R.string.ui_sync_frame), s.syncFrame) { s.syncFrame = it; s.graphics("syncFrame", if (it) "1" else "0") }
-                SettingsDivider()
-                SettingToggle(uiStr(R.string.ui_disable_present_wait), s.disablePresentWait) {
-                    s.disablePresentWait = it; s.graphics("disablePresentWait", if (it) "1" else "0")
-                }
-                SettingsDivider()
-                SettingChoice(uiStr(R.string.ui_resource_type), s.resourceType, listOf("auto", "dmabuf", "ahb", "opaque")) {
-                    s.resourceType = it; s.graphics("resourceType", it)
-                }
-                SettingsDivider()
-                SettingChoice(uiStr(R.string.ui_bcn_emulation), s.bcn, listOf("none", "partial", "full", "auto")) {
-                    s.bcn = it; s.graphics("bcnEmulation", it)
-                }
-                SettingsDivider()
-                SettingChoice(uiStr(R.string.ui_bcn_emulation_type), s.bcnType, listOf("software", "compute")) {
-                    s.bcnType = it; s.graphics("bcnEmulationType", it)
-                }
-                SettingsDivider()
-                SettingToggle(uiStr(R.string.ui_bcn_emulation_cache), s.bcnCache) {
-                    s.bcnCache = it; s.graphics("bcnEmulationCache", if (it) "1" else "0")
-                }
+                SettingToggle(uiStr(R.string.ui_fullscreen_stretched), s.fullscreen) { s.fullscreen = it }
             }
         }
 
@@ -1190,6 +1014,15 @@ private fun loadContainerGpuNamesV2(context: Context): List<String> {
         }
     }
     return result.toList()
+}
+
+private fun supportedRefreshRates(context: Context): List<Int> {
+    val display = (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
+        .getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: return emptyList()
+    val now = display.mode
+    return display.supportedModes
+        .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+        .map { Math.round(it.refreshRate) }.distinct().sorted()
 }
 
 private fun loadContainerSoundFontsV2(context: Context): List<String> {

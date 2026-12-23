@@ -144,7 +144,7 @@ public class GameDetailFragment extends Fragment {
     private void runContainer() {
         Activity activity = requireActivity();
         if (!XrActivity.isEnabled(requireContext())) {
-            org.projectyouri.winehost.Launch.desktop(activity);
+            org.projectyouri.winehost.Launch.desktop(activity, shortcut.container);
         } else {
             XrActivity.openIntent(activity, shortcut.container.id, null);
         }

@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.content.Intent;
 import android.widget.Toast;
 
+import com.winlator.cmod.container.Container;
+import com.winlator.cmod.container.ContainerManager;
+
 import java.io.File;
 
 /** Starts a Windows program (or the desktop) on Winedroid. */
@@ -56,6 +59,12 @@ public final class Launch {
     public static void run(Activity a, String exe, String args, int controlsProfile) { run(a, exe, args, controlsProfile, null, null); }
 
     public static void run(Activity a, String exe, String args, int controlsProfile, String name, String path) {
+        run(a, exe, args, controlsProfile, name, path, null, null);
+    }
+
+    /** {@code c}: the container whose settings apply (may be null); {@code extraEnv}: the shortcut's own variables. */
+    public static void run(Activity a, String exe, String args, int controlsProfile, String name, String path,
+                           Container c, String extraEnv) {
         if (!ready(a)) {
             Toast.makeText(a, "Winedroid is not installed yet. Open Components to install it.", Toast.LENGTH_LONG).show();
             return;
@@ -64,9 +73,21 @@ public final class Launch {
         new File(Logs.tmp(a), "window-shown").delete();
         Logs.write(new File(Logs.tmp(a), "launched"), exe);
         Prefs p = new Prefs(a);
+        StringBuilder env = new StringBuilder(p.envBlock());
+        String screen = "";
+        int hz = 0, fit = p.fit();
+        if (c != null) {
+            if (!c.getLC_ALL().isEmpty()) env.append("\nLC_ALL=").append(c.getLC_ALL());
+            appendEnv(env, c.getEnvVars());
+            if ("0".equals(c.getExtra("nativeScreen", "1"))) screen = c.getScreenSize();
+            try { hz = Integer.parseInt(c.getExtra("refreshRate", "0")); } catch (NumberFormatException ignored) { }
+            if (c.isFullscreenStretched()) fit = 2;
+        }
+        appendEnv(env, extraEnv);
         a.startActivity(new Intent(a, WineActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("controls_profile", controlsProfile).putExtra("shortcut_name", name).putExtra("shortcut_path", path).putExtra("exe", exe).putExtra("args", args == null ? "" : args)
-                .putExtra("env", p.envBlock()).putExtra("scale", p.scale()).putExtra("fit", p.fit())
+                .putExtra("env", env.toString()).putExtra("scale", p.scale()).putExtra("fit", fit)
+                .putExtra("screen", screen).putExtra("hz", hz)
                 .putExtra("orientation", p.orientation()).putExtra("fps", p.fps()).putExtra("bubble", p.bubble()));
     }
 
@@ -78,5 +99,17 @@ public final class Launch {
         try { String s = Drivers.installed(files); return s == null || s.trim().isEmpty() ? null : s.trim(); } catch (Exception e) { return null; }
     }
 
-    public static void desktop(Activity a) { run(a, "explorer", "/desktop=shell,AUTO"); }
+    public static void desktop(Activity a) { desktop(a, (Container) null); }
+
+    public static void desktop(Activity a, Container c) {
+        run(a, "explorer", "/desktop=shell,AUTO", -1, null, null, c, null);
+    }
+
+    public static void desktop(Activity a, int containerId) { desktop(a, new ContainerManager(a).getContainerById(containerId)); }
+
+    private static void appendEnv(StringBuilder env, String vars) {
+        if (vars == null) return;
+        String user = Container.userEnvVars(vars);
+        if (!user.isEmpty()) env.append('\n').append(user.replace(' ', '\n'));
+    }
 }

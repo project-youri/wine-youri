@@ -173,7 +173,8 @@ Java_org_projectyouri_winehost_Native_setGameSurface(JNIEnv *env, jclass cls, jo
 
 JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject surface, jstring root,
-                                            jstring prefix, jstring tmp, jstring exe, jint hz, jstring envs, jint scale)
+                                            jstring prefix, jstring tmp, jstring exe, jint hz, jstring envs, jint scale,
+                                            jint screen_w, jint screen_h)
 {
     const char *r = (*env)->GetStringUTFChars(env, root, NULL);
     const char *p = (*env)->GetStringUTFChars(env, prefix, NULL);
@@ -193,6 +194,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
         int sc = scale < 25 ? 25 : scale > 100 ? 100 : scale;
         int fw = (ANativeWindow_getWidth(g_window) * sc / 100) & ~1, fh = (ANativeWindow_getHeight(g_window) * sc / 100) & ~1;
         char fbenv[96];
+        if (screen_w > 0 && screen_h > 0) { fw = screen_w & ~1; fh = screen_h & ~1; }   /* the container's screen size */
         if (fw < 320) fw = 320;
         if (fh < 240) fh = 240;
         if (comp_start(g_window, fw, fh, fbenv, sizeof(fbenv)) == 0)

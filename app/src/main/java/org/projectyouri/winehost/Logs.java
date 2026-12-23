@@ -22,6 +22,34 @@ final class Logs {
         return d;
     }
 
+    /** Folder DXVK writes its log files to. */
+    static File dxvk(Context c) {
+        File d = new File(tmp(c), "dxvk");
+        d.mkdirs();
+        return d;
+    }
+
+    private static String dxvkDigest(Context c) {
+        StringBuilder out = new StringBuilder();
+        File[] files = dxvk(c).listFiles();
+        if (files == null || files.length == 0) return "(no DXVK log files)\n";
+        for (File f : files) {
+            try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+                byte[] b = new byte[(int) Math.min(4000, r.length())];
+                r.readFully(b);   // the start: device, swap chain and mode messages
+                out.append("== ").append(f.getName()).append(" ==\n").append(new String(b));
+                if (r.length() > 8000) r.seek(r.length() - 4000);
+                if (r.length() > b.length) {
+                    byte[] end = new byte[(int) (r.length() - r.getFilePointer())];
+                    r.readFully(end);
+                    out.append("\n[...]\n").append(new String(end));
+                }
+                out.append('\n');
+            } catch (Throwable ignored) { }
+        }
+        return out.toString();
+    }
+
     static String wine(Context c) { return wine(c, 6000); }
 
     private static String wine(Context c, int max) {
@@ -57,7 +85,8 @@ final class Logs {
 
     /** Runs logcat: call from a background thread. */
     static String all(Context c) {
-        StringBuilder sb = new StringBuilder("---- wine.log (start and end, repeats folded) ----\n").append(digest(c)).append("\n---- logcat ----\n");
+        StringBuilder sb = new StringBuilder("---- wine.log (start and end, repeats folded) ----\n").append(digest(c))
+                .append("\n---- DXVK ----\n").append(dxvkDigest(c)).append("\n---- logcat ----\n");
         try {
             String since = read(new File(tmp(c), "log-since"));
             Process p = new ProcessBuilder("logcat", "-d", since.isEmpty() ? "-t" : "-T", since.isEmpty() ? "150" : since,
@@ -73,6 +102,8 @@ final class Logs {
 
     static void clear(Context c) {
         write(new File(tmp(c), "wine.log"), "");
+        File[] old = dxvk(c).listFiles();
+        if (old != null) for (File f : old) f.delete();
         write(new File(tmp(c), "log-since"), new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(new Date()));
     }
 
