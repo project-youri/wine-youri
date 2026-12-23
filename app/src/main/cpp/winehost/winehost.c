@@ -401,6 +401,12 @@ Java_org_projectyouri_winehost_Native_displaySize(JNIEnv *env, jclass cls)
 
 /* 1 while Wine has a text caret (the soft keyboard is wanted), 0 when not, -1 when unknown */
 JNIEXPORT jint JNICALL
+Java_org_projectyouri_winehost_Native_cursor(JNIEnv *env, jclass cls)
+{
+    return g_comp ? comp_cursor() : 0;
+}
+
+JNIEXPORT jint JNICALL
 Java_org_projectyouri_winehost_Native_kbd(JNIEnv *env, jclass cls)
 {
     return g_comp ? comp_kbd() : -1;
