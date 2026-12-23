@@ -30,19 +30,21 @@ Device: itel S665L, Unisoc T606, Mali-G57 (v9), Android 12, 1620x720.
   WFG is the engine to try; LSFG probably needs more than the system driver offers.
 - Settings: render resolution slider (needed for upscaling to matter).
 - Task manager: New Task.
-- Shortcut arguments and refresh rate forwarded to Wine (commit 9c13ba9, build green).
+- Shortcut arguments and refresh rate forwarded to Wine.
+- Container screen size ("Device native" by default), refresh rate (switches the phone's display
+  mode, Wine's mode and `DXVK_FRAME_RATE`), locale and variables now reach Winedroid. The old
+  default variables are not passed on. Container and game settings show only what has an effect.
+- Grey desktop: fixed in youri-winedroid (the desktop window stays at the bottom of the stacking
+  order). Needs Winedroid build 33 or later: reinstall Winedroid in the app.
+- DXVK log files (`files/tmp/dxvk`) are part of the run log, to diagnose the items below.
+- youri-winedroid now builds and releases on every push to main (documents excepted).
 
-## Open problems (from the owner's last test)
+## Open problems
 1. Rendering is badly broken in game (shaders, colors; e.g. black models). Cause unknown;
    the experimental PanVK on v9 is a suspect, not proven.
 2. A Unity game stops with "Couldn't switch to requested monitor resolution 1620x720"
-   (DX11, fullscreen). Start at display mode handling in wineandroid and the `WINEANDROID_DISPLAY`
-   setup in `winehost.c`.
-3. Container desktop: the taskbar shows for a split second, then grey covers the whole screen.
-   Surface z-order in `sc_compositor.c` is worth checking; not investigated yet.
-4. Container/shortcut settings need a clean-up: many entries do nothing on Winedroid (env vars
-   such as `FD_MESA_DEBUG`, `VKD3D_SHADER_MODEL`, `WRAPPER_MAX_IMAGE_COUNT`, sharpness effect,
-   codecs and similar). Screen size and refresh rate must really apply to Wine and Vulkan.
+   (DX11, fullscreen). Win32u logged no failed mode change; get the DXVK log. Possible
+   workaround to try: the argument `-screen-fullscreen 0`.
 
 ## Other known issues
 - A process hang: `RtlpWaitForCriticalSection ... wait timed out` in the Unity game.
