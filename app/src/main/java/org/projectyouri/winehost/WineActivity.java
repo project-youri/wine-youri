@@ -273,15 +273,31 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         if (shapeMatches(h)) begin(h);
     }
 
+    private boolean booting, booted;
+
     private void begin(SurfaceHolder h) {
-        if (started) return;
-        started = true;
+        if (started || booting) return;
         String abi = Installer.abi();
         File root = new File(getFilesDir(), "winedroid-" + abi + "/" + abi);
         File prefix = new File(getFilesDir(), "prefix");
         File tmp = new File(getFilesDir(), "tmp");
         Dev.matchPrefix(getFilesDir(), root, prefix);
         prefix.mkdirs(); tmp.mkdirs();
+        // A new prefix is created first: DXVK and the Windows components are copied into it, so it has to exist
+        if (!booted && !new File(prefix, "drive_c/windows/system32/kernel32.dll").isFile()) {
+            booting = true;
+            android.widget.Toast.makeText(this, "Setting up Windows for the first time...", android.widget.Toast.LENGTH_LONG).show();
+            new Thread(() -> {
+                Native.initPrefix(root.getPath(), prefix.getPath(), tmp.getPath());
+                runOnUiThread(() -> {
+                    booting = false;
+                    booted = true;
+                    if (!isFinishing() && h.getSurface().isValid()) begin(h);
+                });
+            }, "wineboot").start();
+            return;
+        }
+        started = true;
         String exe = getIntent().getStringExtra("exe");
         if (exe == null || exe.isEmpty()) exe = "notepad";
         String args = getIntent().getStringExtra("args");
