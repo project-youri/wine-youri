@@ -59,12 +59,12 @@ public final class Launch {
     public static void run(Activity a, String exe, String args, int controlsProfile) { run(a, exe, args, controlsProfile, null, null); }
 
     public static void run(Activity a, String exe, String args, int controlsProfile, String name, String path) {
-        run(a, exe, args, controlsProfile, name, path, null, null);
+        run(a, exe, args, controlsProfile, name, path, null, null, "");
     }
 
     /** {@code c}: the container whose settings apply (may be null); {@code extraEnv}: the shortcut's own variables. */
     public static void run(Activity a, String exe, String args, int controlsProfile, String name, String path,
-                           Container c, String extraEnv) {
+                           Container c, String extraEnv, String stretched) {
         if (!ready(a)) {
             Toast.makeText(a, "Winedroid is not installed yet. Open Components to install it.", Toast.LENGTH_LONG).show();
             return;
@@ -81,8 +81,9 @@ public final class Launch {
             appendEnv(env, c.getEnvVars());
             if ("0".equals(c.getExtra("nativeScreen", "1"))) screen = c.getScreenSize();
             try { hz = Integer.parseInt(c.getExtra("refreshRate", "0")); } catch (NumberFormatException ignored) { }
-            if (c.isFullscreenStretched()) fit = 2;
         }
+        // the shortcut's own switch wins over the container's
+        if ("1".equals(stretched) || (stretched.isEmpty() && c != null && c.isFullscreenStretched())) fit = 2;
         appendEnv(env, extraEnv);
         a.startActivity(new Intent(a, WineActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("controls_profile", controlsProfile).putExtra("shortcut_name", name).putExtra("shortcut_path", path).putExtra("exe", exe).putExtra("args", args == null ? "" : args)
@@ -102,7 +103,7 @@ public final class Launch {
     public static void desktop(Activity a) { desktop(a, (Container) null); }
 
     public static void desktop(Activity a, Container c) {
-        run(a, "explorer", "/desktop=shell,AUTO", -1, null, null, c, null);
+        run(a, "explorer", "/desktop=shell,AUTO", -1, null, null, c, null, "");
     }
 
     public static void desktop(Activity a, int containerId) { desktop(a, new ContainerManager(a).getContainerById(containerId)); }
