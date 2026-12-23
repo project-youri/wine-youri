@@ -555,6 +555,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
     val categories = listOf(
         ShortcutCategoryItemV2("General", Icons.Outlined.Settings),
         ShortcutCategoryItemV2("Video", Icons.Outlined.Monitor),
+        ShortcutCategoryItemV2("Compatibility", Icons.Outlined.Tune),
         ShortcutCategoryItemV2("Input", Icons.Outlined.Gamepad),
         ShortcutCategoryItemV2("Environment", Icons.Outlined.Terminal),
         ShortcutCategoryItemV2("Advanced", Icons.Outlined.Terminal)
@@ -1009,7 +1010,7 @@ private fun ShortcutCategoryV2(
         }
 
         "Video" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Screen size and refresh rate belong to the container; here are the effects of this game.
+            // Screen size and refresh rate belong to the container.
             SettingsCard {
                 val filters = listOf("Bilinear", "Nearest neighbor", "Snapdragon Super Resolution", "AMD FidelityFX Super Resolution", "Lanczos 2 (16-tap)", "Color Boost")
                 SettingChoice(uiStr(R.string.ui_texture_filter), filters.getOrElse(s.filterMode) { filters.first() }, filters) {
@@ -1046,6 +1047,59 @@ private fun ShortcutCategoryV2(
                     },
                 )
             }
+            SettingsCard {
+                ShortcutVulkanExtensionsV2(context, s.driverVersion, s.blacklistedExtensions) {
+                    s.blacklistedExtensions = it; s.graphics("blacklistedExtensions", it)
+                }
+                SettingsDivider()
+                SettingChoice(uiStr(R.string.graphics_driver_vulkan_version), s.vulkanVersion, listOf("1.1", "1.2", "1.3")) { s.vulkanVersion = it; s.graphics("vulkanVersion", it) }
+                SettingsDivider()
+                SettingChoice(uiStr(R.string.gpu_name), s.gpuName, gpuNames) { s.gpuName = it; s.graphics("gpuName", it) }
+                SettingsDivider()
+                SettingChoice(uiStr(R.string.max_device_memory), s.maxMemory, listOf("0", "512", "1024", "2048", "4096", "8192")) {
+                    s.maxMemory = it; s.graphics("maxDeviceMemory", it)
+                }
+                SettingsDivider()
+                SettingToggle(uiStr(R.string.ui_disable_present_wait), s.disablePresentWait) { s.disablePresentWait = it; s.graphics("disablePresentWait", if (it) "1" else "0") }
+                SettingsDivider()
+                SettingChoice(uiStr(R.string.ui_resource_type), s.resourceType, listOf("auto", "dmabuf", "ahb", "opaque")) { s.resourceType = it; s.graphics("resourceType", it) }
+                SettingsDivider()
+                SettingChoice(uiStr(R.string.ui_bcn_emulation), s.bcn, listOf("none", "partial", "full", "auto")) { s.bcn = it; s.graphics("bcnEmulation", it) }
+                SettingsDivider()
+                SettingToggle(uiStr(R.string.ui_bcn_emulation_cache), s.bcnCache) { s.bcnCache = it; s.graphics("bcnEmulationCache", if (it) "1" else "0") }
+            }
+        }
+
+        "Compatibility" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SettingsCard {
+                catalog?.let { c ->
+                    SettingInstallChoice(uiStr(R.string.dxvk_version), s.dxvkVersion, c.dxvk, s.installing, "DXVK",
+                        { v -> installRuntime("DXVK", v) { installed -> s.selectDxvkVersion(installed) } }) { s.selectDxvkVersion(it) }
+                    SettingsDivider()
+                }
+                SettingText(uiStr(R.string.frame_rate), s.frameRate) { s.frameRate = it.filter(Char::isDigit).take(4); s.wrapperValue("framerate", s.frameRate.ifBlank { "0" }) }
+                SettingsDivider()
+                SettingToggle(uiStr(R.string.ui_max_frame_latency), s.maxFrameLatency) { s.maxFrameLatency = it; s.wrapperValue("maxFrameLatency", if (it) "1" else "0") }
+                val asyncMode = dxvkAsyncMode(s.dxvkVersion)
+                if (asyncMode != DxvkAsyncMode.NONE) {
+                    SettingsDivider()
+                    SettingToggle(uiStr(R.string.ui_async), s.async) { s.async = it; s.wrapperValue("async", if (it) "1" else "0") }
+                }
+                if (asyncMode == DxvkAsyncMode.GPL_ASYNC) {
+                    SettingsDivider()
+                    SettingToggle(uiStr(R.string.ui_async_cache), s.asyncCache) { s.asyncCache = it; s.wrapperValue("asyncCache", if (it) "1" else "0") }
+                }
+            }
+            SettingsCard {
+                catalog?.let { c ->
+                    SettingInstallChoice(uiStr(R.string.fexcore_version), s.fexVersion, c.fex, s.installing, "FEXCore",
+                        { v -> installRuntime("FEXCore", v) { installed -> s.fexVersion = installed; s.extra("fexcoreVersion", installed) } }) {
+                        s.fexVersion = it; s.extra("fexcoreVersion", it)
+                    }
+                    SettingsDivider()
+                }
+                SettingMappedChoice(uiStr(R.string.fexcore_preset), s.fexPreset, fexPresets) { s.fexPreset = it; s.extra("fexcorePreset", it) }
+            }
         }
 
         "Input" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1077,8 +1131,21 @@ private fun ShortcutCategoryV2(
         }
 
         else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SettingsCard {
+                CpuSelectorRow(uiStr(R.string.processor_affinity), s.cpu) { index, checked -> s.cpu[index] = checked; s.saveCpu() }
+            }
             ExecArgumentsEditorV2(s.execArgs) {
                 s.execArgs = it; s.extra("execArgs", it.ifBlank { null })
+            }
+            SettingsCard {
+                shortcutComponentRowsV2.forEachIndexed { index, (key, label) ->
+                    val entries = listOf("Builtin (Wine)", "Native (Windows)")
+                    val selected = entries[(s.components[key] ?: 0).coerceIn(0, 1)]
+                    SettingChoice(label, selected, entries) {
+                        s.components[key] = entries.indexOf(it).coerceAtLeast(0); s.saveComponents()
+                    }
+                    if (index != shortcutComponentRowsV2.lastIndex) SettingsDivider()
+                }
             }
         }
     }

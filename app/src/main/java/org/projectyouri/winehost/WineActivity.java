@@ -356,6 +356,17 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                 + ", applied " + Installer.dxvkApplied(getFilesDir())
                 + ", zink " + (zink == null ? "NOT FOUND in components/zink" : zink.getPath());
 
+        // the container's and the game's compatibility settings: driver options, versions, components, drives
+        Compat compat = Compat.of(this, getIntent().getIntExtra("compat_container", 0), getIntent().getStringExtra("shortcut_path"));
+        if (compat != null) {
+            env += compat.env(env);
+            String dlls = compat.apply(getFilesDir(), root, prefix);
+            if (!dlls.isEmpty()) {
+                if (env.contains("WINEDLLOVERRIDES=")) env = env.replaceAll("(?m)^WINEDLLOVERRIDES=(.*)$", "WINEDLLOVERRIDES=$1;" + java.util.regex.Matcher.quoteReplacement(dlls));
+                else env += "\nWINEDLLOVERRIDES=winemenubuilder.exe=d;" + dlls;
+            }
+        }
+
         float refreshRate = getWindowManager().getDefaultDisplay().getRefreshRate();
         int hz = refreshRate > 1f ? Math.round(refreshRate) : 60;
         int wantHz = getIntent().getIntExtra("hz", 0);

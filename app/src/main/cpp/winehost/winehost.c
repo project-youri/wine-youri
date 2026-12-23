@@ -1,5 +1,7 @@
+#define _GNU_SOURCE
 /* Minimal host for Winedroid: runs Wine's unix loader inside this process and hands it the Surface.
  * See android/HOST_API.md in youri-winedroid. */
+#include <sched.h>
 #include <jni.h>
 #include <spawn.h>
 #include <stdint.h>
@@ -64,8 +66,26 @@ static const char *dl_why(const char *path)
     return msg;
 }
 
+/* Processor affinity from the settings ("0,1,6"): Wine's threads and processes started from here inherit it. */
+static void set_affinity(void)
+{
+    const char *s = getenv("WINEHOST_CPUS");
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    while (s && *s)
+    {
+        char *end;
+        long cpu = strtol(s, &end, 10);
+        if (end == s) break;
+        if (cpu >= 0 && cpu < CPU_SETSIZE) CPU_SET(cpu, &set);
+        s = *end == ',' ? end + 1 : end;
+    }
+    if (CPU_COUNT(&set) && sched_setaffinity(0, sizeof(set), &set)) LOG("cannot set processor affinity: %s", strerror(errno));
+}
+
 static void *wine_thread(void *arg)
 {
+    set_affinity();
     char path[640], loader[640];
     void *ntdll, *android;
     void (*wine_main)(int, char **);

@@ -89,6 +89,7 @@ public final class Launch {
                 .putExtra("controls_profile", controlsProfile).putExtra("shortcut_name", name).putExtra("shortcut_path", path).putExtra("exe", exe).putExtra("args", args == null ? "" : args)
                 .putExtra("env", env.toString()).putExtra("scale", p.scale()).putExtra("fit", fit)
                 .putExtra("screen", screen).putExtra("hz", hz)
+                .putExtra("compat_container", c == null ? 0 : c.id)
                 .putExtra("orientation", p.orientation()).putExtra("fps", p.fps()).putExtra("bubble", p.bubble()));
     }
 
