@@ -58,3 +58,7 @@ Device: itel S665L, Unisoc T606, Mali-G57 (v9), Android 12, 1620x720.
 ## Useful log lines
 `wrapper:` lines show the surface, swapchain, first presents and errors. Crash and log files
 go to the Downloads folder.
+
+## Windows component archives
+
+The archives are in `wincomponents/` and are not packed into the APK. `Compat.COMPONENTS_URL` downloads them from a pinned commit of this repository: keep that commit reachable (a tag or a merged branch) before deleting the branch, or move the URL.
