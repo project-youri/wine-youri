@@ -168,6 +168,47 @@ final class Compat {
         }
     }
 
+    /* The component archives are not in the app: they are downloaded the first time they are needed */
+    private static final String COMPONENTS_URL =
+            "https://raw.githubusercontent.com/project-youri/wine-youri/b8783378f401a296d41b69722183b1ecfad6e997/wincomponents/";
+
+    private static File archive(File files, String component) {
+        return new File(files, "components/wincomponents/" + component + ".tzst");
+    }
+
+    private String state(File root) {
+        return pick("wincomponents", container.getWinComponents()) + "\n" + new File(root, "bin/wine").lastModified();
+    }
+
+    /** Components that are about to be copied into the prefix and have not been downloaded yet. */
+    List<String> missing(File files, File root, File prefix) {
+        List<String> need = new ArrayList<>();
+        try {
+            File marker = new File(prefix, ".youri-components");
+            if (marker.isFile() && new String(java.nio.file.Files.readAllBytes(marker.toPath()), "UTF-8").equals(state(root)))
+                return need;
+            JSONObject dlls = new JSONObject(text(ctx.getAssets().open("wincomponents/wincomponents.json")));
+            for (String[] c : new KeyValueSet(pick("wincomponents", container.getWinComponents())))
+                if ("1".equals(c[1]) && dlls.has(c[0]) && !archive(files, c[0]).isFile()) need.add(c[0]);
+        } catch (Throwable t) { Log.w(TAG, "components: " + t); }
+        return need;
+    }
+
+    /** Blocks: call from a background thread. False when something could not be downloaded. */
+    static boolean download(File files, List<String> components) {
+        for (String c : components) {
+            try {
+                File part = Installer.fetch(files, COMPONENTS_URL + c + ".tzst"), to = archive(files, c);
+                to.getParentFile().mkdirs();
+                if (!part.renameTo(to)) throw new java.io.IOException("cannot save " + to);
+            } catch (Exception e) {
+                Log.w(TAG, "download " + c + ": " + e);
+                return false;
+            }
+        }
+        return true;
+    }
+
     private String components(File root, File prefix, File windows) throws Exception {
         String wanted = pick("wincomponents", container.getWinComponents());
         JSONObject dlls = new JSONObject(text(ctx.getAssets().open("wincomponents/wincomponents.json")));
@@ -182,7 +223,7 @@ final class Compat {
         }
 
         File marker = new File(prefix, ".youri-components");
-        String state = wanted + "\n" + new File(root, "bin/wine").lastModified();
+        String state = state(root);
         String before = marker.isFile() ? new String(java.nio.file.Files.readAllBytes(marker.toPath()), "UTF-8") : "";
         if (!before.equals(state)) {
             // switched off: Wine's own DLLs come back
@@ -197,7 +238,9 @@ final class Compat {
                 }
             }
             boolean ok = true;
-            for (String c : on) ok &= TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, ctx, "wincomponents/" + c + ".tzst", windows);
+            File files = ctx.getFilesDir();
+            for (String c : on) ok &= archive(files, c).isFile()
+                    && TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, archive(files, c), windows);
             if (ok) Logs.write(marker, state);
         }
 

@@ -275,6 +275,10 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
 
     private boolean booting, booted;
 
+    private void toast(String text) {
+        android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show();
+    }
+
     private void begin(SurfaceHolder h) {
         if (started || booting) return;
         String abi = Installer.abi();
@@ -283,19 +287,27 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         File tmp = new File(getFilesDir(), "tmp");
         Dev.matchPrefix(getFilesDir(), root, prefix);
         prefix.mkdirs(); tmp.mkdirs();
-        // A new prefix is created first: DXVK and the Windows components are copied into it, so it has to exist
-        if (!booted && !new File(prefix, "drive_c/windows/system32/kernel32.dll").isFile()) {
-            booting = true;
-            android.widget.Toast.makeText(this, "Setting up Windows for the first time...", android.widget.Toast.LENGTH_LONG).show();
-            new Thread(() -> {
-                Native.initPrefix(root.getPath(), prefix.getPath(), tmp.getPath());
-                runOnUiThread(() -> {
-                    booting = false;
-                    booted = true;
-                    if (!isFinishing() && h.getSurface().isValid()) begin(h);
-                });
-            }, "wineboot").start();
-            return;
+        // Done in the background before the start: a new prefix is created (DXVK and the Windows components are
+        // copied into it, so it has to exist) and missing components are downloaded
+        if (!booted) {
+            boolean fresh = !new File(prefix, "drive_c/windows/system32/kernel32.dll").isFile();
+            Compat early = Compat.of(this, getIntent().getIntExtra("compat_container", 0), getIntent().getStringExtra("shortcut_path"));
+            java.util.List<String> need = early == null ? new java.util.ArrayList<>() : early.missing(getFilesDir(), root, prefix);
+            if (fresh || !need.isEmpty()) {
+                booting = true;
+                toast(fresh ? "Setting up Windows for the first time..." : "Downloading Windows components...");
+                new Thread(() -> {
+                    if (fresh) Native.initPrefix(root.getPath(), prefix.getPath(), tmp.getPath());
+                    boolean got = Compat.download(getFilesDir(), need);
+                    runOnUiThread(() -> {
+                        booting = false;
+                        booted = true;
+                        if (!got) toast("Windows components were not downloaded. Check your connection.");
+                        if (!isFinishing() && h.getSurface().isValid()) begin(h);
+                    });
+                }, "prepare").start();
+                return;
+            }
         }
         started = true;
         String exe = getIntent().getStringExtra("exe");
