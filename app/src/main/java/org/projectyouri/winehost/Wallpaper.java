@@ -24,10 +24,6 @@ public final class Wallpaper {
         return new File(c.getFilesDir(), "wallpaper/desktop");
     }
 
-    public static boolean isSet(Context c) {
-        return file(c).isFile();
-    }
-
     /** Keeps the file as it is, so an animation stays animated. Returns false when it is not a picture. */
     public static boolean set(Context c, Uri uri) {
         File to = file(c), part = new File(to.getPath() + ".part");
@@ -43,22 +39,32 @@ public final class Wallpaper {
         }
     }
 
-    public static void remove(Context c) {
-        file(c).delete();
+    /** The container's choice: its picture, or a solid colour. */
+    private static boolean wanted(Context c, int containerId) {
+        com.winlator.cmod.container.Container container = containerId > 0
+                ? new com.winlator.cmod.container.ContainerManager(c).getContainerById(containerId) : null;
+        return container == null || !container.getDesktopTheme().contains(",COLOR,");
+    }
+
+    /** The picked file, else the picture saved by an older version, else the built-in one. */
+    private static ImageDecoder.Source source(Context c) {
+        if (file(c).isFile()) return ImageDecoder.createSource(file(c));
+        File saved = com.winlator.cmod.core.WineThemeManager.getUserWallpaperFile(c);
+        if (saved.isFile()) return ImageDecoder.createSource(saved);
+        return ImageDecoder.createSource(c.getResources(), com.winlator.cmod.R.drawable.wallpaper);
     }
 
     /** Call after Wine's screen has its size. */
-    void start(Context c) {
-        File f = file(c);
+    void start(Context c, int containerId) {
         long size = Native.displaySize();
-        if (thread != null || !f.isFile() || size == 0) return;
+        if (thread != null || size == 0 || !wanted(c, containerId)) return;
         int w = (int) (size >> 32), h = (int) size;
         thread = new HandlerThread("wallpaper");
         thread.start();
         Handler handler = new Handler(thread.getLooper());
         handler.post(() -> {
             try {
-                Drawable picture = ImageDecoder.decodeDrawable(ImageDecoder.createSource(f), (decoder, info, source) -> {
+                Drawable picture = ImageDecoder.decodeDrawable(source(c), (decoder, info, from) -> {
                     // cover the screen: scale by the larger ratio, the rest is cut off at the edges
                     float k = Math.max(w / (float) info.getSize().getWidth(), h / (float) info.getSize().getHeight());
                     decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
