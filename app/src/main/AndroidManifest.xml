@@ -81,6 +81,8 @@
                   android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation|locale|layoutDirection"
                   android:theme="@style/AppThemeFullscreen" />
 
+        <activity android:name="org.projectyouri.winehost.CrashActivity" android:exported="false" android:theme="@style/AppThemeFullscreen" />
+
         <activity android:name="com.winlator.cmod.youri.LaunchActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" />
 
         <activity

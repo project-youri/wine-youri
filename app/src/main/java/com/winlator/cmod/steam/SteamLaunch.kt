@@ -64,6 +64,11 @@ object SteamLaunch {
         try { return stageShortcut(context, container, id, info, exe, progress) }
         finally { com.winlator.cmod.core.ContainerSessionGate.edited(container.id) }
     }
+    /* Valve's client is not in the app: it is downloaded when Real Steam is first prepared */
+    private const val CLIENT_URL = "https://raw.githubusercontent.com/project-youri/wine-youri/" +
+        "5c5f9b41e2a326d5d6d07e6a9143ddfdb0c321ae/app/src/main/assets/ludashisteam/bionic/valve-steam-x86_64.tzst"
+    private const val CLIENT_SHA256 = "b827a4cedc5f27ac5aaf2ee742adf867bb327c2c7b1da4af34924ef12167ac01"
+
     private fun stageShortcut(context: Context, container: Container, id: Int, info: JSONObject, exe: String,
                               progress: ((String, Long, Long) -> Unit)?): File {
         check(SteamSettings.enabled(context)) { "Steam is disabled" }
@@ -92,8 +97,8 @@ object SteamLaunch {
         val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
         if (!stamp.isFile || stamp.readText() != version) {
             progress?.invoke("client", 0L, 0L)
-            check(TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context,
-                "ludashisteam/bionic/valve-steam-x86_64.tzst", steam)) { "Steam client extraction failed" }
+            val client = org.projectyouri.winehost.Remote.get(context, CLIENT_URL, CLIENT_SHA256)
+            check(TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, client, steam)) { "Steam client extraction failed" }
             for (name in listOf("steam.exe", "steamservice.exe", "steamservice.dll", "service_current_versions.vdf", "service_minimum_versions.vdf")) {
                 val dest = if (name == "steam.exe") File(steam, name) else File(steam, "bin/$name")
                 dest.parentFile?.mkdirs()

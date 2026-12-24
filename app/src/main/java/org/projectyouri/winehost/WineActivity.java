@@ -72,6 +72,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                     android.net.Uri u = c.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                     if (u != null) try (java.io.OutputStream os = c.getContentResolver().openOutputStream(u)) { os.write(report.getBytes()); }
                 }
+                CrashActivity.show(c, e.toString());
             } catch (Throwable ignored) { }
             if (old != null) old.uncaughtException(t, e);
         });
@@ -203,6 +204,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     @Override protected void onSidebarReady() {
         startLogcatFeed();
         startDxvkFeed();
+        CrashWatch.watchWineLog(getApplicationContext());
         addCursor();
         input.attach(getInputControlsView());
         getWinHandler().setBackend(new com.winlator.cmod.winhandler.WinHandler.Backend() {
