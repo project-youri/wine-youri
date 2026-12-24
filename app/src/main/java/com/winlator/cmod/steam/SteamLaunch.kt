@@ -97,8 +97,8 @@ object SteamLaunch {
         val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
         if (!stamp.isFile || stamp.readText() != version) {
             progress?.invoke("client", 0L, 0L)
-            val client = org.projectyouri.winehost.Remote.get(context, CLIENT_URL, CLIENT_SHA256)
-            check(TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, client, steam)) { "Steam client extraction failed" }
+            val valveArchive: File = org.projectyouri.winehost.Remote.download(context, CLIENT_URL, CLIENT_SHA256)
+            check(TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, valveArchive, steam)) { "Steam client extraction failed" }
             for (name in listOf("steam.exe", "steamservice.exe", "steamservice.dll", "service_current_versions.vdf", "service_minimum_versions.vdf")) {
                 val dest = if (name == "steam.exe") File(steam, name) else File(steam, "bin/$name")
                 dest.parentFile?.mkdirs()
