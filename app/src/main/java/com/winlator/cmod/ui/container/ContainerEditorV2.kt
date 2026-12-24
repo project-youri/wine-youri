@@ -745,6 +745,7 @@ private fun ContainerCategoryV2(
     val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             runCatching {
+                Wallpaper.set(context, uri)
                 val bitmap = ImageUtils.getBitmapFromUri(context, uri, 1280) ?: error(uiStr(R.string.ui_unable_to_decode_image))
                 val target = WineThemeManager.getUserWallpaperFile(context)
                 target.parentFile?.mkdirs()
@@ -772,10 +773,35 @@ private fun ContainerCategoryV2(
                     s.locale = normalizeLocaleValue(it)
                 }
             }
+            SettingsCard {
+                SettingChoice(uiStr(R.string.ui_desktop_background), s.desktopBackground, listOf("Image", "Solid Color")) { s.desktopBackground = it }
+                if (s.desktopBackground == "Image") {
+                    SettingsDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                uiStr(R.string.ui_wallpaper_image),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                if (s.wallpaperStamp > 0L) uiStr(R.string.ui_custom_image) else uiStr(R.string.ui_default_wallpaper),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        TextButton(onClick = { wallpaperPicker.launch("image/*") }) {
+                            Text(if (s.wallpaperStamp > 0L) uiStr(R.string.ui_change) else uiStr(R.string.ui_choose))
+                        }
+                    }
+                }
+            }
         }
 
         "Video" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            DesktopWallpaperCard()
             SettingsCard {
                 var customScreenSelected by remember {
                     mutableStateOf(screenEntries.none { normalizeResolution(it).equals(s.screen, true) })
@@ -989,32 +1015,4 @@ private fun containerDesktopThemeValueV2(theme: String, background: String, wall
         "$themeId,$backgroundId,#0277bd,$wallpaperStamp"
     else
         "$themeId,$backgroundId,#0277bd"
-}
-
-/** One picture for the Windows desktop of every container. */
-@Composable
-private fun DesktopWallpaperCard() {
-    val context = LocalContext.current
-    var set by remember { mutableStateOf(Wallpaper.isSet(context)) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            if (Wallpaper.set(context, uri)) set = true
-            else Toast.makeText(context, "This file is not a picture", Toast.LENGTH_SHORT).show()
-        }
-    }
-    SettingsCard {
-        androidx.compose.material3.Text(
-            "Desktop wallpaper: " + if (set) "custom (all containers)" else "none",
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.OutlinedButton(onClick = { picker.launch("image/*") }) {
-                androidx.compose.material3.Text("Choose image or GIF")
-            }
-            if (set) androidx.compose.material3.TextButton(onClick = {
-                Wallpaper.remove(context)
-                set = false
-            }) { androidx.compose.material3.Text("Remove") }
-        }
-    }
 }

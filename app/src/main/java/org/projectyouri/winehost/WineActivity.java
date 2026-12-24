@@ -477,7 +477,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                     screenW > 0 ? screenW : Math.max(320, (size.width() * percent / 100) & ~1),
                     screenH > 0 ? screenH : Math.max(240, (size.height() * percent / 100) & ~1));
             Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, scale, screenW, screenH);
-            if (args != null && args.startsWith("/desktop")) wallpaper.start(this);
+            if (args != null && args.startsWith("/desktop")) wallpaper.start(this, getIntent().getIntExtra("compat_container", 0));
             final String probeEnv = env;
             new Thread(() -> {
                 try {
