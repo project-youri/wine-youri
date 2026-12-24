@@ -12,13 +12,18 @@
 #include <errno.h>
 #include <poll.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/eventfd.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
 
 #include "compositor_priv.h"
+#include "sc_present.h"
+#include "youri_present.h"
 
 #define SLOG(...) __android_log_print(ANDROID_LOG_INFO, "sc_compositor", __VA_ARGS__)
 
@@ -52,17 +57,16 @@ static fn_st_on_complete ST_ONCOMPLETE;
 static fn_stats_fence STATS_FENCE;
 static fn_st_reparent ST_REPARENT;
 
-int sc_load(void)
+static int sc_ok;
+
+static void load_once(void)
 {
-    static int done, ok;
     void *lib;
 
-    if (done) return ok;
-    done = 1;
-    if (getenv("YOURI_GL")) { SLOG("YOURI_GL set: OpenGL path"); return 0; }
-    if (android_get_device_api_level() < 29) { SLOG("API < 29: OpenGL path"); return 0; }
+    if (getenv("YOURI_GL")) { SLOG("YOURI_GL set: OpenGL path"); return; }
+    if (android_get_device_api_level() < 29) { SLOG("API < 29: OpenGL path"); return; }
     lib = dlopen("libandroid.so", RTLD_NOW);
-    if (!lib) { SLOG("no libandroid.so: %s", dlerror()); return 0; }
+    if (!lib) { SLOG("no libandroid.so: %s", dlerror()); return; }
     SC_CREATE = (fn_sc_create)dlsym(lib, "ASurfaceControl_createFromWindow");
     SC_RELEASE = (fn_sc_release)dlsym(lib, "ASurfaceControl_release");
     ST_CREATE = (fn_st_create)dlsym(lib, "ASurfaceTransaction_create");
@@ -76,10 +80,17 @@ int sc_load(void)
     ST_ONCOMPLETE = (fn_st_on_complete)dlsym(lib, "ASurfaceTransaction_setOnComplete");
     STATS_FENCE = (fn_stats_fence)dlsym(lib, "ASurfaceTransactionStats_getPreviousReleaseFenceFd");
     ST_REPARENT = (fn_st_reparent)dlsym(lib, "ASurfaceTransaction_reparent");
-    ok = SC_CREATE && SC_RELEASE && ST_CREATE && ST_DELETE && ST_APPLY && ST_SETBUF && ST_SETZ && ST_SETVIS &&
+    sc_ok = SC_CREATE && SC_RELEASE && ST_CREATE && ST_DELETE && ST_APPLY && ST_SETBUF && ST_SETZ && ST_SETVIS &&
          ST_SETGEO && ST_SETTRANSP && ST_ONCOMPLETE && STATS_FENCE && ST_REPARENT;
-    SLOG(ok ? "SurfaceControl API found" : "SurfaceControl API missing: OpenGL path");
-    return ok;
+    SLOG(sc_ok ? "SurfaceControl API found" : "SurfaceControl API missing: OpenGL path");
+}
+
+int sc_load(void)
+{
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+
+    pthread_once(&once, load_once);
+    return sc_ok;
 }
 
 struct sbuf
@@ -390,6 +401,313 @@ static int scene(ANativeWindow *win, int surf_w, int surf_h, int *created_any, i
     return again;
 }
 
+/* Game pictures (youri_present.h): a Vulkan program in any Wine process sends us its finished hardware buffers. Each
+ * connection is a layer of its own above the Windows windows; its buffer goes on screen as it is, nothing is copied. */
+#define NPRESENT 8
+#define NUNACKED 8
+#define GAME_Z (1 << 30)
+
+struct player
+{
+    int used, sock;
+    void *sc;
+    uint32_t serial;                 /* changes whenever sc goes away: late callbacks see that */
+    uint32_t unacked[NUNACKED];      /* frames the sender still waits to get back */
+    uint32_t last;                   /* the frame on the layer, 0 none */
+    int bw, bh;                      /* size of its buffer */
+    struct youri_present_msg geo;
+    long long next_ns;               /* frame limit */
+};
+
+struct pdone { struct player *p; uint32_t serial, prev; void *sc; };
+
+static struct player players[NPRESENT];
+static pthread_mutex_t pmu = PTHREAD_MUTEX_INITIALIZER;   /* players, pwin */
+static ANativeWindow *pwin;
+
+/* Gives frame id back to the sender (once), with a release fence or -1. Takes the fence. pmu held. */
+static void give_back(struct player *p, uint32_t id, int fence)
+{
+    struct youri_present_ack ack = { YOURI_PRESENT_MAGIC, id };
+    struct iovec iov = { &ack, sizeof(ack) };
+    union { struct cmsghdr align; char buf[CMSG_SPACE(sizeof(int))]; } control;
+    struct msghdr hdr;
+    int i;
+
+    for (i = 0; i < NUNACKED; i++) if (id && p->unacked[i] == id) break;
+    if (i < NUNACKED)
+    {
+        p->unacked[i] = 0;
+        memset(&hdr, 0, sizeof(hdr));
+        hdr.msg_iov = &iov;
+        hdr.msg_iovlen = 1;
+        if (fence >= 0)
+        {
+            struct cmsghdr *c;
+            memset(&control, 0, sizeof(control));
+            hdr.msg_control = control.buf;
+            hdr.msg_controllen = sizeof(control.buf);
+            c = CMSG_FIRSTHDR(&hdr);
+            c->cmsg_level = SOL_SOCKET;
+            c->cmsg_type = SCM_RIGHTS;
+            c->cmsg_len = CMSG_LEN(sizeof(int));
+            memcpy(CMSG_DATA(c), &fence, sizeof(int));
+        }
+        if (sendmsg(p->sock, &hdr, MSG_NOSIGNAL | MSG_DONTWAIT) < 0) SLOG("cannot give a frame back: %s", strerror(errno));
+    }
+    if (fence >= 0) close(fence);
+}
+
+static void on_present_complete(void *ctx, void *stats)
+{
+    struct pdone *d = ctx;
+
+    pthread_mutex_lock(&pmu);
+    if (d->p->used && d->p->serial == d->serial && d->p->sc == d->sc) give_back(d->p, d->prev, STATS_FENCE(stats, d->sc));
+    pthread_mutex_unlock(&pmu);
+    free(d);
+}
+
+/* Takes the layer off the screen and returns every frame it still holds. pmu held. */
+static void drop_layer(struct player *p)
+{
+    int i;
+
+    if (p->sc)
+    {
+        void *t = ST_CREATE();
+        if (t)
+        {
+            ST_SETVIS(t, p->sc, 0);
+            ST_REPARENT(t, p->sc, NULL);
+            ST_APPLY(t);
+            ST_DELETE(t);
+        }
+        SC_RELEASE(p->sc);
+        p->sc = NULL;
+        p->serial++;
+    }
+    p->last = 0;
+    for (i = 0; i < NUNACKED; i++) if (p->unacked[i]) give_back(p, p->unacked[i], -1);
+}
+
+void sc_present_window(ANativeWindow *win)
+{
+    int i;
+
+    pthread_mutex_lock(&pmu);
+    for (i = 0; i < NPRESENT; i++) if (players[i].used) drop_layer(&players[i]);
+    pwin = win;
+    pthread_mutex_unlock(&pmu);
+}
+
+/* Where the window is on the Surface, following the fullscreen fit of the Windows windows. pmu held. */
+static void place_layer(struct player *p, void *t)
+{
+    const struct youri_present_msg *g = &p->geo;
+    int visible = g->visible && g->w > 0 && g->h > 0 && p->bw > 0 && p->bh > 0;
+
+    if (visible)
+    {
+        float sx = (float)ANativeWindow_getWidth(pwin) / (fb->width ? fb->width : 1);
+        float sy = (float)ANativeWindow_getHeight(pwin) / (fb->height ? fb->height : 1);
+        float x = g->x * fit_k[0] + fit_o[0], y = g->y * fit_k[1] + fit_o[1];
+        ARect src = { 0, 0, p->bw, p->bh };
+        ARect dst = { (int32_t)(x * sx + 0.5f), (int32_t)(y * sy + 0.5f),
+                      (int32_t)((x + g->w * fit_k[0]) * sx + 0.5f), (int32_t)((y + g->h * fit_k[1]) * sy + 0.5f) };
+        ST_SETGEO(t, p->sc, &src, &dst, 0);
+        ST_SETZ(t, p->sc, GAME_Z);
+    }
+    ST_SETVIS(t, p->sc, (int8_t)visible);
+}
+
+/* Shows one buffer. Takes the fence. */
+static void show_frame(struct player *p, const struct youri_present_msg *msg, AHardwareBuffer *ahb, int fence)
+{
+    AHardwareBuffer_Desc desc;
+    struct pdone *d;
+    void *t;
+    int i;
+
+    AHardwareBuffer_describe(ahb, &desc);
+
+    pthread_mutex_lock(&pmu);
+    p->geo = *msg;
+    for (i = 0; i < NUNACKED; i++) if (!p->unacked[i]) { p->unacked[i] = msg->id; break; }
+
+    if (pwin && !p->sc) p->sc = SC_CREATE(pwin, "youri-game");
+    d = pwin && p->sc ? malloc(sizeof(*d)) : NULL;
+    t = d ? ST_CREATE() : NULL;
+    if (!t)   /* no Surface (the app is in the background): nothing to show it on */
+    {
+        free(d);
+        if (fence >= 0) close(fence);
+        give_back(p, msg->id, -1);
+        pthread_mutex_unlock(&pmu);
+        usleep(15000);
+        return;
+    }
+    if (p->bw != (int)desc.width || p->bh != (int)desc.height) SLOG("game picture %ux%u", desc.width, desc.height);
+    p->bw = desc.width;
+    p->bh = desc.height;
+    ST_SETBUF(t, p->sc, ahb, fence);
+    ST_SETTRANSP(t, p->sc, 2);
+    place_layer(p, t);
+    d->p = p; d->serial = p->serial; d->prev = p->last; d->sc = p->sc;
+    ST_ONCOMPLETE(t, d, on_present_complete);
+    ST_APPLY(t);
+    ST_DELETE(t);
+    p->last = msg->id;
+    frames++;
+    pthread_mutex_unlock(&pmu);
+}
+
+static void limit_frames(struct player *p)
+{
+    struct timespec t;
+    long long now;
+
+    if (fps_limit <= 0) return;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    now = t.tv_sec * 1000000000LL + t.tv_nsec;
+    if (p->next_ns > now)
+    {
+        struct timespec nap = { 0, (long)(p->next_ns - now) };
+        nanosleep(&nap, NULL);
+        now = p->next_ns;
+    }
+    p->next_ns = now + 1000000000LL / fps_limit;
+}
+
+static void *player_thread(void *arg)
+{
+    struct player *p = arg;
+
+    for (;;)
+    {
+        struct youri_present_msg msg;
+        struct iovec iov = { &msg, sizeof(msg) };
+        union { struct cmsghdr align; char buf[CMSG_SPACE(sizeof(int))]; } control;
+        struct msghdr hdr;
+        struct cmsghdr *c;
+        int fence = -1;
+        ssize_t n;
+
+        memset(&hdr, 0, sizeof(hdr));
+        hdr.msg_iov = &iov;
+        hdr.msg_iovlen = 1;
+        hdr.msg_control = control.buf;
+        hdr.msg_controllen = sizeof(control.buf);
+        do n = recvmsg(p->sock, &hdr, MSG_CMSG_CLOEXEC); while (n < 0 && errno == EINTR);
+        if (n <= 0) break;
+        for (c = CMSG_FIRSTHDR(&hdr); c; c = CMSG_NXTHDR(&hdr, c))
+            if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS) memcpy(&fence, CMSG_DATA(c), sizeof(int));
+        if (n != sizeof(msg) || msg.magic != YOURI_PRESENT_MAGIC)
+        {
+            if (fence >= 0) close(fence);
+            break;
+        }
+        if (msg.type == YOURI_PRESENT_FRAME)
+        {
+            AHardwareBuffer *ahb = NULL;
+
+            if (AHardwareBuffer_recvHandleFromUnixSocket(p->sock, &ahb) != 0 || !ahb)
+            {
+                SLOG("a game picture did not arrive");
+                if (fence >= 0) close(fence);
+                break;
+            }
+            limit_frames(p);
+            show_frame(p, &msg, ahb, fence);
+            AHardwareBuffer_release(ahb);   /* the transaction holds its own reference */
+        }
+        else
+        {
+            void *t;
+            if (fence >= 0) close(fence);
+            pthread_mutex_lock(&pmu);
+            p->geo = msg;
+            if (pwin && p->sc && (t = ST_CREATE()))
+            {
+                place_layer(p, t);
+                ST_APPLY(t);
+                ST_DELETE(t);
+            }
+            pthread_mutex_unlock(&pmu);
+        }
+    }
+
+    pthread_mutex_lock(&pmu);
+    drop_layer(p);
+    close(p->sock);
+    p->used = 0;
+    p->serial++;
+    pthread_mutex_unlock(&pmu);
+    return NULL;
+}
+
+static void *listen_thread(void *arg)
+{
+    int server = (int)(intptr_t)arg;
+
+    for (;;)
+    {
+        struct player *p = NULL;
+        pthread_t th;
+        int i, sock = accept4(server, NULL, NULL, SOCK_CLOEXEC);
+
+        if (sock < 0)
+        {
+            if (errno == EINTR || errno == ECONNABORTED) continue;
+            SLOG("game pictures: accept: %s", strerror(errno));
+            return NULL;
+        }
+        pthread_mutex_lock(&pmu);
+        for (i = 0; i < NPRESENT; i++)
+            if (!players[i].used)
+            {
+                uint32_t serial = players[i].serial;
+                p = &players[i];
+                memset(p, 0, sizeof(*p));
+                p->serial = serial + 1;
+                p->used = 1;
+                p->sock = sock;
+                break;
+            }
+        pthread_mutex_unlock(&pmu);
+        if (p && !pthread_create(&th, NULL, player_thread, p)) { pthread_detach(th); continue; }
+        SLOG("game pictures: no room for another one");
+        if (p) { pthread_mutex_lock(&pmu); p->used = 0; pthread_mutex_unlock(&pmu); }
+        close(sock);
+    }
+}
+
+int sc_present_start(const char *path)
+{
+    static int started;
+    struct sockaddr_un addr;
+    pthread_t th;
+    int server;
+
+    if (started) return 0;
+    if (!sc_load() || strlen(path) >= sizeof(addr.sun_path)) return -1;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    strcpy(addr.sun_path, path);
+    unlink(path);
+    server = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
+    if (server < 0 || bind(server, (struct sockaddr *)&addr, sizeof(addr)) || listen(server, 4) ||
+        pthread_create(&th, NULL, listen_thread, (void *)(intptr_t)server))
+    {
+        SLOG("game pictures: %s: %s", path, strerror(errno));
+        if (server >= 0) close(server);
+        return -1;
+    }
+    pthread_detach(th);
+    started = 1;
+    return 0;
+}
+
 static void drop_all(void)
 {
     int i;
@@ -422,9 +740,11 @@ int sc_thread(void)
         if (window_gen != seen)   /* the Surface changed or went away */
         {
             drop_all();
+            sc_present_window(NULL);
             if (cur) ANativeWindow_release(cur);
             cur = next_window;
             next_window = NULL;
+            sc_present_window(cur);
             seen = window_gen;
             force = 1;
             created_any = failed = 0;
@@ -462,6 +782,7 @@ int sc_thread(void)
         if (failed && !created_any)   /* the system refuses SurfaceControls for this Surface: use OpenGL instead */
         {
             drop_all();
+            sc_present_window(NULL);
             pthread_mutex_lock(&mu);
             if (next_window) ANativeWindow_release(next_window);
             next_window = cur;        /* handed back, the OpenGL loop takes it from here */
