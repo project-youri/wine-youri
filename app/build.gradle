@@ -88,7 +88,7 @@ android {
     defaultConfig {
         applicationId "youri.tono"
         minSdkVersion 28
-        // We’re preserving Winlator’s request to keep targetSdkVersion at 28
+        // We're preserving Winlator's request to keep targetSdkVersion at 28
         targetSdkVersion 28
 
         versionCode 119
@@ -139,7 +139,7 @@ android {
         }
     }
 
-    // Keep Winlator’s buildTypes
+    // Keep Winlator's buildTypes
     buildTypes {
         debug {
             minifyEnabled false
@@ -147,8 +147,8 @@ android {
             crunchPngs false
         }
         release {
-            // drops the library code nothing uses (the icon set alone is most of the app); see proguard-rules.pro
-            minifyEnabled true
+            // R8 (code shrinking / obfuscation) is DISABLED.
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.upstream
             crunchPngs false
@@ -197,7 +197,7 @@ dependencies {
     implementation 'androidx.compose.material:material-icons-extended'
     debugImplementation 'androidx.compose.ui:ui-tooling'
 
-    // Winlator’s dependencies
+    // Winlator's dependencies
     implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'androidx.preference:preference:1.2.1'
     implementation 'com.google.android.material:material:1.12.0'
