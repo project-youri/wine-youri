@@ -10,7 +10,7 @@ import java.security.MessageDigest;
 /** Large files that are not in the app: downloaded the first time they are needed, checked, and kept. */
 public final class Remote {
     /** Blocks: call from a background thread. */
-    public static File get(Context c, String url, String sha256) throws Exception {
+    public static File download(Context c, String url, String sha256) throws Exception {
         File files = c.getFilesDir();
         File to = new File(files, "components/remote/" + url.substring(url.lastIndexOf('/') + 1));
         if (to.isFile() && sha256.equals(sha256(to))) return to;
