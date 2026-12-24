@@ -5,6 +5,7 @@ import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.core.EnvVars
 import com.winlator.cmod.core.TarCompressorUtils
+import org.projectyouri.winehost.Remote
 import com.winlator.cmod.core.WineRegistryEditor
 import org.json.JSONObject
 import java.io.File
@@ -97,7 +98,7 @@ object SteamLaunch {
         val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
         if (!stamp.isFile || stamp.readText() != version) {
             progress?.invoke("client", 0L, 0L)
-            val valveArchive: File = org.projectyouri.winehost.Remote.download(context, CLIENT_URL, CLIENT_SHA256)
+            val valveArchive: File = Remote.download(context, CLIENT_URL, CLIENT_SHA256)
             check(TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, valveArchive, steam)) { "Steam client extraction failed" }
             for (name in listOf("steam.exe", "steamservice.exe", "steamservice.dll", "service_current_versions.vdf", "service_minimum_versions.vdf")) {
                 val dest = if (name == "steam.exe") File(steam, name) else File(steam, "bin/$name")
