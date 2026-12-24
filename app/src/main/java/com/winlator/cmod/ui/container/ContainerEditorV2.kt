@@ -2,6 +2,7 @@
 
 package com.winlator.cmod.ui.container
 
+import org.projectyouri.winehost.Wallpaper
 import com.winlator.cmod.ui.uiOptionLabel
 import com.winlator.cmod.ui.uiStr
 
@@ -994,10 +995,10 @@ private fun containerDesktopThemeValueV2(theme: String, background: String, wall
 @Composable
 private fun DesktopWallpaperCard() {
     val context = LocalContext.current
-    var set by remember { mutableStateOf(org.projectyouri.winehost.Wallpaper.isSet(context)) }
+    var set by remember { mutableStateOf(Wallpaper.isSet(context)) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            if (org.projectyouri.winehost.Wallpaper.set(context, uri)) set = true
+            if (Wallpaper.set(context, uri)) set = true
             else Toast.makeText(context, "This file is not a picture", Toast.LENGTH_SHORT).show()
         }
     }
@@ -1011,7 +1012,7 @@ private fun DesktopWallpaperCard() {
                 androidx.compose.material3.Text("Choose image or GIF")
             }
             if (set) androidx.compose.material3.TextButton(onClick = {
-                org.projectyouri.winehost.Wallpaper.remove(context)
+                Wallpaper.remove(context)
                 set = false
             }) { androidx.compose.material3.Text("Remove") }
         }
