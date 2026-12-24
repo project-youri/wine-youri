@@ -67,6 +67,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash app/src/main/scripts/prepare-upstream-signing.sh
 
+      - name: Cache Robolectric jars (Maven Central rate limits the runners)
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle') }}
+          restore-keys: robolectric-
+
       - name: Cache native shader tools
         uses: actions/cache@v4
         with:
