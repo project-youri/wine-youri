@@ -28,6 +28,13 @@ extern volatile int fit_mode, fit_gen;
 extern volatile float fit_k[2], fit_o[2];
 void fit_update(const struct youri_window *snap);
 
+/* Desktop wallpaper (BGRA, like the Wine windows): drawn in place of the desktop window, the one with z = 0.
+ * wp_mu guards all of it; wp_gen grows with every new picture. */
+extern pthread_mutex_t wp_mu;
+extern uint8_t *wp_pix;
+extern int wp_w, wp_h;
+extern volatile int wp_gen;
+
 void lock_fb(void);
 void unlock_fb(void);
 

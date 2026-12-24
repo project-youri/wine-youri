@@ -9,6 +9,8 @@ int comp_start(ANativeWindow *window, int width, int height, char *env_out, int 
 void comp_set_window(ANativeWindow *window);
 /* Frames swapped so far. */
 long comp_frames(void);
+/* A wallpaper frame in RGBA, or NULL to remove it. */
+void comp_wallpaper(const uint8_t *rgba, int w, int h);
 int comp_cursor(void);  /* pointer shape Wine asks for (YOURI_CURSOR_*) */
 int comp_kbd(void);   /* 1 when a text caret exists in Wine, 0 not, -1 unknown */
 #endif

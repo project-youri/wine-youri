@@ -103,6 +103,41 @@ static GLuint make_program(void)
 
 struct tex_slot { GLuint tex; uint32_t gen, w, h; };
 
+pthread_mutex_t wp_mu = PTHREAD_MUTEX_INITIALIZER;
+uint8_t *wp_pix;
+int wp_w, wp_h;
+volatile int wp_gen;
+
+void comp_wallpaper(const uint8_t *rgba, int w, int h)
+{
+    uint64_t one = 1;
+    size_t i, n = rgba && w > 0 && h > 0 ? (size_t)w * h : 0;
+
+    pthread_mutex_lock(&wp_mu);
+    if (!n) { free(wp_pix); wp_pix = NULL; wp_w = wp_h = 0; }
+    else
+    {
+        if (w != wp_w || h != wp_h)
+        {
+            free(wp_pix);
+            wp_pix = malloc(n * 4);
+            wp_w = wp_pix ? w : 0; wp_h = wp_pix ? h : 0;
+        }
+        for (i = 0; wp_pix && i < n; i++)
+        {
+            wp_pix[i * 4] = rgba[i * 4 + 2];
+            wp_pix[i * 4 + 1] = rgba[i * 4 + 1];
+            wp_pix[i * 4 + 2] = rgba[i * 4];
+            wp_pix[i * 4 + 3] = 255;
+        }
+    }
+    wp_gen++;
+    pthread_mutex_unlock(&wp_mu);
+    if (!fb) return;
+    __atomic_add_fetch(&fb->changes, 1, __ATOMIC_RELEASE);
+    if (write(event_fd, &one, sizeof(one)) < 0) { /* the next timed pass draws it */ }
+}
+
 /* A window changed while we looked: ask for its rows again. */
 static void redirty(int i, int y0, int y1)
 {
@@ -180,6 +215,26 @@ static int draw_scene(struct tex_slot *ts, GLuint prog, int vw, int vh)
         order[j + 1] = k;
     }
 
+    static GLuint paper;
+    static int paper_gen, paper_on;
+    pthread_mutex_lock(&wp_mu);
+    if (paper_gen != wp_gen || (wp_pix && !paper))
+    {
+        paper_gen = wp_gen;
+        paper_on = wp_pix != NULL;
+        if (paper_on)
+        {
+            if (!paper) glGenTextures(1, &paper);
+            glBindTexture(GL_TEXTURE_2D, paper);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, wp_w, wp_h, 0, GL_RGBA, GL_UNSIGNED_BYTE, wp_pix);
+        }
+    }
+    pthread_mutex_unlock(&wp_mu);
+
     glUseProgram(prog);
     for (i = 0; i < n; i++)
     {
@@ -191,6 +246,11 @@ static int draw_scene(struct tex_slot *ts, GLuint prog, int vw, int vh)
         float x1 = x0 + vw * fit_k[0], y1 = y0 + vh * fit_k[1];
         glUniform4f(rect_loc, x0 / W * 2 - 1, 1 - y0 / H * 2, x1 / W * 2 - 1, 1 - y1 / H * 2);
         glUniform2f(scale_loc, (float)vw / w->w, (float)vh / w->h);
+        if (w->z == 0 && paper_on)
+        {
+            glBindTexture(GL_TEXTURE_2D, paper);
+            glUniform2f(scale_loc, 1, 1);
+        }
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
     return again;

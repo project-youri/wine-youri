@@ -27,6 +27,8 @@ final class Native {
     static native void mouseButton(int button, int down);
     static native void text(int codepoint);
     static native void mouseMove(float x, float y);
+    /** A desktop wallpaper frame, RGBA in a direct buffer of the Wine screen's size. */
+    static native void wallpaper(java.nio.ByteBuffer pixels, int w, int h);
     /** Creates the Windows folders of a new prefix and returns when that is done. */
     static native void initPrefix(String root, String prefix, String tmp);
     static native void scroll(float dx, float dy);

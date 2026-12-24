@@ -156,6 +156,37 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         t.start();
     }
 
+    /** DXVK writes its messages (display modes, swap chain) to files: show them on the log page too. */
+    private void startDxvkFeed() {
+        Thread t = new Thread(() -> {
+            java.util.Map<String, Long> seen = new java.util.HashMap<>();
+            int lines = 0;
+            while (lines < 300) {
+                try {
+                    Thread.sleep(2000);
+                    java.io.File[] files = Logs.dxvk(this).listFiles();
+                    if (files == null) continue;
+                    for (java.io.File f : files) {
+                        long from = seen.containsKey(f.getName()) ? seen.get(f.getName()) : 0;
+                        if (f.length() < from) from = 0;
+                        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+                            r.seek(from);
+                            for (String line; lines < 300 && (line = r.readLine()) != null; lines++) {
+                                final String l = "[dxvk " + f.getName() + "] " + line;
+                                runOnUiThread(() -> engineLog.append(l));
+                            }
+                            seen.put(f.getName(), r.getFilePointer());
+                        }
+                    }
+                } catch (InterruptedException e) {
+                    return;
+                } catch (Throwable ignored) { }
+            }
+        }, "dxvk-feed");
+        t.setDaemon(true);
+        t.start();
+    }
+
     /** The mouse cursor drawn over the game. Its settings are in the app's Settings. */
     private void addCursor() {
         try {
@@ -171,6 +202,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
 
     @Override protected void onSidebarReady() {
         startLogcatFeed();
+        startDxvkFeed();
         addCursor();
         input.attach(getInputControlsView());
         getWinHandler().setBackend(new com.winlator.cmod.winhandler.WinHandler.Backend() {
@@ -274,6 +306,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     }
 
     private boolean booting, booted;
+    private final Wallpaper wallpaper = new Wallpaper();
 
     private void toast(String text) {
         android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show();
@@ -444,6 +477,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                     screenW > 0 ? screenW : Math.max(320, (size.width() * percent / 100) & ~1),
                     screenH > 0 ? screenH : Math.max(240, (size.height() * percent / 100) & ~1));
             Native.start(h.getSurface(), root.getPath(), prefix.getPath(), tmp.getPath(), cmd, hz, env, scale, screenW, screenH);
+            if (args != null && args.startsWith("/desktop")) wallpaper.start(this);
             final String probeEnv = env;
             new Thread(() -> {
                 try {
