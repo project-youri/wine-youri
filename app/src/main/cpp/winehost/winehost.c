@@ -22,6 +22,7 @@
 #include <android/native_window_jni.h>
 
 #include "compositor.h"
+#include "sc_present.h"
 
 extern volatile int fps_limit;   /* compositor.c */
 extern volatile int fit_mode;
@@ -304,6 +305,13 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
             setenv("WINEANDROID_FB", fbenv, 1);
             snprintf(fbenv, sizeof(fbenv), "%dx%d@%d", fw, fh, display_hz);
             setenv("WINEANDROID_DISPLAY", fbenv, 1);
+            {
+                /* programs in other processes have no Surface of their own: they send us their pictures */
+                char present[160];
+                snprintf(present, sizeof(present), "%s/winehost-present", t);
+                if (sc_present_start(present) == 0) setenv("WINEANDROID_PRESENT", present, 1);
+                else unsetenv("WINEANDROID_PRESENT");
+            }
         }
         else LOG("compositor failed to start");
     }
