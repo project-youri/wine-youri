@@ -774,6 +774,7 @@ private fun ContainerCategoryV2(
         }
 
         "Video" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DesktopWallpaperCard()
             SettingsCard {
                 var customScreenSelected by remember {
                     mutableStateOf(screenEntries.none { normalizeResolution(it).equals(s.screen, true) })
@@ -987,4 +988,32 @@ private fun containerDesktopThemeValueV2(theme: String, background: String, wall
         "$themeId,$backgroundId,#0277bd,$wallpaperStamp"
     else
         "$themeId,$backgroundId,#0277bd"
+}
+
+/** One picture for the Windows desktop of every container. */
+@Composable
+private fun DesktopWallpaperCard() {
+    val context = LocalContext.current
+    var set by remember { mutableStateOf(org.projectyouri.winehost.Wallpaper.isSet(context)) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            if (org.projectyouri.winehost.Wallpaper.set(context, uri)) set = true
+            else Toast.makeText(context, "This file is not a picture", Toast.LENGTH_SHORT).show()
+        }
+    }
+    SettingsCard {
+        androidx.compose.material3.Text(
+            "Desktop wallpaper: " + if (set) "custom (all containers)" else "none",
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.OutlinedButton(onClick = { picker.launch("image/*") }) {
+                androidx.compose.material3.Text("Choose image or GIF")
+            }
+            if (set) androidx.compose.material3.TextButton(onClick = {
+                org.projectyouri.winehost.Wallpaper.remove(context)
+                set = false
+            }) { androidx.compose.material3.Text("Remove") }
+        }
+    }
 }

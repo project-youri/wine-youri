@@ -77,7 +77,8 @@ static int g_input_fd = -1;
 static void send_input(int type, int a, int b, float x, float y)
 {
     struct input_packet p = { type, a, b, x, y };
-    send(g_input_fd, &p, sizeof(p), MSG_DONTWAIT | MSG_NOSIGNAL);   /* dropped if no program reads */
+    if (send(g_input_fd, &p, sizeof(p), MSG_DONTWAIT | MSG_NOSIGNAL) < 0 && type == INPUT_BUTTON && a >= 0)
+        LOG("mouse button not delivered: %s", strerror(errno));
 }
 static void send_touch(int action, int id, float x, float y) { send_input(INPUT_TOUCH, action, id, x, y); }
 static void send_button(int button, int down, float x, float y) { send_input(INPUT_BUTTON, button, down, x, y); }
@@ -250,6 +251,13 @@ Java_org_projectyouri_winehost_Native_initPrefix(JNIEnv *env, jclass cls, jstrin
     (*env)->ReleaseStringUTFChars(env, root, r);
     (*env)->ReleaseStringUTFChars(env, prefix, p);
     (*env)->ReleaseStringUTFChars(env, tmp, t);
+}
+
+JNIEXPORT void JNICALL
+Java_org_projectyouri_winehost_Native_wallpaper(JNIEnv *env, jclass cls, jobject pixels, jint w, jint h)
+{
+    const uint8_t *p = pixels ? (*env)->GetDirectBufferAddress(env, pixels) : NULL;
+    if (g_comp) comp_wallpaper(p, w, h);
 }
 
 /* effects path: Wine's Vulkan/GL window is this surface instead of the screen (set before start) */
@@ -561,6 +569,13 @@ Java_org_projectyouri_winehost_Native_padOff(JNIEnv *env, jclass cls)
 JNIEXPORT void JNICALL
 Java_org_projectyouri_winehost_Native_mouseButton(JNIEnv *env, jclass cls, jint button, jint down)
 {
+    static int logged;
+    if (logged < 20)
+    {
+        logged++;
+        LOG("touch gave mouse button %d %s (%s)", button, down ? "down" : "up",
+            !p_button ? "no driver" : g_input_fd >= 0 ? "channel" : "direct");
+    }
     if (p_button) p_button(button, down, g_last_x, g_last_y);
 }
 

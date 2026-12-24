@@ -98,6 +98,7 @@ struct swin
     int cur;                      /* buffer attached last, -1 none */
     int stale;                    /* the window changed and the system has not got it yet */
     int shown;                    /* -1 unknown, else 0/1 */
+    int wp;   /* the wallpaper frame its buffer holds */
     int32_t gx, gy, gsw, gsh;     /* geometry sent last */
     uint32_t gvw, gvh;
     int64_t gz;
@@ -218,6 +219,19 @@ static int fill(struct sbuf *b, const uint8_t *src, uint32_t w, uint32_t vw, uin
     return 0;
 }
 
+/* The desktop window shows the wallpaper when there is one. */
+static int fill_desktop(struct swin *s, struct sbuf *b, const uint8_t *src, uint32_t w, uint32_t vw, uint32_t vh)
+{
+    int r;
+
+    pthread_mutex_lock(&wp_mu);
+    s->wp = wp_gen;
+    if (wp_pix && (uint32_t)wp_w >= vw && (uint32_t)wp_h >= vh) r = fill(b, wp_pix, wp_w, vw, vh);
+    else r = fill(b, src, w, vw, vh);
+    pthread_mutex_unlock(&wp_mu);
+    return r;
+}
+
 static void *get_tx(void **tx)
 {
     if (!*tx) *tx = ST_CREATE();
@@ -287,7 +301,7 @@ static int scene(ANativeWindow *win, int surf_w, int surf_h, int *created_any, i
             s->epoch = ++epoch_counter;
             s->shown = -1; s->stale = 1; s->cur = -1;
         }
-        if (w->dy1 > w->dy0) s->stale = 1;
+        if (w->dy1 > w->dy0 || (w->z == 0 && s->wp != wp_gen)) s->stale = 1;
         if (!s->b[0].ahb || s->gen != w->gen || s->w != w->w || s->h != w->h)
         {
             pthread_mutex_lock(&smu);
@@ -314,7 +328,8 @@ static int scene(ANativeWindow *win, int surf_w, int surf_h, int *created_any, i
             pthread_mutex_unlock(&smu);
             if (k < 0) again = 1;                        /* all in flight: try again in a moment */
             else if (s1 & 1) { again = 1; s->b[k].is_free = 1; }   /* a writer is in the middle of it */
-            else if (fill(&s->b[k], arena + w->off, w->w, vw, vh) != 0) { again = 1; pthread_mutex_lock(&smu); s->b[k].is_free = 1; pthread_mutex_unlock(&smu); }
+            else if (w->z == 0 ? fill_desktop(s, &s->b[k], arena + w->off, w->w, vw, vh) != 0
+                               : fill(&s->b[k], arena + w->off, w->w, vw, vh) != 0) { again = 1; pthread_mutex_lock(&smu); s->b[k].is_free = 1; pthread_mutex_unlock(&smu); }
             else
             {
                 s2 = __atomic_load_n(&fb->win[i].seq, __ATOMIC_ACQUIRE);
