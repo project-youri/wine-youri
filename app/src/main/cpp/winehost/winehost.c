@@ -394,6 +394,7 @@ Java_org_projectyouri_winehost_Native_start(JNIEnv *env, jclass cls, jobject sur
     FILE *f = fopen(logf, "w"); if (f) fclose(f);
     freopen(logf, "a", stdout); freopen(logf, "a", stderr); setvbuf(stderr, NULL, _IONBF, 0);
     if (getenv("WINEHOST_NOTE")) LOG("%s", getenv("WINEHOST_NOTE"));
+    if (getenv("WINEHOST_SETTINGS")) LOG("settings:%s", getenv("WINEHOST_SETTINGS"));
     {
         /* what the x86 translation needs: the loader error c0000135 only says a DLL was not found */
         static const char *chk[] = { "lib/wine/aarch64-windows/libarm64ecfex.dll", "lib/wine/aarch64-unix/libarm64ecfex.so",
