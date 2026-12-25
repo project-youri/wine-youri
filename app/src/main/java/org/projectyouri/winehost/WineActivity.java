@@ -157,26 +157,50 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         t.start();
     }
 
-    /** DXVK writes its messages (display modes, swap chain) to files: show them on the log page too. */
+    /** The Player.log each Unity game keeps under the user's AppData, if written since the given time. */
+    private java.util.List<java.io.File> unityLogs(long since) {
+        java.util.List<java.io.File> out = new java.util.ArrayList<>();
+        for (java.io.File user : children(new java.io.File(getFilesDir(), "prefix/drive_c/users")))
+            for (java.io.File company : children(new java.io.File(user, "AppData/LocalLow")))
+                for (java.io.File game : children(company)) {
+                    java.io.File log = new java.io.File(game, "Player.log");
+                    if (log.lastModified() >= since) out.add(log);
+                }
+        return out;
+    }
+
+    private static java.io.File[] children(java.io.File dir) {
+        java.io.File[] list = dir.listFiles();
+        return list == null ? new java.io.File[0] : list;
+    }
+
+    /** DXVK writes its messages (display modes, swap chain) to files, Unity games theirs: show both on the log page. */
     private void startDxvkFeed() {
         Thread t = new Thread(() -> {
             java.util.Map<String, Long> seen = new java.util.HashMap<>();
-            int lines = 0;
-            while (lines < 300) {
+            int lines = 0, unity = 0;
+            // file times can be a little coarser than the clock
+            final long started = System.currentTimeMillis() - 2000;
+            while (lines < 300 || unity < 300) {
                 try {
                     Thread.sleep(2000);
-                    java.io.File[] files = Logs.dxvk(this).listFiles();
-                    if (files == null) continue;
+                    java.util.List<java.io.File> files = new java.util.ArrayList<>(java.util.Arrays.asList(children(Logs.dxvk(this))));
+                    files.addAll(unityLogs(started));
                     for (java.io.File f : files) {
-                        long from = seen.containsKey(f.getName()) ? seen.get(f.getName()) : 0;
+                        boolean player = f.getName().equals("Player.log");
+                        String key = f.getPath();
+                        long from = seen.containsKey(key) ? seen.get(key) : 0;
                         if (f.length() < from) from = 0;
                         try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
                             r.seek(from);
-                            for (String line; lines < 300 && (line = r.readLine()) != null; lines++) {
-                                final String l = "[dxvk " + f.getName() + "] " + line;
+                            for (String line; (player ? unity : lines) < 300 && (line = r.readLine()) != null; ) {
+                                // Unity starts with a long list of memory settings and pads with blank lines
+                                if (player && (line.trim().isEmpty() || line.contains("memorysetup-"))) continue;
+                                if (player) unity++; else lines++;
+                                final String l = (player ? "[unity] " : "[dxvk " + f.getName() + "] ") + line;
                                 runOnUiThread(() -> engineLog.append(l));
                             }
-                            seen.put(f.getName(), r.getFilePointer());
+                            seen.put(key, r.getFilePointer());
                         }
                     }
                 } catch (InterruptedException e) {
