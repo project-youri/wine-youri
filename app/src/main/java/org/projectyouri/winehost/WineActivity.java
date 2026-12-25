@@ -323,6 +323,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                     && !Drivers.vulkanEnv(getFilesDir(), new StringBuilder()).isEmpty();
             if (!custom && !getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, 0x403000)) {
                 android.util.Log.w("winehost", "latest DXVK needs Vulkan 1.3, this driver is older: using 1.10.3");
+                toast("Latest DXVK needs the downloaded GPU driver. Using 1.10.3.");
                 latest = false;
             }
         }
@@ -412,6 +413,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         }
 
         // GPU driver: the downloaded driver through the wrapper, unless the user turned it off
+        String driverNote = "system (downloaded GPU driver is turned off or set by the environment)";
         if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("gpu_driver_on", true) && !env.contains("WINE_VULKAN_LIBRARY=")) {
             StringBuilder why = new StringBuilder();
             String vk = Drivers.vulkanEnv(getFilesDir(), why);
@@ -423,7 +425,8 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                 if (env.contains("LD_LIBRARY_PATH=")) env = env.replaceAll("(?m)^LD_LIBRARY_PATH=(.*)$", "LD_LIBRARY_PATH=$1:" + java.util.regex.Matcher.quoteReplacement(wdir));
                 else env += "\nLD_LIBRARY_PATH=" + wdir;
             }
-            android.util.Log.i("winehost", "GPU driver: " + (vk.isEmpty() ? "system driver. " : "custom. ") + why.toString().replace('\n', ' '));
+            driverNote = (vk.isEmpty() ? "system. " : "custom. ") + why.toString().trim().replace('\n', ' ');
+            android.util.Log.i("winehost", "GPU driver: " + driverNote);
             env += "\nWINEHOST_VULKAN=" + (vk.isEmpty() ? "system" : "custom") + " " + why.toString().replace('\n', ';');
         }
 
@@ -459,6 +462,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         android.util.Log.i("winehost", "dxvk env: " + (env.contains("WINEDLLOVERRIDES=") ? env.replaceAll("(?s).*(WINEDLLOVERRIDES=[^\\n]*).*", "$1") : "no overrides"));
 
         env += "\nWINEHOST_NOTE=dxvk " + (dxvkOn() ? "on" : "off") + ", zink switch " + (zinkOn() ? "on" : "off")
+                + ", DXVK build " + (Installer.latestDxvk ? "latest" : "1.10.3") + ", GPU driver " + driverNote
                 + ", applied " + Installer.dxvkApplied(getFilesDir())
                 + ", zink " + (zink == null ? "NOT FOUND in components/zink" : zink.getPath());
 
