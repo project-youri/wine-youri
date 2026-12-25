@@ -27,16 +27,21 @@ import com.winlator.cmod.OnboardingActivity
 import com.winlator.cmod.ui.theme.WinZTheme
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import java.io.File
 import kotlin.concurrent.thread
 
 private enum class State { Pending, Working, Done, Failed }
 
 private class Item(val key: String, val title: String, val about: String, val repo: String, val asset: String, val required: Boolean) {
-    var latest by mutableStateOf<String?>(null)
     var installed by mutableStateOf<String?>(null)
     var state by mutableStateOf(State.Pending)
+    /** All releases, for the component manager; null until loaded. */
+    var releases by mutableStateOf<List<Array<String>>?>(null)
+    var loadError by mutableStateOf<String?>(null)
+    var loading = false
 }
 
 /**
@@ -75,13 +80,34 @@ private object Installs {
         items.forEach { i ->
             i.installed = tagOf(files, i)
             if (i.installed != null && !working) i.state = State.Done
-            i.latest = if (i.key == "drivers") "nightly" else YouriInstaller.latestVersion(i.repo, i.asset)
         }
     }
 
+    /** Called on the main thread. The list is kept for the life of the process: GitHub limits how often it is asked. */
+    fun load(i: Item) {
+        if (i.key == "drivers" || i.releases != null || i.loading) return
+        i.loading = true
+        i.loadError = null
+        thread {
+            val result = runCatching { YouriInstaller.releases(i.repo, i.asset) }
+            main.post {
+                i.loading = false
+                result.onSuccess { i.releases = it }.onFailure { i.loadError = "Could not load the releases: ${it.message ?: it.javaClass.simpleName}" }
+            }
+        }
+    }
+
+    /** The release marked Recommended: the newest one that is not a pre-release, if there is one. */
+    fun newest(list: List<Array<String>>) = list.firstOrNull { it[5].isEmpty() } ?: list.firstOrNull()
+
+    /** The version being installed right now. */
+    var workingVersion by mutableStateOf<String?>(null)
+        private set
+
     /** Called on the main thread. A run already going makes this do nothing. */
-    fun start(files: File, list: List<Item>, manager: Boolean) {
+    fun start(files: File, list: List<Item>, manager: Boolean, release: Array<String>? = null) {
         if (working) return
+        workingVersion = release?.let { YouriInstaller.versionOf(list.first().repo, it) }
         working = true; error = null; status = "Preparing"; progress = -1f
         list.forEach { it.state = State.Pending }
         YouriInstaller.progress = YouriInstaller.Progress { mb, total ->
@@ -97,12 +123,12 @@ private object Installs {
                     main.post { i.state = State.Working; status = "Preparing"; progress = -1f }
                     try {
                         when (i.key) {
-                            "winedroid" -> YouriInstaller.installWinedroid(files)
-                            "fex" -> YouriInstaller.installFex(files)
-                            "dxvk" -> YouriInstaller.installDxvk(files)
-                            "zink" -> YouriInstaller.installZink(files)
+                            "winedroid" -> release?.let { YouriInstaller.installWinedroid(files, it) } ?: YouriInstaller.installWinedroid(files)
+                            "fex" -> release?.let { YouriInstaller.installFex(files, it) } ?: YouriInstaller.installFex(files)
+                            "dxvk" -> release?.let { YouriInstaller.installDxvk(files, it) } ?: YouriInstaller.installDxvk(files)
+                            "zink" -> release?.let { YouriInstaller.installZink(files, it) } ?: YouriInstaller.installZink(files)
                             "drivers" -> YouriInstaller.installDrivers(files)
-                            "wrapper" -> YouriInstaller.installWrapper(files)
+                            "wrapper" -> release?.let { YouriInstaller.installWrapper(files, it) } ?: YouriInstaller.installWrapper(files)
                         }
                         val tag = tagOf(files, i)
                         main.post { i.installed = tag; i.state = State.Done }
@@ -124,6 +150,7 @@ private object Installs {
 }
 
 /** First-run setup (welcome, then install everything) and the component manager (extra component_manager). */
+@OptIn(ExperimentalMaterial3Api::class)
 class YouriSetupActivity : ComponentActivity() {
     private var manager = false
 
@@ -140,6 +167,7 @@ class YouriSetupActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 16.dp), contentAlignment = Alignment.TopCenter) {
                         Box(Modifier.widthIn(max = 920.dp).fillMaxSize()) {
                             if (welcome) Welcome { welcome = false; installAll() }
+                            else if (manager) Manager()
                             else Components()
                         }
                     }
@@ -170,20 +198,128 @@ class YouriSetupActivity : ComponentActivity() {
         }
     }
 
+    /** The component manager: the components on the left, every release of the chosen one on the right. */
+    @Composable
+    private fun Manager() {
+        var selected by rememberSaveable { mutableStateOf("winedroid") }
+        val item = Installs.items.firstOrNull { it.key == selected } ?: Installs.items.first()
+        LaunchedEffect(item.key) { Installs.load(item) }
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Components", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { finish() }, shape = RoundedCornerShape(14.dp)) { Text("Close") }
+            }
+            Installs.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val side = if (maxWidth > 560.dp) 210.dp else 116.dp
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyColumn(Modifier.width(side).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(Installs.items) { Tab(it, it.key == item.key) { selected = it.key } }
+                    }
+                    Releases(item, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Tab(item: Item, selected: Boolean, choose: () -> Unit) {
+        OutlinedCard(onClick = choose, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(if (Installs.working && item.state == State.Working) "Working" else if (item.installed == null) "Not installed" else "Installed",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+
+    @Composable
+    private fun Releases(item: Item, modifier: Modifier) {
+        LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Column {
+                    Text(item.about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (item.key == "dxvk") Text("The version chosen here is used when a container's DXVK version is \"latest\".",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            val list = item.releases
+            when {
+                // the driver is chosen for this GPU from the manifest: there is one build to offer
+                item.key == "drivers" -> item {
+                    Release(item, item.installed ?: "nightly", "Matched to your GPU", recommended = true,
+                        installed = item.installed != null, again = true) { Installs.start(filesDir, listOf(item), manager) }
+                }
+                list == null -> item {
+                    val failed = item.loadError
+                    if (failed == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else Column {
+                        Text(failed, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { Installs.load(item) }, shape = RoundedCornerShape(14.dp)) { Text("Retry") }
+                    }
+                }
+                list.isEmpty() -> item { Text("No releases yet", style = MaterialTheme.typography.bodySmall) }
+                else -> {
+                    val newest = Installs.newest(list)
+                    items(list) { rel ->
+                        val version = YouriInstaller.versionOf(item.repo, rel)
+                        Release(item, version, "${rel[4]}  ·  ${(rel[2].toLongOrNull() ?: 0L) / (1024 * 1024)} MB",
+                            recommended = rel === newest, installed = item.installed == version, again = false) {
+                            Installs.start(filesDir, listOf(item), manager, rel)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Release(item: Item, version: String, details: String, recommended: Boolean, installed: Boolean, again: Boolean, install: () -> Unit) {
+        val active = Installs.working && item.state == State.Working && (again || Installs.workingVersion == version)
+        OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+            Column(Modifier.padding(14.dp)) {
+                if (recommended) Text("Recommended", style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(version, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(details, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    FilledTonalButton(enabled = !Installs.working && (again || !installed), shape = RoundedCornerShape(14.dp), onClick = install) {
+                        Text(if (active) "Working" else if (!installed) "Install" else if (again) "Reinstall" else "Installed")
+                    }
+                }
+                if (active) Progress()
+            }
+        }
+    }
+
+    @Composable
+    private fun Progress() {
+        Spacer(Modifier.height(8.dp))
+        val p = Installs.progress
+        if (p in 0f..1f) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth())
+        else LinearProgressIndicator(Modifier.fillMaxWidth())
+        Spacer(Modifier.height(4.dp))
+        Text(Installs.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    /** First-run setup: the newest of everything, with its progress. */
     @Composable
     private fun Components() {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (manager) "Components" else "Setting things up", style = MaterialTheme.typography.headlineMedium,
+                Text("Setting things up", style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (manager) OutlinedButton(onClick = { finish() }, shape = RoundedCornerShape(14.dp)) { Text("Close") }
-                else if (Installs.error != null) Button(enabled = !Installs.working, onClick = { installAll() }, shape = RoundedCornerShape(14.dp)) { Text("Retry") }
+                if (Installs.error != null) Button(enabled = !Installs.working, onClick = { installAll() }, shape = RoundedCornerShape(14.dp)) { Text("Retry") }
             }
             Installs.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             // one column upright, two when the screen is wide
             LazyVerticalGrid(GridCells.Adaptive(330.dp), Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(Installs.items) { Card(it) }
+                gridItems(Installs.items) { Card(it) }
             }
         }
     }
@@ -191,54 +327,23 @@ class YouriSetupActivity : ComponentActivity() {
     @Composable
     private fun Card(it: Item) {
         val active = Installs.working && it.state == State.Working
-        val updatable = it.installed != null && it.key != "drivers" && it.latest != null && it.installed != it.latest
         OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
             border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!manager) {
-                        when (it.state) {
-                            State.Done -> Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
-                            State.Failed -> Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
-                            State.Working -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                            else -> Icon(Icons.Outlined.RadioButtonUnchecked, null, tint = MaterialTheme.colorScheme.outline)
-                        }
-                        Spacer(Modifier.width(14.dp))
+                    when (it.state) {
+                        State.Done -> Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                        State.Failed -> Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
+                        State.Working -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                        else -> Icon(Icons.Outlined.RadioButtonUnchecked, null, tint = MaterialTheme.colorScheme.outline)
                     }
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(it.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(it.about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (manager) {
-                            Text(it.installed ?: "Not installed", style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (updatable) Text("New: ${it.latest}", style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    if (manager) {
-                        // the driver has no version to compare with, so it can always be fetched again
-                        val upToDate = it.installed != null && it.key != "drivers" && !updatable
-                        Spacer(Modifier.width(10.dp))
-                        FilledTonalButton(enabled = !Installs.working && it.latest != null && !upToDate,
-                            shape = RoundedCornerShape(14.dp), onClick = { Installs.start(filesDir, listOf(it), manager) }) {
-                            Text(when {
-                                active -> "Working"
-                                it.installed == null -> "Install"
-                                updatable -> "Update"
-                                it.key == "drivers" -> "Reinstall"
-                                else -> "Up to date"
-                            })
-                        }
                     }
                 }
-                if (active) {
-                    Spacer(Modifier.height(12.dp))
-                    val p = Installs.progress
-                    if (p in 0f..1f) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(4.dp))
-                    Text(Installs.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                if (active) Progress()
             }
         }
     }

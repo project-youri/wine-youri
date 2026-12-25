@@ -53,6 +53,50 @@ public final class YouriInstaller {
         return new String[] { "latest", ORG + repo + "/releases/latest/download/" + asset, "0", "" };
     }
 
+    /**
+     * Every release of a repository that carries the asset, newest first, each as
+     * {tag, asset url, size, digest, date, "pre" or ""}.
+     */
+    public static java.util.List<String[]> releases(String repo, String asset) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(API + repo + "/releases?per_page=30").openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(20000);
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        c.setRequestProperty("User-Agent", "Tono-Youri");
+        int code = c.getResponseCode();
+        if (code == 403 || code == 429) throw new java.io.IOException("GitHub limit reached, try again later");
+        if (code != 200) throw new java.io.IOException("HTTP " + code);
+        java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+        try (InputStream in = c.getInputStream()) {
+            byte[] buf = new byte[8192]; int n;
+            while ((n = in.read(buf)) > 0) body.write(buf, 0, n);
+        }
+        org.json.JSONArray all = new org.json.JSONArray(body.toString("UTF-8"));
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        for (int i = 0; i < all.length(); i++) {
+            org.json.JSONObject r = all.getJSONObject(i);
+            if (r.optBoolean("draft")) continue;
+            org.json.JSONArray assets = r.getJSONArray("assets");
+            for (int k = 0; k < assets.length(); k++) {
+                org.json.JSONObject a = assets.getJSONObject(k);
+                if (!asset.equals(a.getString("name"))) continue;
+                String date = r.optString("published_at", "");
+                out.add(new String[] { r.getString("tag_name"), a.getString("browser_download_url"),
+                        String.valueOf(a.optLong("size")), a.optString("digest", ""),
+                        date.length() >= 10 ? date.substring(0, 10) : date,
+                        r.optBoolean("prerelease") ? "pre" : "" });
+            }
+        }
+        return out;
+    }
+
+    /** The version a release is remembered by once installed. */
+    public static String versionOf(String repo, String[] rel) {
+        if ("youri-wrapper".equals(repo) && rel[3].startsWith("sha256:") && rel[3].length() >= 15)
+            return rel[0] + "-" + rel[3].substring(7, 15);
+        return rel[0];
+    }
+
     /** Release tag installed for a component, or null. */
     public static String installedTag(File files, String component) {
         try {
@@ -84,7 +128,10 @@ public final class YouriInstaller {
     public static File root(File files) { return new File(files, "winedroid-" + abi() + "/" + abi()); }
 
     public static void installWinedroid(File files) throws Exception {
-        String[] rel = latest("youri-winedroid", "winedroid-" + abi() + ".tar.xz");
+        installWinedroid(files, latest("youri-winedroid", "winedroid-" + abi() + ".tar.xz"));
+    }
+
+    public static void installWinedroid(File files, String[] rel) throws Exception {
         File archive = fetch(files, rel[1]);
         deleteTree(new File(files, "winedroid-" + abi()));
         extractTarXz(archive, files, null);
@@ -94,9 +141,12 @@ public final class YouriInstaller {
     }
 
     public static void installFex(File files) throws Exception {
+        installFex(files, latest("youri-FEX", "fex-arm64.tar.xz"));
+    }
+
+    public static void installFex(File files, String[] rel) throws Exception {
         if (!arm64()) throw new IllegalStateException("FEX is arm64 only");
         final File keep = new File(files, "components/fex");
-        String[] rel = latest("youri-FEX", "fex-arm64.tar.xz");
         File archive = fetch(files, rel[1]);
         deleteTree(keep);
         extractTarXz(archive, files, name -> (name.startsWith("pe/") || name.startsWith("unix/")) ? new File(keep, name) : null);
@@ -118,8 +168,11 @@ public final class YouriInstaller {
     }
 
     public static void installDxvk(File files) throws Exception {
+        installDxvk(files, latest("youri-dxvk", "dxvk-android.tar.xz"));
+    }
+
+    public static void installDxvk(File files, String[] rel) throws Exception {
         final File d = new File(files, "components/dxvk");
-        String[] rel = latest("youri-dxvk", "dxvk-android.tar.xz");
         File archive = fetch(files, rel[1]);
         deleteTree(d);
         extractTarXz(archive, files, name -> new File(d, name));
@@ -194,8 +247,11 @@ public final class YouriInstaller {
     }
 
     public static void installZink(File files) throws Exception {
+        installZink(files, latest("youri-zink", "zink-android-arm64.zip"));
+    }
+
+    public static void installZink(File files, String[] rel) throws Exception {
         File d = new File(files, "components/zink");
-        String[] rel = latest("youri-zink", "zink-android-arm64.zip");
         File zip = fetch(files, rel[1]);
         deleteTree(d);
         d.mkdirs();
@@ -223,7 +279,10 @@ public final class YouriInstaller {
     }
 
     public static void installWrapper(File files) throws Exception {
-        String[] rel = latest("youri-wrapper", "youri-wrapper.zip");
+        installWrapper(files, latest("youri-wrapper", "youri-wrapper.zip"));
+    }
+
+    public static void installWrapper(File files, String[] rel) throws Exception {
         String expectedDigest = rel.length > 3 ? rel[3] : "";
         if (!expectedDigest.matches("(?i)sha256:[0-9a-f]{64}"))
             throw new java.io.IOException("Latest Youri wrapper release has no SHA-256 digest");
