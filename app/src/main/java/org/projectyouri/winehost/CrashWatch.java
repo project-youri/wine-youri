@@ -8,13 +8,15 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 
 import java.io.File;
 import java.io.RandomAccessFile;
 
 /**
  * The two crashes the app cannot catch where they happen: a Windows program dying (Wine only writes it to its log)
- * and the whole Wine process being killed by a native fault or for memory (seen after the fact, from the system).
+ * and the whole Wine process ending without the user asking (seen after the fact, from the system).
  */
 public final class CrashWatch {
     /** In the Wine process: watches the log for Wine's "Unhandled ..." report and shows the crash screen once. */
@@ -31,6 +33,7 @@ public final class CrashWatch {
                         for (String line; (line = r.readLine()) != null; )
                             if (line.contains("Unhandled page fault") || line.contains("Unhandled exception")
                                     || line.contains("wine: Unhandled")) {
+                                expected(c);
                                 CrashActivity.show(c, line.length() > 200 ? line.substring(0, 200) : line);
                                 return;
                             }
@@ -59,20 +62,50 @@ public final class CrashWatch {
         });
     }
 
-    private static void check(Activity a) {
+    /** Marks that the Wine process is up. A death while the mark is still there was not asked for. */
+    static void started(Context c) { Logs.write(mark(c), ""); }
+
+    /** The user is closing Wine, or the crash is already on screen. */
+    static void expected(Context c) { mark(c).delete(); }
+
+    private static File mark(Context c) { return new File(Logs.tmp(c), "running"); }
+
+    private static void check(Activity a) { check(a, 3); }
+
+    private static void check(Activity a, int tries) {
         try {
-            SharedPreferences p = a.getSharedPreferences("crash", Context.MODE_PRIVATE);
-            long seen = p.getLong("seen", -1), now = System.currentTimeMillis();
-            p.edit().putLong("seen", now).apply();
-            if (seen < 0) return;
+            File mark = mark(a);
+            if (!mark.exists()) return;
             ActivityManager am = (ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
-            for (ApplicationExitInfo e : am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 8)) {
-                if (e.getTimestamp() <= seen || !e.getProcessName().endsWith(":wine")) continue;
-                String why = e.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE ? "Wine crashed (native fault, signal " + e.getStatus() + ")"
-                        : e.getReason() == ApplicationExitInfo.REASON_LOW_MEMORY ? "Android closed Wine: out of memory" : null;
-                if (why != null) { CrashActivity.show(a, why); return; }
+            boolean alive = false;
+            for (ActivityManager.RunningAppProcessInfo p : am.getRunningAppProcesses())
+                if (p.processName.endsWith(":wine")) alive = true;
+            ApplicationExitInfo dead = null;
+            for (ApplicationExitInfo e : am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 8))
+                if (e.getProcessName().endsWith(":wine") && e.getTimestamp() >= mark.lastModified()) { dead = e; break; }
+            if (alive || dead == null) {
+                // the system may still be tearing the process down or writing its record
+                if (tries > 0) new Handler(Looper.getMainLooper()).postDelayed(() -> check(a, tries - 1), 1000);
+                return;
             }
+            expected(a);
+            String why = why(dead);
+            if (why != null) CrashActivity.show(a, why);
         } catch (Throwable t) { android.util.Log.w("winehost", "exit reasons: " + t); }
+    }
+
+    /** What to tell the user, or null when the user ended the process (swiped the app away, force stop). */
+    private static String why(ApplicationExitInfo e) {
+        String detail = e.getDescription() == null ? "" : "\n" + e.getDescription();
+        switch (e.getReason()) {
+            case ApplicationExitInfo.REASON_USER_REQUESTED:
+            case ApplicationExitInfo.REASON_USER_STOPPED: return null;
+            case ApplicationExitInfo.REASON_CRASH_NATIVE: return "Wine crashed (native fault, signal " + e.getStatus() + ")" + detail;
+            case ApplicationExitInfo.REASON_LOW_MEMORY: return "Android closed Wine: out of memory" + detail;
+            case ApplicationExitInfo.REASON_EXIT_SELF: return "Wine closed by itself (exit code " + e.getStatus() + ")" + detail;
+            case ApplicationExitInfo.REASON_SIGNALED: return "Wine was killed (signal " + e.getStatus() + ")" + detail;
+            default: return "Wine stopped (reason " + e.getReason() + ", status " + e.getStatus() + ")" + detail;
+        }
     }
 
     private CrashWatch() { }

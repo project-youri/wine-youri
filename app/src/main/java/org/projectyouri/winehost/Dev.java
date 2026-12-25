@@ -12,6 +12,7 @@ import java.util.List;
 final class Dev {
     /** Kills the ":wine" process (Wine lives there). */
     static void stopWine(Context c) {
+        CrashWatch.expected(c);
         ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
         List<ActivityManager.RunningAppProcessInfo> list = am.getRunningAppProcesses();
         if (list == null) return;

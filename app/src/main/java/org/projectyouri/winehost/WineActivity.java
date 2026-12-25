@@ -72,6 +72,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                     android.net.Uri u = c.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                     if (u != null) try (java.io.OutputStream os = c.getContentResolver().openOutputStream(u)) { os.write(report.getBytes()); }
                 }
+                CrashWatch.expected(c);
                 CrashActivity.show(c, e.toString());
             } catch (Throwable ignored) { }
             if (old != null) old.uncaughtException(t, e);
@@ -84,6 +85,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         setRequestedOrientation("portrait".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                 : "auto".equals(o) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        CrashWatch.started(this);
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();
@@ -95,6 +97,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         addPreparing(getDisplayRoot());
         preloaderDialog.setLaunchCancel(() -> {
             new File(Logs.tmp(this), "launched").delete();
+            CrashWatch.expected(this);
             android.os.Process.killProcess(android.os.Process.myPid());
         });
         preloaderDialog.show(com.winlator.cmod.R.string.starting_up);
@@ -612,6 +615,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
 
     @Override protected void onDestroy() {
         super.onDestroy();
+        CrashWatch.expected(this);
         android.os.Process.killProcess(android.os.Process.myPid());
     }
 
@@ -662,6 +666,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         l.addView(copyError, new LinearLayout.LayoutParams(-2, -2));
         l.addView(button("Back", () -> {
             new File(Logs.tmp(this), "launched").delete();
+            CrashWatch.expected(this);
             android.os.Process.killProcess(android.os.Process.myPid());
         }), new LinearLayout.LayoutParams(-2, -2));
         l.addView(button("Hide this screen", () -> preparing.setVisibility(View.GONE)), new LinearLayout.LayoutParams(-2, -2));
