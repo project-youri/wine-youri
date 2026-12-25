@@ -314,6 +314,22 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show();
     }
 
+    /** "latest" needs Vulkan 1.3: a downloaded driver may have it, the phone's own is asked. */
+    private void chooseDxvk() {
+        Compat c = Compat.of(this, getIntent().getIntExtra("compat_container", 0), getIntent().getStringExtra("shortcut_path"));
+        boolean latest = c != null && "latest".equals(c.dxvkVersion());
+        if (latest) {
+            boolean custom = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("gpu_driver_on", true)
+                    && !Drivers.vulkanEnv(getFilesDir(), new StringBuilder()).isEmpty();
+            if (!custom && !getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, 0x403000)) {
+                android.util.Log.w("winehost", "latest DXVK needs Vulkan 1.3, this driver is older: using 1.10.3");
+                latest = false;
+            }
+        }
+        Installer.latestDxvk = latest;
+        android.util.Log.i("winehost", "DXVK build: " + (latest ? "latest" : "1.10.3"));
+    }
+
     private void begin(SurfaceHolder h) {
         if (started || booting) return;
         String abi = Installer.abi();
@@ -322,22 +338,31 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         File tmp = new File(getFilesDir(), "tmp");
         Dev.matchPrefix(getFilesDir(), root, prefix);
         prefix.mkdirs(); tmp.mkdirs();
+        chooseDxvk();
         // Done in the background before the start: a new prefix is created (DXVK and the Windows components are
         // copied into it, so it has to exist) and missing components are downloaded
         if (!booted) {
             boolean fresh = !new File(prefix, "drive_c/windows/system32/kernel32.dll").isFile();
             Compat early = Compat.of(this, getIntent().getIntExtra("compat_container", 0), getIntent().getStringExtra("shortcut_path"));
             java.util.List<String> need = early == null ? new java.util.ArrayList<>() : early.missing(getFilesDir(), root, prefix);
-            if (fresh || !need.isEmpty()) {
+            boolean oldDxvk = dxvkOn() && Installer.legacyDxvkMissing(getFilesDir());
+            if (fresh || !need.isEmpty() || oldDxvk) {
                 booting = true;
-                toast(fresh ? "Setting up Windows for the first time..." : "Downloading Windows components...");
+                toast(fresh ? "Setting up Windows for the first time..." : need.isEmpty() ? "Downloading DXVK 1.10.3..." : "Downloading Windows components...");
                 new Thread(() -> {
                     if (fresh) Native.initPrefix(root.getPath(), prefix.getPath(), tmp.getPath());
                     boolean got = Compat.download(getFilesDir(), need);
+                    if (oldDxvk) try {
+                        Installer.installLegacyDxvk(getApplicationContext());
+                    } catch (Exception e) {
+                        android.util.Log.w("winehost", "DXVK 1.10.3 not downloaded: " + e);
+                        got = false;
+                    }
+                    boolean all = got;
                     runOnUiThread(() -> {
                         booting = false;
                         booted = true;
-                        if (!got) toast("Windows components were not downloaded. Check your connection.");
+                        if (!all) toast("Some components were not downloaded. Check your connection.");
                         if (!isFinishing() && h.getSurface().isValid()) begin(h);
                     });
                 }, "prepare").start();
@@ -362,7 +387,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
 
         // ✅ Copy DXVK arm64x into prefix/system32 (in case reset prefix cleared it)
         try {
-            File dxvkKeep = new File(getFilesDir(), "components/dxvk");
+            File dxvkKeep = Installer.dxvkDir(getFilesDir());
             File arm64x = Installer.findFile(dxvkKeep, "dxgi.dll", 3);
             if (arm64x != null && arm64x.getParentFile() != null) {
                 File system32 = new File(prefix, "drive_c/windows/system32");

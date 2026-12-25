@@ -91,7 +91,7 @@ android {
         // We're preserving Winlator's request to keep targetSdkVersion at 28
         targetSdkVersion 28
 
-        versionCode 119
+        versionCode 120
         versionName "5.0"
 
         // Signed provenance for the Actions updater; local builds have no CI identity.
@@ -108,6 +108,10 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags ''
+                // CI keeps compiled objects between runs
+                if (System.getenv('USE_CCACHE')) {
+                    arguments '-DCMAKE_C_COMPILER_LAUNCHER=ccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache'
+                }
             }
         }
 
