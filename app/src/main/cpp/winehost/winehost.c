@@ -83,7 +83,12 @@ static void send_input(int type, int a, int b, float x, float y)
 }
 static void send_touch(int action, int id, float x, float y) { send_input(INPUT_TOUCH, action, id, x, y); }
 static void send_button(int button, int down, float x, float y) { send_input(INPUT_BUTTON, button, down, x, y); }
-static void send_key(int code, int down) { send_input(INPUT_KEY, code, down, 0, 0); }
+static void send_key(int code, int down)
+{
+    static int logged;
+    if (logged < 30) { logged++; LOG("key %d %s", code, down ? "down" : "up"); }
+    send_input(INPUT_KEY, code, down, 0, 0);
+}
 static void send_text(int cp) { send_input(INPUT_TEXT, cp, 0, 0, 0); }
 static void send_scroll(float dx, float dy) { send_input(INPUT_SCROLL, 0, 0, dx, dy); }
 

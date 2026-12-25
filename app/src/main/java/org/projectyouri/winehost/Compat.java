@@ -112,6 +112,12 @@ final class Compat {
         return v == null ? "" : v.replace('\u0002', ',');
     }
 
+    String dxvkVersion() {
+        try {
+            return DXVKConfigDialog.parseConfig(pick("dxwrapperConfig", container.getDXWrapperConfig())).get("version");
+        } catch (Throwable t) { return null; }
+    }
+
     /** The files: versions, components and drives. Returns DLL overrides for the native components, or "". */
     String apply(File files, File root, File prefix) {
         StringBuilder log = new StringBuilder();
@@ -122,7 +128,7 @@ final class Compat {
         try { overrides = components(root, prefix, windows); } catch (Throwable t) { Log.w(TAG, "components: " + t); }
         try {
             String dxvk = DXVKConfigDialog.parseConfig(pick("dxwrapperConfig", container.getDXWrapperConfig())).get("version");
-            if (dxvk != null && !dxvk.isEmpty() && !dxvk.equals("1.10.3"))
+            if (dxvk != null && !dxvk.isEmpty() && !dxvk.equals("1.10.3") && !dxvk.equals("latest"))
                 content(ContentProfile.ContentType.CONTENT_TYPE_DXVK, dxvk, windows, null);
         } catch (Throwable t) { Log.w(TAG, "DXVK version: " + t); }
         try { fex(files, root, prefix, windows); } catch (Throwable t) { Log.w(TAG, "FEXCore version: " + t); }

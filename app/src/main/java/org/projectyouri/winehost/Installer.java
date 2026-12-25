@@ -53,6 +53,34 @@ final class Installer {
         for (File f : l) if (f.isFile()) try (InputStream in = new java.io.FileInputStream(f)) { copy(in, new File(to, f.getName())); }
     }
 
+    /* The newest DXVK refuses drivers below Vulkan 1.3 (the phone's own Mali driver is 1.1), so the last 1.10.3 build
+     * is kept beside it and is what the "1.10.3" setting means; "latest" in the settings picks the newest. */
+    private static final String LEGACY_DXVK = ORG + "youri-dxvk/releases/download/dxvk-20261215-e4fd5e9/dxvk-android.tar.xz";
+    private static final String LEGACY_DXVK_SHA256 = "4eb6f049ab47e43ac3947fe12c073264ba2c0d2c28c64d3f021f00873eb3cc62";
+    static volatile boolean latestDxvk;
+
+    private static File legacyDir(File files) { return new File(files, "components/dxvk-1.10.3"); }
+
+    /** The build that the current setting uses. */
+    static File dxvkDir(File files) {
+        File legacy = legacyDir(files);
+        return !latestDxvk && findDir(legacy, "arm64x", 2) != null ? legacy : new File(files, "components/dxvk");
+    }
+
+    static boolean legacyDxvkMissing(File files) {
+        return !latestDxvk && new File(files, "components/dxvk").isDirectory() && findDir(legacyDir(files), "arm64x", 2) == null;
+    }
+
+    /** Blocks: call from a background thread. */
+    static void installLegacyDxvk(android.content.Context c) throws Exception {
+        final File files = c.getFilesDir(), part = new File(files, "components/dxvk-1.10.3.new");
+        File archive = Remote.download(c, LEGACY_DXVK, LEGACY_DXVK_SHA256);
+        Dev.deleteTree(part);
+        extractTarXz(archive, files, name -> new File(part, name));
+        Dev.deleteTree(legacyDir(files));
+        if (!part.renameTo(legacyDir(files))) throw new java.io.IOException("Cannot save DXVK 1.10.3");
+    }
+
     static void installDxvk(File files) throws Exception {
         final File d = new File(files, "components/dxvk");
         File archive = fetch(files, ORG + "youri-dxvk/releases/latest/download/dxvk-android.tar.xz");
@@ -78,7 +106,7 @@ final class Installer {
     }
 
     static void applyDxvk(File files) throws Exception {
-        File keep = new File(files, "components/dxvk"), r = root(files);
+        File keep = dxvkDir(files), r = root(files);
         if (!keep.exists()) return;
 
         // ✅ Copy ARM64X -> lib/wine/aarch64-windows (builtin)
@@ -121,7 +149,7 @@ final class Installer {
     }
 
     static boolean dxvkApplied(File files) {
-        File from = findDir(new File(files, "components/dxvk"), "arm64x", 2);
+        File from = findDir(dxvkDir(files), "arm64x", 2);
         if (from == null) return true;
         File a = new File(from, "d3d11.dll"), b = new File(root(files), "lib/wine/aarch64-windows/d3d11.dll");
         return a.exists() && b.exists() && a.length() == b.length();
