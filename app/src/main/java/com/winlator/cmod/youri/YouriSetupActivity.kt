@@ -211,10 +211,16 @@ class YouriSetupActivity : ComponentActivity() {
             }
             Installs.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             BoxWithConstraints(Modifier.weight(1f)) {
-                val side = if (maxWidth > 560.dp) 210.dp else 116.dp
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LazyColumn(Modifier.width(side).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(Installs.items) { Tab(it, it.key == item.key) { selected = it.key } }
+                // a phone held upright: tabs on top and the whole width for the list
+                if (maxWidth < 600.dp) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ScrollableTabRow(selectedTabIndex = Installs.items.indexOf(item), edgePadding = 0.dp,
+                        containerColor = MaterialTheme.colorScheme.background) {
+                        Installs.items.forEach { Tab(selected = it.key == item.key, onClick = { selected = it.key }, text = { Text(it.title) }) }
+                    }
+                    Releases(item, Modifier.weight(1f).fillMaxWidth())
+                } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyColumn(Modifier.width(210.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(Installs.items) { SideTab(it, it.key == item.key) { selected = it.key } }
                     }
                     Releases(item, Modifier.weight(1f).fillMaxHeight())
                 }
@@ -223,7 +229,7 @@ class YouriSetupActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Tab(item: Item, selected: Boolean, choose: () -> Unit) {
+    private fun SideTab(item: Item, selected: Boolean, choose: () -> Unit) {
         OutlinedCard(onClick = choose, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -234,40 +240,42 @@ class YouriSetupActivity : ComponentActivity() {
         }
     }
 
+    /** One card holding every version, a line each. */
     @Composable
     private fun Releases(item: Item, modifier: Modifier) {
-        LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                Column {
-                    Text(item.about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (item.key == "dxvk") Text("The version chosen here is used when a container's DXVK version is \"latest\".",
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(item.about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (item.key == "dxvk") Text("The version chosen here is used when a container's DXVK version is \"latest\".",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val list = item.releases
-            when {
-                // the driver is chosen for this GPU from the manifest: there is one build to offer
-                item.key == "drivers" -> item {
-                    Release(item, item.installed ?: "nightly", "Matched to your GPU", recommended = true,
+            OutlinedCard(Modifier.fillMaxWidth().weight(1f, fill = false), shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                when {
+                    // the driver is chosen for this GPU from the manifest: there is one build to offer
+                    item.key == "drivers" -> Release(item, item.installed ?: "nightly", "Matched to your GPU", recommended = true,
                         installed = item.installed != null, again = true) { Installs.start(filesDir, listOf(item), manager) }
-                }
-                list == null -> item {
-                    val failed = item.loadError
-                    if (failed == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else Column {
-                        Text(failed, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = { Installs.load(item) }, shape = RoundedCornerShape(14.dp)) { Text("Retry") }
+                    list == null -> Column(Modifier.padding(16.dp)) {
+                        val failed = item.loadError
+                        if (failed == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else {
+                            Text(failed, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = { Installs.load(item) }, shape = RoundedCornerShape(14.dp)) { Text("Retry") }
+                        }
                     }
-                }
-                list.isEmpty() -> item { Text("No releases yet", style = MaterialTheme.typography.bodySmall) }
-                else -> {
-                    val newest = Installs.newest(list)
-                    items(list) { rel ->
-                        val version = YouriInstaller.versionOf(item.repo, rel)
-                        Release(item, version, "${rel[4]}  ·  ${(rel[2].toLongOrNull() ?: 0L) / (1024 * 1024)} MB",
-                            recommended = rel === newest, installed = item.installed == version, again = false) {
-                            Installs.start(filesDir, listOf(item), manager, rel)
+                    list.isEmpty() -> Text("No releases yet", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
+                    else -> {
+                        val newest = Installs.newest(list)
+                        LazyColumn {
+                            items(list) { rel ->
+                                val version = YouriInstaller.versionOf(item.repo, rel)
+                                if (rel !== list.first()) HorizontalDivider(Modifier.padding(horizontal = 14.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant)
+                                Release(item, version, "${rel[4]}  ·  ${(rel[2].toLongOrNull() ?: 0L) / (1024 * 1024)} MB",
+                                    recommended = rel === newest, installed = item.installed == version, again = false) {
+                                    Installs.start(filesDir, listOf(item), manager, rel)
+                                }
+                            }
                         }
                     }
                 }
@@ -278,21 +286,22 @@ class YouriSetupActivity : ComponentActivity() {
     @Composable
     private fun Release(item: Item, version: String, details: String, recommended: Boolean, installed: Boolean, again: Boolean, install: () -> Unit) {
         val active = Installs.working && item.state == State.Working && (again || Installs.workingVersion == version)
-        OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
-            Column(Modifier.padding(14.dp)) {
-                if (recommended) Text("Recommended", style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text(version, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(details, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    FilledTonalButton(enabled = !Installs.working && (again || !installed), shape = RoundedCornerShape(14.dp), onClick = install) {
-                        Text(if (active) "Working" else if (!installed) "Install" else if (again) "Reinstall" else "Installed")
-                    }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(version, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(details, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (recommended) Text("Recommended", style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
-                if (active) Progress()
+                Spacer(Modifier.width(10.dp))
+                // one width for every button, so the lines stay even
+                FilledTonalButton(enabled = !Installs.working && (again || !installed), shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.width(112.dp), contentPadding = PaddingValues(horizontal = 8.dp), onClick = install) {
+                    Text(if (active) "Working" else if (!installed) "Install" else if (again) "Reinstall" else "Installed", maxLines = 1)
+                }
             }
+            if (active) Progress()
         }
     }
 
