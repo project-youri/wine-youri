@@ -516,6 +516,12 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         // DXVK writes its own log files: they are added to the run log
         File dxvkLogs = Logs.dxvk(this);
         if (!env.contains("DXVK_LOG_PATH=")) env += "\nDXVK_LOG_PATH=Z:" + dxvkLogs.getAbsolutePath();
+        // the run log says which settings reached the game: a crash can come from any one of them
+        StringBuilder used = new StringBuilder();
+        for (String l : env.split("\n"))
+            if (l.matches("(WRAPPER|DXVK|FEX|MESA|PANVK|TU|MALI|ZINK|VKD3D)_[A-Z0-9_]*=.*|WINEHOST_CPUS=.*") && !l.startsWith("DXVK_LOG_PATH="))
+                used.append(' ').append(l);
+        env += "\nWINEHOST_SETTINGS=" + (used.length() == 0 ? " (all default)" : used.toString());
         try {
             String path = exe;
             if (!exe.contains(":") && !exe.contains("\\") && !exe.contains("/"))
