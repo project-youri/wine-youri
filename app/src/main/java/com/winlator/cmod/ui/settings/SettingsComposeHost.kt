@@ -133,7 +133,6 @@ data class SettingsModel(
     val wineDebugOptions: List<String>,
     val showCursor: Boolean,
     val cursorName: String,
-    val gpuDriver: Boolean,
     val renderScalePercent: Int
 )
 
@@ -336,8 +335,6 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
             item("gpu-title") { SectionTitle("Graphics") }
             item("gpu") {
                 GroupCard {
-                    ToggleRow("Downloaded GPU driver (applies on next start)", model.gpuDriver) { callbacks.onBooleanChanged("gpu_driver_on", it) }
-                    GroupDivider()
                     RenderScaleRow(model.renderScalePercent, callbacks::onRenderScaleChanged)
                 }
             }

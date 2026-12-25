@@ -460,7 +460,6 @@ public class SettingsFragment extends Fragment {
                 wineDebugOptions,
                 preferences.getBoolean("cursor_show", true),
                 org.projectyouri.winehost.CursorStore.name(requireContext()),
-                preferences.getBoolean("gpu_driver_on", true),
                 renderScale()
         );
     }

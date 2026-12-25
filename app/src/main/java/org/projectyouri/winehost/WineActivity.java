@@ -319,8 +319,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         Compat c = Compat.of(this, getIntent().getIntExtra("compat_container", 0), getIntent().getStringExtra("shortcut_path"));
         boolean latest = c != null && "latest".equals(c.dxvkVersion());
         if (latest) {
-            boolean custom = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("gpu_driver_on", true)
-                    && !Drivers.vulkanEnv(getFilesDir(), new StringBuilder()).isEmpty();
+            boolean custom = !Drivers.vulkanEnv(getFilesDir(), new StringBuilder()).isEmpty();
             if (!custom && !getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, 0x403000)) {
                 android.util.Log.w("winehost", "latest DXVK needs Vulkan 1.3, this driver is older: using 1.10.3");
                 toast("Latest DXVK needs the downloaded GPU driver. Using 1.10.3.");
@@ -412,9 +411,9 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             android.util.Log.w("winehost", "DXVK -> system32 copy failed: " + e);
         }
 
-        // GPU driver: the downloaded driver through the wrapper, unless the user turned it off
-        String driverNote = "system (downloaded GPU driver is turned off or set by the environment)";
-        if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("gpu_driver_on", true) && !env.contains("WINE_VULKAN_LIBRARY=")) {
+        // GPU driver: the downloaded driver through the wrapper whenever it is installed
+        String driverNote = "set by the environment";
+        if (!env.contains("WINE_VULKAN_LIBRARY=")) {
             StringBuilder why = new StringBuilder();
             String vk = Drivers.vulkanEnv(getFilesDir(), why);
             if (!vk.isEmpty()) {
@@ -460,6 +459,9 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             for (String dll : new String[] { "dxgi.dll", "d3d11.dll", "d3d10core.dll", "d3d9.dll" })
                 android.util.Log.i("winehost", "dxvk check " + dir + "/" + dll + ": " + peInfo(new File(prefix, "drive_c/windows/" + dir + "/" + dll)));
         android.util.Log.i("winehost", "dxvk env: " + (env.contains("WINEDLLOVERRIDES=") ? env.replaceAll("(?s).*(WINEDLLOVERRIDES=[^\\n]*).*", "$1") : "no overrides"));
+
+        // the desktop's windows live on the desktop named in "/desktop=name,WxH": the driver sends input there
+        if (args != null && args.startsWith("/desktop=")) env += "\nWINEANDROID_DESKTOP=" + args.substring(9).split("[, ]", 2)[0];
 
         env += "\nWINEHOST_NOTE=dxvk " + (dxvkOn() ? "on" : "off") + ", zink switch " + (zinkOn() ? "on" : "off")
                 + ", DXVK build " + (Installer.latestDxvk ? "latest" : "1.10.3") + ", GPU driver " + driverNote
