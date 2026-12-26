@@ -14,7 +14,7 @@ Device: itel S665L, Unisoc T606, Mali-G57 (v9), Android 12, 1620x720.
 ## Rules of the project
 - Replies in Arabic; all app UI text in English.
 - No links in commit messages or code comments; no attribution or signature lines.
-- Commits as `mrYouri <noreply@users.noreply.github.com>`.
+- Commits as `mrYouri`, with the owner's GitHub no-reply address.
 - Work on `main`. The `ludashi` branch is kept until the owner deletes it.
 - Engine and driver builds are started by the owner. Check every change with a CI build.
 - Bump versionCode before a release. Settings go in Settings screens, not in the in-game sidebar.
