@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - "ludashi"
+      - "main"
       - "5.0"
       - "feature/actions-updater"
 
