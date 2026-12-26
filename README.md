@@ -33,7 +33,7 @@ Open [Actions](https://github.com/project-youri/wine-youri/actions), pick the ne
 
 <p align="center">
   <img src="docs/images/youri.png" alt="Youri in white" width="32%">
-  <img src="docs/images/youri-eyes.gif" alt="Youri's eyes" width="32%">
+  <img src="docs/images/youri-play.gif" alt="Youri holding a phone" width="32%">
   <img src="docs/images/youri-black.png" alt="Youri in black" width="32%">
 </p>
 
