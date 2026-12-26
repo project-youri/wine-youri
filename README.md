@@ -1,55 +1,56 @@
-
-
 <p align="center">
-  <img src="logo.png" alt="Winlator Bionic" width="600">
+  <img src="docs/images/banner.png" alt="Youri" width="100%">
 </p>
 
-# Winlator Bionic
+# Tono-Youri
 
-[![Downloads](https://img.shields.io/github/downloads/StevenMXZ/Winlator-Ludashi/total.svg?style=flat-square&label=downloads)](https://github.com/StevenMXZ/Winlator-Ludashi/releases) [![Stars](https://img.shields.io/github/stars/StevenMXZ/Winlator-Ludashi?style=flat-square&logo=github&color=ffb300)](https://github.com/StevenMXZ/Winlator-Ludashi/stargazers) [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/JWdQqXkayG)
+An Android app for running Windows games on ARM64 phones. It is based on [Winlator-Ludashi](https://github.com/StevenMXZ/Winlator-Ludashi) and runs them on **Winedroid**, a Wine 11 build made natively for Android (Bionic), with no X server.
 
-Winlator is an Android application that lets you run Windows (x86\_64) applications with Wine. It supports standard `x86_64` containers using Box86/Box64, as well as `Arm64EC` containers which utilize FEXCore (for 64/32-bit) or an optional WowBox64 (for 32-bit).
+## Status
 
-This is a fork of the **Winlator Bionic** project by [Pipetto-crypto](https://github.com/Pipetto-crypto/winlator).
+Early work in progress, tested on one phone (Unisoc T606, Mali-G57, Android 12).
 
-## APK Build Explanations
+- A Unity Direct3D 11 game runs with DXVK 1.10.3.
+- The latest DXVK still freezes on that game.
+- Audio does not work there yet.
 
-### what is Ludashi?
+## Get the app
 
-The Ludashi Build is functionally identical to the standard Bionic app, but the package name has been renamed to mimic Ludashi, a popular benchmark app. Some Android phones — especially Xiaomi devices — may automatically enable performance mode when such apps are detected, potentially reducing throttling and boosting performance slightly.
+Open [Actions](https://github.com/project-youri/wine-youri/actions), pick the newest successful run of `main` and download the APK artifact. On first launch the app downloads what it needs.
 
-### Dev-Vanilla Build
+## Parts
 
-This is the standard, unmodified build. It uses the original package name, which allows it to be installed alongside other popular Winlator forks (like the coffincolors version) without any package conflicts.
+| Repository | What it is |
+| --- | --- |
+| [youri-winedroid](https://github.com/project-youri/youri-winedroid) | Wine on Bionic |
+| [youri-wrapper](https://github.com/project-youri/youri-wrapper) | Vulkan wrapper |
+| [youri-drivers](https://github.com/project-youri/youri-drivers) | GPU drivers |
+| [youri-dxvk](https://github.com/project-youri/youri-dxvk) | DXVK |
+| [youri-zink](https://github.com/project-youri/youri-zink) | OpenGL through Zink |
+| [youri-FEX](https://github.com/project-youri/youri-FEX) | x86 emulation |
 
-### RedMagic Build
+## Youri
 
-This build mimics the package name of Genshin Impact. This is specifically designed for RedMagic devices, as the phone's software may detect this package name to enable hardware-specific gaming enhancements, such as built-in frame generation (framegen). Using this build may unlock these features and improve performance on supported RedMagic phones.
+<p align="center">
+  <img src="docs/images/youri.png" alt="Youri in white" width="32%">
+  <img src="docs/images/youri-eyes.gif" alt="Youri's eyes" width="32%">
+  <img src="docs/images/youri-black.png" alt="Youri in black" width="32%">
+</p>
 
-# Installation
+Her eyes are blue in white and red in black. When she gets angry they turn red.
 
-1.  Download and install the latest APK from this repository's [Releases section](https://github.com/StevenMXZ/Winlator-Ludashi/releases) (choose your preferred build: `dev-vanilla`, `ludashi`, or `redmagic`).
-2.  Launch the app and wait for the installation process to finish.
+<details>
+<summary>Expressions</summary>
+<p align="center"><img src="docs/images/expressions.png" alt="Expressions" width="100%"></p>
+</details>
 
-# Useful Tips
-
-  - Here is a tutorial from ZeroKimchi channel on how to use Winlator Bionic:
-    https://youtu.be/EJDWZUGF9sk?si=e3Z-DdmMJSYKduWz
-  - If you are using an `x86_64` container and experiencing performance issues, try changing the Box86/Box64 preset to **Performance** in Container Settings -\> Advanced Tab.
-  - If you are using an `Arm64EC` container, try swapping between different FEXCore versions (2505,2507 etc) in the container settings for better compatibility or performance.
-  - For applications that use .NET Framework, try installing Wine Mono found in Start Menu -\> System Tools.
-  - If some older games don't open, try adding the environment variable MESA\_EXTENSION\_MAX\_YEAR=2003 in Container Settings -\> Environment Variables.
-  - Try running the games using the shortcut on the Winlator home screen, there you can define individual settings for each game.
-  - To speed up the installers, try changing the Box86/Box64 preset to Intermediate in Container Settings -\> Advanced Tab.
-
-# Additional Components & Updates
-
-You can find updated components (known as `wcps`) to improve compatibility and performance, as well as new drivers, at the links below:
-
-  - **Winlator Components (FEXCore, Box64/Box86, DXVK, etc.):**
-      - [StevenMXZ's Winlator-Contents Repository](https://github.com/StevenMXZ/Winlator-Contents)
-  - **Adreno GPU Drivers (Turnip):**
-      - [Kimchi's AdrenoToolsDrivers Releases](https://www.google.com/search?q=https://github.com/K11MCH1/AdrenoToolsDrivers/releases)
+## Mascot
+Youri is based on a free VRoid model by Liska:  
+https://twitter.com/LiskaVtuber  
+Source: https://booth.pm/en/items/5407874  
+Modified (eyes and hair color) with permission.  
+Blendshapes: Hanatool.  
+The model is not covered by this repo's code license.
 
 # Credits and Third-party apps
 
@@ -76,11 +77,8 @@ You can find updated components (known as `wcps`) to improve compatibility and p
 # License
 
 Winlator Ludashi is licensed under the [GNU General Public License v3.0](LICENSE). Third-party licenses and the original Winlator MIT notice are preserved in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+  - **Winlator-Ludashi** by [StevenMXZ](https://github.com/StevenMXZ/Winlator-Ludashi), the base of this app
 
-## Mascot
-Youri is based on a free VRoid model by Liska:  
-https://twitter.com/LiskaVtuber  
-Source: https://booth.pm/en/items/5407874  
-Modified (eyes and hair color) with permission.  
-Blendshapes: Hanatool.  
-The model is not covered by this repo's code license.
+# License
+
+[GNU General Public License v3.0](LICENSE). Third-party licenses and the original Winlator MIT notice are preserved in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

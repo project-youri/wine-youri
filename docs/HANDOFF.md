@@ -1,9 +1,9 @@
-# Handoff: Tono-Youri (branch `ludashi`), state as of 2026-12-23
+# Handoff: Tono-Youri (`main`), state as of 2026-12-26
 
 ## Where things are
 | What | Where |
 | --- | --- |
-| App (Winlator-Ludashi based, `youri.tono`, versionCode 110) | wine-youri, branch `ludashi` |
+| App (Winlator-Ludashi based, `youri.tono`, versionCode 129) | wine-youri, `main` |
 | Wine engine (Wine 11 on Bionic) | youri-winedroid, `main` |
 | Vulkan wrapper (Mesa fork + Android WSI patch) | youri-wrapper, `main`, release `nightly` |
 | Drivers (PanVK and others) | youri-drivers, `main` |
@@ -15,7 +15,7 @@ Device: itel S665L, Unisoc T606, Mali-G57 (v9), Android 12, 1620x720.
 - Replies in Arabic; all app UI text in English.
 - No links in commit messages or code comments; no attribution or signature lines.
 - Commits as `mrYouri <noreply@users.noreply.github.com>`.
-- `ludashi` is not merged into `main` or deleted until the owner says so.
+- Work on `main`. The `ludashi` branch is kept until the owner deletes it.
 - Engine and driver builds are started by the owner. Check every change with a CI build.
 - Bump versionCode before a release. Settings go in Settings screens, not in the in-game sidebar.
 - Presentation stays zero-copy.
