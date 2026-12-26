@@ -201,6 +201,7 @@
     <!-- TextView for displaying the empty state message -->
     <TextView
         android:id="@+id/TVEmptyState"
+        android:drawableTop="@drawable/youri_think"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"

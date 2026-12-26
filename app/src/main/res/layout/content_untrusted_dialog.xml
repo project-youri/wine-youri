@@ -9,6 +9,13 @@
         android:orientation="vertical"
         android:padding="8dp">
 
+        <ImageView
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:layout_gravity="center_horizontal"
+            android:importantForAccessibility="no"
+            android:src="@drawable/youri_baka" />
+
         <TextView
             android:id="@+id/TVType"
             android:layout_width="match_parent"

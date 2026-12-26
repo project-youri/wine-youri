@@ -145,8 +145,9 @@
 
         <TextView
             android:id="@+id/TVEmptyText"
+            android:drawableTop="@drawable/youri_think"
             android:layout_width="match_parent"
-            android:layout_height="96dp"
+            android:layout_height="wrap_content"
             android:gravity="center"
             android:text="@string/no_items_to_display"
             android:textColor="@color/ui_text_muted"

@@ -19,6 +19,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -99,8 +100,9 @@ object ThemedAlertHost {
         onConfirm: Runnable,
         destructive: Boolean = false
     ) {
+        val deleting = destructive || confirmLabel == "Delete" || confirmLabel == activity.getString(R.string.remove)
         showOverlay(activity) { dismiss ->
-            DialogBody(title, message) {
+            DialogBody(title, message, if (deleting) R.drawable.youri_please else 0) {
                 OutlinedButton(
                     onClick = dismiss,
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
@@ -121,7 +123,7 @@ object ThemedAlertHost {
     @JvmOverloads
     fun info(activity: AppCompatActivity, title: String, message: String, onConfirm: Runnable? = null) {
         showOverlay(activity) { dismiss ->
-            DialogBody(title, message) {
+            DialogBody(title, message, R.drawable.youri_shock) {
                 Button(
                     onClick = { dismiss(); onConfirm?.run() },
                     colors = ButtonDefaults.buttonColors(containerColor = controlAccentColor(), contentColor = MaterialTheme.colorScheme.onPrimary)
@@ -449,11 +451,18 @@ object ThemedAlertHost {
 private fun ColumnScope.DialogBody(
     title: String,
     message: String,
+    @DrawableRes sticker: Int,
     buttons: @Composable () -> Unit
 ) {
     ThemedDialogTitle(title)
     ThemedDialogScrollBody {
-        Text(message, style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (sticker != 0) {
+                Image(painterResource(sticker), contentDescription = null, modifier = Modifier.size(72.dp))
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f, fill = false))
+        }
     }
     Spacer(Modifier.height(18.dp))
     Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

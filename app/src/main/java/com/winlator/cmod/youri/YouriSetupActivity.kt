@@ -213,6 +213,8 @@ class YouriSetupActivity : ComponentActivity() {
         LaunchedEffect(item.key) { Installs.load(item) }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.youri_approve), contentDescription = null, modifier = Modifier.size(48.dp))
+                Spacer(Modifier.width(10.dp))
                 Text("Components", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = { finish() }, shape = RoundedCornerShape(14.dp)) { Text("Close") }
             }
