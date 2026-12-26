@@ -57,7 +57,7 @@ object AboutComposeDialog {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Image(icon, contentDescription = null, modifier = Modifier.size(68.dp))
-                    Text("Winlator Ludashi", style = MaterialTheme.typography.headlineSmall,
+                    Text("Youri Hub", style = MaterialTheme.typography.headlineSmall,
                         textAlign = TextAlign.Center)
                     Text(uiStr(R.string.version) + " " + info.versionName.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,

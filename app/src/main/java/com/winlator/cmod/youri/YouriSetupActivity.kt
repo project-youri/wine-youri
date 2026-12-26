@@ -187,7 +187,7 @@ class YouriSetupActivity : ComponentActivity() {
     @Composable
     private fun Welcome(start: () -> Unit) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Tono-Youri", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+            Text("Youri Hub", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Text("Windows games on your phone", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(28.dp))

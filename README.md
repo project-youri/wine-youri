@@ -2,7 +2,7 @@
   <img src="docs/images/banner.png" alt="Youri" width="100%">
 </p>
 
-# Tono-Youri
+# Youri Hub
 
 An Android app for running Windows games on ARM64 phones. It is based on [Winlator-Ludashi](https://github.com/StevenMXZ/Winlator-Ludashi) and runs them on **Winedroid**, a Wine 11 build made natively for Android (Bionic), with no X server.
 

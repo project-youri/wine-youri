@@ -28,7 +28,7 @@ public final class YouriInstaller {
             c.setConnectTimeout(15000);
             c.setReadTimeout(20000);
             c.setRequestProperty("Accept", "application/vnd.github+json");
-            c.setRequestProperty("User-Agent", "Tono-Youri");
+            c.setRequestProperty("User-Agent", "Youri-Hub");
             if (c.getResponseCode() == 200) {
                 StringBuilder sb = new StringBuilder();
                 try (InputStream in = c.getInputStream()) {
@@ -62,7 +62,7 @@ public final class YouriInstaller {
         c.setConnectTimeout(15000);
         c.setReadTimeout(20000);
         c.setRequestProperty("Accept", "application/vnd.github+json");
-        c.setRequestProperty("User-Agent", "Tono-Youri");
+        c.setRequestProperty("User-Agent", "Youri-Hub");
         int code = c.getResponseCode();
         if (code == 403 || code == 429) throw new java.io.IOException("GitHub limit reached, try again later");
         if (code != 200) throw new java.io.IOException("HTTP " + code);

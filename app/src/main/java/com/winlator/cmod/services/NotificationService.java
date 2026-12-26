@@ -59,8 +59,8 @@ public class NotificationService extends Service {
 
         Notification notification = new NotificationCompat.Builder(this, MainActivity.NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.winlator_mark)
-                .setContentTitle("Winlator")
-                .setContentText("Winlator is running")
+                .setContentTitle("Youri Hub")
+                .setContentText("Youri Hub is running")
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentIntent(contentIntent)
                 .addAction(R.drawable.icon_exit, "Exit", exitPendingIntent)

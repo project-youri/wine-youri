@@ -66,7 +66,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
                 if (dir != null) Logs.write(new File(dir, "crash-game.txt"), report);
                 if (Build.VERSION.SDK_INT >= 29) {
                     android.content.ContentValues v = new android.content.ContentValues();
-                    v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "Tono-Youri-crash.txt");
+                    v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "Youri-Hub-crash.txt");
                     v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
                     v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
                     android.net.Uri u = c.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);

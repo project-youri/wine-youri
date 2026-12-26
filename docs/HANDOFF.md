@@ -1,9 +1,9 @@
-# Handoff: Tono-Youri (`main`), state as of 2026-12-26
+# Handoff: Youri Hub (`main`), state as of 2026-12-26
 
 ## Where things are
 | What | Where |
 | --- | --- |
-| App (Winlator-Ludashi based, `youri.tono`, versionCode 129) | wine-youri, `main` |
+| App (Winlator-Ludashi based, `youri.tono`, versionCode 130) | wine-youri, `main` |
 | Wine engine (Wine 11 on Bionic) | youri-winedroid, `main` |
 | Vulkan wrapper (Mesa fork + Android WSI patch) | youri-wrapper, `main`, release `nightly` |
 | Drivers (PanVK and others) | youri-drivers, `main` |

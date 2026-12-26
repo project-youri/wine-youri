@@ -163,7 +163,7 @@ jobs:
       - name: Upload signed release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Tono-Youri-release-${{ github.run_number }}-r${{ github.run_attempt }}
+          name: Youri-Hub-release-${{ github.run_number }}-r${{ github.run_attempt }}
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
