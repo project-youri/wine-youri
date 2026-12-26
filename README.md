@@ -76,3 +76,11 @@ You can find updated components (known as `wcps`) to improve compatibility and p
 # License
 
 Winlator Ludashi is licensed under the [GNU General Public License v3.0](LICENSE). Third-party licenses and the original Winlator MIT notice are preserved in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+## Mascot
+Youri is based on a free VRoid model by Liska:  
+https://twitter.com/LiskaVtuber  
+Source: https://booth.pm/en/items/5407874  
+Modified (eyes and hair color) with permission.  
+Blendshapes: Hanatool.  
+The model is not covered by this repo's code license.
