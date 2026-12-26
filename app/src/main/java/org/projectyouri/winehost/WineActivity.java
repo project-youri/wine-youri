@@ -521,7 +521,8 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         for (String l : env.split("\n"))
             if (l.matches("(WRAPPER|DXVK|FEX|MESA|PANVK|TU|MALI|ZINK|VKD3D)_[A-Z0-9_]*=.*|WINEHOST_CPUS=.*") && !l.startsWith("DXVK_LOG_PATH="))
                 used.append(' ').append(l);
-        env += "\nWINEHOST_SETTINGS=" + (used.length() == 0 ? " (all default)" : used.toString());
+        env += "\nWINEHOST_SETTINGS=" + (used.length() == 0 ? " (all default)" : used.toString())
+                + " | from " + (compat == null ? "app settings only (no container)" : compat.source());
         try {
             String path = exe;
             if (!exe.contains(":") && !exe.contains("\\") && !exe.contains("/"))
