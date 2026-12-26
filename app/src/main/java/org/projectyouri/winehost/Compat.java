@@ -183,7 +183,7 @@ final class Compat {
 
     /* The component archives are not in the app: they are downloaded the first time they are needed */
     private static final String COMPONENTS_URL =
-            "https://raw.githubusercontent.com/project-youri/wine-youri/b8783378f401a296d41b69722183b1ecfad6e997/wincomponents/";
+            "https://raw.githubusercontent.com/project-youri/wine-youri/4c849ec2db2a03f07fb239dbf5c4333ccab9baca/wincomponents/";
 
     private static File archive(File files, String component) {
         return new File(files, "components/wincomponents/" + component + ".tzst");

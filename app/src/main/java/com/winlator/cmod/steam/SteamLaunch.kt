@@ -67,7 +67,7 @@ object SteamLaunch {
     }
     /* Valve's client is not in the app: it is downloaded when Real Steam is first prepared */
     private const val CLIENT_URL = "https://raw.githubusercontent.com/project-youri/wine-youri/" +
-        "5c5f9b41e2a326d5d6d07e6a9143ddfdb0c321ae/app/src/main/assets/ludashisteam/bionic/valve-steam-x86_64.tzst"
+        "828536c3f4e0b393409b26d53a9bc3f7331658c5/app/src/main/assets/ludashisteam/bionic/valve-steam-x86_64.tzst"
     private const val CLIENT_SHA256 = "b827a4cedc5f27ac5aaf2ee742adf867bb327c2c7b1da4af34924ef12167ac01"
 
     private fun stageShortcut(context: Context, container: Container, id: Int, info: JSONObject, exe: String,
