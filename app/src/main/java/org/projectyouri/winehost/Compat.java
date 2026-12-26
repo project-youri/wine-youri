@@ -62,6 +62,13 @@ final class Compat {
         if (value != null && !value.isEmpty() && !("\n" + full).contains("\n" + key + "=")) env.append('\n').append(key).append('=').append(value);
     }
 
+    /** Where the settings were read from and which FEXCore preset each place holds, for the run log. */
+    String source() {
+        String box = "container " + container.id + " (preset " + container.getFEXCorePreset() + ")";
+        if (shortcut == null) return "no game shortcut, " + box;
+        return "game \"" + shortcut.name + "\" (preset " + shortcut.getExtra("fexcorePreset", "unset") + "), " + box;
+    }
+
     /** KEY=VALUE lines to add to {@code env}. Only values changed from the defaults are passed on. */
     String env(String env) {
         StringBuilder b = new StringBuilder();
