@@ -1,5 +1,8 @@
 package com.winlator.cmod.youri
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import com.winlator.cmod.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.verticalScroll
@@ -213,9 +216,10 @@ class YouriSetupActivity : ComponentActivity() {
         LaunchedEffect(item.key) { Installs.load(item) }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.youri_approve), contentDescription = null, modifier = Modifier.size(48.dp))
-                Spacer(Modifier.width(10.dp))
                 Text("Components", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Image(painterResource(R.drawable.youri_calm), contentDescription = null,
+                    modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+                Spacer(Modifier.width(12.dp))
                 OutlinedButton(onClick = { finish() }, shape = RoundedCornerShape(14.dp)) { Text("Close") }
             }
             Installs.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

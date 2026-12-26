@@ -1,5 +1,8 @@
 package com.winlator.cmod.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import android.app.Activity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -9,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -99,24 +101,6 @@ object AboutComposeDialog {
                 }
                 HorizontalDivider()
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(uiStr(R.string.app_info_forked_from), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { uri.openUri("https://github.com/Pipetto-crypto/winlator") },
-                        modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
-                        Icon(Icons.Outlined.AccountTree, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Winlator", style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface)
-                            Text("pipetto-crypto", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                    }
-                }
-                HorizontalDivider()
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Built on", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ProjectLink("Winlator-Ludashi by StevenMXZ", "https://github.com/StevenMXZ/Winlator-Ludashi")
@@ -133,7 +117,8 @@ object AboutComposeDialog {
                 }
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.youri_done), contentDescription = null, modifier = Modifier.size(64.dp))
+                    Image(painterResource(R.drawable.youri_done), contentDescription = null,
+                        modifier = Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Youri, the mascot", style = MaterialTheme.typography.titleSmall)
@@ -147,10 +132,6 @@ object AboutComposeDialog {
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Dale Melvin Blevens III (Fumer)", style = MaterialTheme.typography.bodyMedium)
                     projects.forEach { (name, url) -> ProjectLink(name, url) }
-                }
-                ExpandableSection(uiStr(R.string.glibc_exp_edition)) {
-                    ProjectLink("Winlator", "https://www.winlator.org")
-                    ProjectLink("longjunyu2 (GLIBC Fork)", "https://github.com/longjunyu2/winlator/tree/use-glibc-instead-of-proot")
                 }
             }
             Spacer(Modifier.height(12.dp))
