@@ -1,5 +1,6 @@
 package org.projectyouri.winehost;
 
+import android.widget.ImageView;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -44,6 +45,13 @@ public final class CrashActivity extends Activity {
         }).start()));
         head.addView(button("Close", v -> finish()));
         card.addView(head);
+
+        ImageView sad = new ImageView(this);
+        sad.setImageResource(com.winlator.cmod.R.drawable.youri_crash);
+        LinearLayout.LayoutParams face = new LinearLayout.LayoutParams(dp(96), dp(96));
+        face.gravity = Gravity.CENTER_HORIZONTAL;
+        face.topMargin = dp(12);
+        card.addView(sad, face);
 
         String reason = getIntent().getStringExtra("reason");
         TextView what = text(reason == null ? "" : reason, 13, 0xffa9abb4);

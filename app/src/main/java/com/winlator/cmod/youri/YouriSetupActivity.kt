@@ -1,5 +1,10 @@
 package com.winlator.cmod.youri
 
+import com.winlator.cmod.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.Image
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
@@ -186,7 +191,9 @@ class YouriSetupActivity : ComponentActivity() {
 
     @Composable
     private fun Welcome(start: () -> Unit) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(painterResource(R.drawable.youri_hello), contentDescription = null, modifier = Modifier.size(112.dp))
+            Spacer(Modifier.height(12.dp))
             Text("Youri Hub", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Text("Windows games on your phone", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -320,6 +327,8 @@ class YouriSetupActivity : ComponentActivity() {
     private fun Components() {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.youri_loading), contentDescription = null, modifier = Modifier.size(56.dp))
+                Spacer(Modifier.width(12.dp))
                 Text("Setting things up", style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (Installs.error != null) Button(enabled = !Installs.working, onClick = { installAll() }, shape = RoundedCornerShape(14.dp)) { Text("Retry") }

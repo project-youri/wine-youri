@@ -227,13 +227,7 @@ internal fun LibraryRoot(
                             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Surface(
-                                modifier = Modifier.size(72.dp),
-                                shape = RoundedCornerShape(20.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant
-                            ) {
-                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, null, modifier = Modifier.size(34.dp)) }
-                            }
+                            Image(painterResource(R.drawable.youri_empty), contentDescription = null, modifier = Modifier.width(160.dp))
                             Spacer(Modifier.height(16.dp))
                             Text(uiStr(R.string.ui_add_games), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         }

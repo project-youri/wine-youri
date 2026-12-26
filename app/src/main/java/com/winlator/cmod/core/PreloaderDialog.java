@@ -166,6 +166,7 @@ public class PreloaderDialog {
             artworkView.setVisibility(View.GONE);
         }
         launchScrim.setVisibility(hasArtwork ? View.VISIBLE : View.GONE);
+        dialog.findViewById(R.id.LaunchSticker).setVisibility(hasArtwork ? View.GONE : View.VISIBLE);
         applyLaunchTextColors(hasArtwork);
 
         if (!hasUserArtwork && !hasBanner && banner != null) {
@@ -203,6 +204,7 @@ public class PreloaderDialog {
         artworkView.setImageDrawable(null);
         artworkView.setVisibility(View.GONE);
         launchScrim.setVisibility(View.GONE);
+        dialog.findViewById(R.id.LaunchSticker).setVisibility(View.GONE);
         launchInfo.setVisibility(View.GONE);
         launchProgress.setVisibility(View.GONE);
         loadingPanel.setVisibility(View.VISIBLE);
@@ -388,6 +390,7 @@ public class PreloaderDialog {
         artworkView.setImageBitmap(artworkBitmap);
         artworkView.setVisibility(View.VISIBLE);
         launchScrim.setVisibility(View.VISIBLE);
+        dialog.findViewById(R.id.LaunchSticker).setVisibility(View.GONE);
         applyLaunchTextColors(true);
     }
 

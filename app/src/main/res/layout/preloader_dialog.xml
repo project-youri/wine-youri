@@ -24,6 +24,15 @@
         android:background="@drawable/loading_art_scrim"
         android:visibility="gone" />
 
+    <ImageView
+        android:id="@+id/LaunchSticker"
+        android:layout_width="150dp"
+        android:layout_height="150dp"
+        android:layout_gravity="center"
+        android:src="@drawable/youri_loading"
+        android:visibility="gone"
+        android:contentDescription="@null" />
+
     <LinearLayout
         android:id="@+id/LaunchInfo"
         android:layout_width="match_parent"

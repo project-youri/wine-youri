@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
@@ -71,13 +72,13 @@ object AboutComposeDialog {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val horizontal = maxWidth >= 260.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.2f
                     val github: @Composable (Modifier) -> Unit = { modifier ->
-                        OutlinedButton(onClick = { uri.openUri("https://github.com/StevenMXZ/Winlator-Ludashi") },
+                        OutlinedButton(onClick = { uri.openUri("https://github.com/project-youri/wine-youri") },
                             modifier = modifier, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
                             Text("GitHub", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     val report: @Composable (Modifier) -> Unit = { modifier ->
-                        OutlinedButton(onClick = { uri.openUri("https://github.com/StevenMXZ/Winlator-Ludashi/issues") },
+                        OutlinedButton(onClick = { uri.openUri("https://github.com/project-youri/wine-youri/issues") },
                             modifier = modifier, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
                             Text(uiStr(R.string.app_info_report_issue), style = MaterialTheme.typography.labelMedium)
                         }
@@ -94,13 +95,7 @@ object AboutComposeDialog {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(uiStr(R.string.app_info_developed_by), style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { uri.openUri("https://github.com/StevenMXZ") },
-                        modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
-                        Text("StevenMXZ", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface)
-                        Text(uiStr(R.string.app_info_maintainer), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    ProjectLink("mrYouki", "https://github.com/mrYouki")
                 }
                 HorizontalDivider()
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -120,6 +115,33 @@ object AboutComposeDialog {
                         Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                 }
+                HorizontalDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Built on", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ProjectLink("Winlator-Ludashi by StevenMXZ", "https://github.com/StevenMXZ/Winlator-Ludashi")
+                    ProjectLink("GameNative", "https://github.com/utkarshdalal/GameNative")
+                }
+                HorizontalDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("License", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Youri Hub is free software under the GNU General Public License v3.0, with no warranty.",
+                        style = MaterialTheme.typography.bodySmall)
+                    ProjectLink("GPL-3.0", "https://github.com/project-youri/wine-youri/blob/main/LICENSE")
+                    ProjectLink("Third-party notices", "https://github.com/project-youri/wine-youri/blob/main/THIRD_PARTY_NOTICES.txt")
+                }
+                HorizontalDivider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.youri_done), contentDescription = null, modifier = Modifier.size(64.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Youri, the mascot", style = MaterialTheme.typography.titleSmall)
+                        Text("3D model by Liska. Not covered by the code license.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                ProjectLink("Liska on X", "https://twitter.com/LiskaVtuber")
                 ExpandableSection(uiStr(R.string.credits_and_third_party_apps)) {
                     Text(uiStr(R.string.ui_big_picture_mode_music_by), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
