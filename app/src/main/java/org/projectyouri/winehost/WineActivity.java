@@ -506,6 +506,11 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             }
         }
 
+        // PanVK reads BC textures itself. The wrapper only trusts Qualcomm and Turnip with that and would decode them
+        // on its own, which loses pictures in games. "BCN Emulation: auto" therefore means off on PanVK.
+        if ((driverNote.contains("panvk") || driverNote.contains("panfrost")) && !("\n" + env).contains("\nWRAPPER_EMULATE_BCN="))
+            env += "\nWRAPPER_EMULATE_BCN=0";
+
         float refreshRate = getWindowManager().getDefaultDisplay().getRefreshRate();
         int hz = refreshRate > 1f ? Math.round(refreshRate) : 60;
         int wantHz = getIntent().getIntExtra("hz", 0);
