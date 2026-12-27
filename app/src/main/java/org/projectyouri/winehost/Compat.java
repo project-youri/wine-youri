@@ -168,7 +168,7 @@ final class Compat {
         String version = pick("fexcoreVersion", container.getFEXCoreVersion());
         File marker = new File(prefix, ".youri-fex");
         File builtin = new File(root, "lib/wine/aarch64-windows");
-        if (!version.isEmpty() && !version.equals(DefaultVersion.FEXCORE)
+        if (!version.isEmpty() && !version.equalsIgnoreCase(DefaultVersion.FEXCORE) && !version.equals("2611")
                 && content(ContentProfile.ContentType.CONTENT_TYPE_FEXCORE, version, windows, builtin)) {
             Logs.write(marker, version);
         } else if (marker.exists()) {

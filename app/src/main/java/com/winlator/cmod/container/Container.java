@@ -415,7 +415,8 @@ public class Container {
     }
 
     public void setFEXCoreVersion(String version) {
-        this.fexcoreVersion = version;
+        // "2611" is how older containers stored the built-in FEX
+        this.fexcoreVersion = "2611".equals(version) ? DefaultVersion.FEXCORE : version;
     }
 
     public String getFEXCoreVersion() {
