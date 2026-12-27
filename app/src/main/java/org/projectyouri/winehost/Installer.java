@@ -142,6 +142,47 @@ final class Installer {
         }
     }
 
+    /**
+     * Direct3D 12: vkd3d-proton's d3d12 in place of Wine's own, or Wine's own put back. It presents through DXVK's
+     * dxgi and needs the one from current DXVK, so it is only used with the DXVK setting "latest". Returns true
+     * when vkd3d-proton is in place.
+     */
+    static boolean applyVkd3d(File files, File prefix, boolean on) throws Exception {
+        File keep = new File(files, "components/vkd3d"), r = root(files), save = new File(files, "components/wine-d3d12");
+        String[][] sets = {
+                arm64() ? new String[] { "arm64x", "aarch64-windows", "system32" } : new String[] { "x64", "x86_64-windows", "system32" },
+                { "x32", "i386-windows", "syswow64" } };
+        boolean used = false;
+        for (String[] set : sets) {
+            File from = findDir(keep, set[0], 2);
+            File windows = new File(prefix, "drive_c/windows/" + set[2]);
+            for (String name : new String[] { "d3d12.dll", "d3d12core.dll" }) {
+                File ours = from == null ? null : new File(from, name);
+                File builtin = new File(r, "lib/wine/" + set[1] + "/" + name);
+                File saved = new File(save, set[1] + "/" + name);
+                if (!builtin.isFile()) continue;
+                boolean replaced = ours != null && ours.isFile() && ours.length() == builtin.length();
+                File source;
+                if (on && ours != null && ours.isFile()) {
+                    if (!replaced) { saved.getParentFile().mkdirs(); copyFile(builtin, saved); }
+                    copyFile(ours, builtin);
+                    source = ours;
+                    used = true;
+                } else {
+                    if (!saved.isFile()) continue;   // never replaced
+                    if (replaced) copyFile(saved, builtin);
+                    source = builtin;
+                }
+                if (windows.isDirectory()) copyFile(source, new File(windows, name));
+            }
+        }
+        return used;
+    }
+
+    private static void copyFile(File from, File to) throws Exception {
+        try (InputStream in = new java.io.FileInputStream(from)) { copy(in, to); }
+    }
+
     static void restoreD3d(File files) throws Exception {
         File save = new File(files, "components/wine-d3d"), r = root(files);
         File[] dirs = save.listFiles();

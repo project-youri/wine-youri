@@ -438,6 +438,15 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             android.util.Log.w("winehost", "DXVK -> system32 copy failed: " + e);
         }
 
+        // Direct3D 12
+        boolean vkd3d = false;
+        try {
+            vkd3d = Installer.applyVkd3d(getFilesDir(), prefix, dxvkOn() && Installer.latestDxvk
+                    && Installer.findFile(new File(getFilesDir(), "components/dxvk"), "dxgi.dll", 3) != null);
+        } catch (Exception e) {
+            android.util.Log.w("winehost", "vkd3d-proton not applied: " + e);
+        }
+
         // GPU driver: the downloaded driver through the wrapper whenever it is installed
         String driverNote = "set by the environment";
         if (!env.contains("WINE_VULKAN_LIBRARY=")) {
@@ -472,7 +481,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
 
         // ✅ WINEDLLOVERRIDES: native first, then builtin
         if (dxvkOn() && !env.contains("WINEDLLOVERRIDES=")) {
-            env += "\nWINEDLLOVERRIDES=d3d8,d3d9,d3d10core,d3d11,dxgi=n,b";
+            env += "\nWINEDLLOVERRIDES=d3d8,d3d9,d3d10core,d3d11,dxgi" + (vkd3d ? ",d3d12,d3d12core" : "") + "=n,b";
         }
 
         // Debug
@@ -490,7 +499,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         // the desktop's windows live on the desktop named in "/desktop=name,WxH": the driver sends input there
         if (args != null && args.startsWith("/desktop=")) env += "\nWINEANDROID_DESKTOP=" + args.substring(9).split("[, ]", 2)[0];
 
-        env += "\nWINEHOST_NOTE=dxvk " + (dxvkOn() ? "on" : "off") + ", zink switch " + (zinkOn() ? "on" : "off")
+        env += "\nWINEHOST_NOTE=vkd3d-proton " + (vkd3d ? "on" : "off") + ", dxvk " + (dxvkOn() ? "on" : "off") + ", zink switch " + (zinkOn() ? "on" : "off")
                 + ", DXVK build " + (Installer.latestDxvk ? "latest" : "1.10.3") + ", GPU driver " + driverNote
                 + ", applied " + Installer.dxvkApplied(getFilesDir())
                 + ", zink " + (zink == null ? "NOT FOUND in components/zink" : zink.getPath());

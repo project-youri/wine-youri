@@ -61,6 +61,7 @@ private object Installs {
         Item("winedroid", "Winedroid runtime", "Runs Windows programs", "youri-winedroid", "winedroid-${YouriInstaller.abi()}.tar.xz", true),
         Item("fex", "FEX", "x86 translation", "youri-FEX", "fex-arm64.tar.xz", false),
         Item("dxvk", "DXVK", "Direct3D 9 to 11 on Vulkan", "youri-dxvk", "dxvk-android.tar.xz", false),
+        Item("vkd3d", "VKD3D-Proton", "Direct3D 12 on Vulkan", "youri-dxvk", "vkd3d-android.tar.xz", false),
         Item("zink", "Zink", "OpenGL on Vulkan", "youri-zink", "zink-android-arm64.zip", false),
         Item("drivers", "GPU driver", "Vulkan driver for your device", "youri-drivers", "manifest.json", false),
         Item("wrapper", "Vulkan wrapper", "Downloads separately from the GPU driver", "youri-wrapper", "youri-wrapper.zip", false),
@@ -134,6 +135,7 @@ private object Installs {
                             "winedroid" -> release?.let { YouriInstaller.installWinedroid(files, it) } ?: YouriInstaller.installWinedroid(files)
                             "fex" -> release?.let { YouriInstaller.installFex(files, it) } ?: YouriInstaller.installFex(files)
                             "dxvk" -> release?.let { YouriInstaller.installDxvk(files, it) } ?: YouriInstaller.installDxvk(files)
+                            "vkd3d" -> release?.let { YouriInstaller.installVkd3d(files, it) } ?: YouriInstaller.installVkd3d(files)
                             "zink" -> release?.let { YouriInstaller.installZink(files, it) } ?: YouriInstaller.installZink(files)
                             "drivers" -> YouriInstaller.installDrivers(files)
                             "wrapper" -> release?.let { YouriInstaller.installWrapper(files, it) } ?: YouriInstaller.installWrapper(files)
@@ -259,6 +261,8 @@ class YouriSetupActivity : ComponentActivity() {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(item.about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (item.key == "dxvk") Text("The version chosen here is used when a container's DXVK version is \"latest\".",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (item.key == "vkd3d") Text("Used by containers whose DXVK version is \"latest\".",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val list = item.releases
             OutlinedCard(Modifier.fillMaxWidth().weight(1f, fill = false), shape = RoundedCornerShape(18.dp),

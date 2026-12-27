@@ -180,6 +180,20 @@ public final class YouriInstaller {
         saveTag(files, "dxvk", rel[0]);
     }
 
+    /* a fixed release of youri-dxvk, not its latest one */
+    public static void installVkd3d(File files) throws Exception {
+        installVkd3d(files, new String[] { "vkd3d", ORG + "youri-dxvk/releases/download/vkd3d/vkd3d-android.tar.xz", "0", "" });
+    }
+
+    /** Only unpacks: the launch puts the DLLs in place, according to the DXVK setting. */
+    public static void installVkd3d(File files, String[] rel) throws Exception {
+        final File d = new File(files, "components/vkd3d");
+        File archive = fetch(files, rel[1]);
+        deleteTree(d);
+        extractTarXz(archive, files, name -> new File(d, name));
+        saveTag(files, "vkd3d", rel[0]);
+    }
+
     static File findFile(File dir, String name, int depth) {
         File[] l = dir.listFiles();
         if (l == null) return null;
