@@ -79,6 +79,7 @@ internal fun ContainerRuntimePane(
     var resourceType by remember { mutableStateOf(readConfig(graphicsConfig, "resourceType", ';').ifBlank { "auto" }) }
     var bcnEmulation by remember { mutableStateOf(readConfig(graphicsConfig, "bcnEmulation", ';').ifBlank { "auto" }) }
     var bcnType by remember { mutableStateOf(readConfig(graphicsConfig, "bcnEmulationType", ';').ifBlank { "compute" }) }
+    var vulkanWrapper by remember { mutableStateOf(container.getExtra("vulkanWrapper")) }
     var bcnCache by remember { mutableStateOf(readConfig(graphicsConfig, "bcnEmulationCache", ';') == "1") }
     var gpuName by remember { mutableStateOf(readConfig(graphicsConfig, "gpuName", ';').ifBlank { "Device" }) }
     var blacklistedExtensions by remember { mutableStateOf(readConfig(graphicsConfig, "blacklistedExtensions", ';')) }
@@ -246,6 +247,10 @@ internal fun ContainerRuntimePane(
             SettingsCard {
                 SettingChoice(uiStr(R.string.graphics_driver), graphics, graphicsEntries) {
                     graphics = it; container.setGraphicsDriver(StringUtils.parseIdentifier(it)); container.saveData()
+                }
+                SettingsDivider(); SettingChoice("Vulkan wrapper", if (vulkanWrapper == "gamenative") "GameNative" else "Youri", listOf("Youri", "GameNative")) {
+                    vulkanWrapper = if (it == "GameNative") "gamenative" else "youri"
+                    container.putExtra("vulkanWrapper", vulkanWrapper); container.saveData()
                 }
                 catalog?.let { c ->
                     SettingsDivider(); SettingDriverChoice(uiStr(R.string.ui_driver_version), driverVersion, c.drivers, installing, ::installDriver) {

@@ -65,6 +65,7 @@ private object Installs {
         Item("zink", "Zink", "OpenGL on Vulkan", "youri-zink", "zink-android-arm64.zip", false),
         Item("drivers", "GPU driver", "Vulkan driver for your device", "youri-drivers", "manifest.json", false),
         Item("wrapper", "Vulkan wrapper", "Downloads separately from the GPU driver", "youri-wrapper", "youri-wrapper.zip", false),
+        Item("wrapper-gamenative", "GameNative wrapper", "Optional, choose it per game or container", "youri-wrapper", "youri-wrapper-gamenative.zip", false),
     ).filter { it.key != "fex" && it.key != "zink" || YouriInstaller.arm64() }
 
     var working by mutableStateOf(false)
@@ -139,12 +140,13 @@ private object Installs {
                             "zink" -> release?.let { YouriInstaller.installZink(files, it) } ?: YouriInstaller.installZink(files)
                             "drivers" -> YouriInstaller.installDrivers(files)
                             "wrapper" -> release?.let { YouriInstaller.installWrapper(files, it) } ?: YouriInstaller.installWrapper(files)
+                            "wrapper-gamenative" -> release?.let { YouriInstaller.installGameNativeWrapper(files, it) } ?: YouriInstaller.installGameNativeWrapper(files)
                         }
                         val tag = tagOf(files, i)
                         main.post { i.installed = tag; i.state = State.Done }
                     } catch (e: Exception) {
                         main.post { i.state = State.Failed }
-                        if ((i.key != "drivers" && i.key != "wrapper") || manager) throw e
+                        if ((i.key != "drivers" && !i.key.startsWith("wrapper")) || manager) throw e
                     }
                 }
             } catch (e: Throwable) {

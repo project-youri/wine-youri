@@ -234,6 +234,7 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
     var bcnType by mutableStateOf(readConfig(graphicsConfig, "bcnEmulationType", ';').ifBlank { "compute" })
     var bcnCache by mutableStateOf(readConfig(graphicsConfig, "bcnEmulationCache", ';') == "1")
     var gpuName by mutableStateOf(readConfig(graphicsConfig, "gpuName", ';').ifBlank { "Device" })
+    var vulkanWrapper by mutableStateOf(shortcut.getExtra("vulkanWrapper", shortcut.container.getExtra("vulkanWrapper")))
     var blacklistedExtensions by mutableStateOf(readConfig(graphicsConfig, "blacklistedExtensions", ';'))
 
     var builtinDecoder by mutableStateOf(shortcut.getBuiltinDecoder())
@@ -1050,6 +1051,11 @@ private fun ShortcutCategoryV2(
             SettingsCard {
                 ShortcutVulkanExtensionsV2(context, s.driverVersion, s.blacklistedExtensions) {
                     s.blacklistedExtensions = it; s.graphics("blacklistedExtensions", it)
+                }
+                SettingsDivider()
+                SettingChoice("Vulkan wrapper", if (s.vulkanWrapper == "gamenative") "GameNative" else "Youri", listOf("Youri", "GameNative")) {
+                    s.vulkanWrapper = if (it == "GameNative") "gamenative" else "youri"
+                    s.extra("vulkanWrapper", s.vulkanWrapper)
                 }
                 SettingsDivider()
                 SettingChoice(uiStr(R.string.graphics_driver_vulkan_version), s.vulkanVersion, listOf("1.1", "1.2", "1.3")) { s.vulkanVersion = it; s.graphics("vulkanVersion", it) }
