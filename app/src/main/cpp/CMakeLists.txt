@@ -329,11 +329,11 @@ add_custom_command(
             CC_aarch64_linux_android=${YOURIUI_CLANG}
             CXX_aarch64_linux_android=${YOURIUI_CLANG}++
             AR_aarch64_linux_android=${YOURIUI_BIN}/llvm-ar
-            ${CARGO_EXECUTABLE} rustc --release --target aarch64-linux-android
+            ${CARGO_EXECUTABLE} rustc --locked --release --target aarch64-linux-android
             --target-dir ${CMAKE_CURRENT_BINARY_DIR}/youriui-rust --lib -- -Clink-arg=-Wl,-soname,libyouriui.so
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_CURRENT_BINARY_DIR}/youriui-rust/aarch64-linux-android/release/libyouriui.so ${YOURIUI_OUT}
-    DEPENDS ${YOURIUI_SOURCES} ${YOURIUI_DIR}/Cargo.toml ${YOURIUI_DIR}/build.rs
+    DEPENDS ${YOURIUI_SOURCES} ${YOURIUI_DIR}/Cargo.toml ${YOURIUI_DIR}/Cargo.lock ${YOURIUI_DIR}/build.rs
     WORKING_DIRECTORY ${YOURIUI_DIR}
     VERBATIM
 )

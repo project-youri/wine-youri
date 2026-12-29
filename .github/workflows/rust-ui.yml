@@ -35,17 +35,10 @@ jobs:
           export CC_aarch64_linux_android="$bin/aarch64-linux-android28-clang"
           export CXX_aarch64_linux_android="$bin/aarch64-linux-android28-clang++"
           export AR_aarch64_linux_android="$bin/llvm-ar"
-          cargo build --release --target aarch64-linux-android --manifest-path app/src/main/rust/youri-ui/Cargo.toml
+          cargo build --locked --release --target aarch64-linux-android --manifest-path app/src/main/rust/youri-ui/Cargo.toml
 
-      - name: Report size and lock file
+      - name: Report size
         run: |
           cd app/src/main/rust/youri-ui
           f=target/aarch64-linux-android/release/libyouriui.so
           echo "::notice title=libyouriui::$(stat -c %s $f) bytes, $(gzip -9 -c $f | wc -c) compressed"
-          gzip -9 -c Cargo.lock | base64 -w0 | fold -w 3800 > /tmp/lock.b64
-          echo >> /tmp/lock.b64
-      # an annotation holds about 4 KB and a step ten of them
-      - name: Lock file, first half
-        run: awk 'NR<=9 {print "::notice title=lock" NR "::" $0}' /tmp/lock.b64
-      - name: Lock file, second half
-        run: awk 'NR>9 && NR<=18 {print "::notice title=lock" NR "::" $0}' /tmp/lock.b64
