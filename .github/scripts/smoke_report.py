@@ -21,7 +21,7 @@ def publish(title, text):
 if part == "state":
     publish("state", open("smoke/state.txt", errors="replace").read())
 elif part == "log":
-    publish("log", "\n".join(line[:220] for line in log if wanted.search(line)))
+    publish("log", "\n".join(line[:700] for line in log if wanted.search(line)))
 else:
     image = Image.open(f"smoke/{part}.png").convert("RGB")
     image.thumbnail((480, 480))

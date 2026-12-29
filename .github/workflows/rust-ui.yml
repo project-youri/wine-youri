@@ -41,4 +41,8 @@ jobs:
         run: |
           cd app/src/main/rust/youri-ui
           f=target/aarch64-linux-android/release/libyouriui.so
+          nm="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          echo "::notice title=undefined C++::$($nm -D --undefined-only $f | grep _ZN | awk '{print $NF}' | head -20 | tr '\n' ' ')"
+          ls "$ANDROID_HOME/ndk" | tr '\n' ' ' | sed 's/^/::notice title=NDKs::/'
+          echo
           echo "::notice title=libyouriui::$(stat -c %s $f) bytes, $(gzip -9 -c $f | wc -c) compressed"
