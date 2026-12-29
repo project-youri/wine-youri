@@ -127,18 +127,19 @@ final class Installer {
             copyDir(x64, new File(r, "lib/wine/x86_64-windows"));
         }
 
-        // ✅ ALSO copy into prefix/system32 and prefix/syswow64 so Wine finds them as native
-        File prefix = new File(files, "prefix");
-        File system32 = new File(prefix, "drive_c/windows/system32");
-        File syswow64 = new File(prefix, "drive_c/windows/syswow64");
-        if (arm64x != null && system32.isDirectory()) {
-            copyDir(arm64x, system32);
-        }
-        if (x32 != null && syswow64.isDirectory()) {
-            copyDir(x32, syswow64);
-        }
-        if (x64 != null && system32.isDirectory()) {
-            copyDir(x64, system32);
+        copyDxvkToPrefix(files);
+    }
+
+    /**
+     * DXVK as native DLLs in the prefix, one build per Windows folder. Taking another build's folder is not harmless:
+     * a 64-bit program cannot load 32-bit files, and x64 files on ARM64 run translated instead of natively.
+     */
+    static void copyDxvkToPrefix(File files) throws Exception {
+        File keep = dxvkDir(files), windows = new File(files, "prefix/drive_c/windows");
+        String[][] sets = { { arm64() ? "arm64x" : "x64", "system32" }, { "x32", "syswow64" } };
+        for (String[] set : sets) {
+            File from = findDir(keep, set[0], 2), to = new File(windows, set[1]);
+            if (from != null && to.isDirectory()) copyDir(from, to);
         }
     }
 

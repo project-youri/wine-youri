@@ -413,30 +413,11 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
             android.util.Log.w("winehost", "DXVK not applied: " + e);
         }
 
-        // ✅ Copy DXVK arm64x into prefix/system32 (in case reset prefix cleared it)
+        // on every start: a recreated prefix does not have DXVK
         try {
-            File dxvkKeep = Installer.dxvkDir(getFilesDir());
-            File arm64x = Installer.findFile(dxvkKeep, "dxgi.dll", 3);
-            if (arm64x != null && arm64x.getParentFile() != null) {
-                File system32 = new File(prefix, "drive_c/windows/system32");
-                if (system32.isDirectory()) {
-                    File[] files = arm64x.getParentFile().listFiles();
-                    if (files != null) for (File f : files) {
-                        if (f.isFile() && f.getName().endsWith(".dll")) {
-                            try (java.io.InputStream in = new java.io.FileInputStream(f)) {
-                                java.io.File out = new java.io.File(system32, f.getName());
-                                try (java.io.FileOutputStream fo = new java.io.FileOutputStream(out)) {
-                                    byte[] buf = new byte[1 << 16]; int n;
-                                    while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
-                                }
-                                out.setReadable(true, false);
-                            }
-                        }
-                    }
-                }
-            }
+            if (dxvkOn()) Installer.copyDxvkToPrefix(getFilesDir());
         } catch (Exception e) {
-            android.util.Log.w("winehost", "DXVK -> system32 copy failed: " + e);
+            android.util.Log.w("winehost", "DXVK -> prefix copy failed: " + e);
         }
 
         // Direct3D 12
@@ -503,6 +484,7 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
         env += "\nWINEHOST_NOTE=vkd3d-proton " + (vkd3d ? "on" : "off") + ", dxvk " + (dxvkOn() ? "on" : "off") + ", zink switch " + (zinkOn() ? "on" : "off")
                 + ", DXVK build " + (Installer.latestDxvk ? "latest" : "1.10.3") + ", GPU driver " + driverNote
                 + ", applied " + Installer.dxvkApplied(getFilesDir())
+                + ", system32 dxgi " + peInfo(new File(prefix, "drive_c/windows/system32/dxgi.dll"))
                 + ", zink " + (zink == null ? "NOT FOUND in components/zink" : zink.getPath());
 
         // the container's and the game's compatibility settings: driver options, versions, components, drives
