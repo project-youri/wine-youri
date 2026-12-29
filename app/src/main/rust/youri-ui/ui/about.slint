@@ -1,0 +1,112 @@
+import { MaterialWindow, MaterialText, MaterialPalette, MaterialTypography, ScrollView, OutlineButton,
+         TextButton, HorizontalDivider, MaterialScheme, MaterialSchemes } from "material/material.slint";
+export { MaterialPalette, MaterialScheme, MaterialSchemes }
+
+component Line inherits MaterialText {
+    wrap: word-wrap;
+    horizontal-alignment: center;
+}
+
+component Quiet inherits Line {
+    color: MaterialPalette.on-surface-variant;
+}
+
+export component About inherits MaterialWindow {
+    in property <string> version;
+    in property <string> build;
+    in property <string> report-label: "Report issue";
+    in property <string> developed-label: "Developed by";
+    in property <string> credits-label: "Credits and Third-party apps";
+    in property <string> music-label: "Big Picture mode music by";
+    in property <string> close-label: "Close";
+    callback open(string);
+    callback close();
+    property <bool> credits;
+    property <string> repo: "https://github.com/project-youri/wine-youri";
+
+    scroll := ScrollView {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            width: min(440px, scroll.visible-width);
+            x: (scroll.visible-width - self.width) / 2;
+            padding: 20px;
+            spacing: 8px;
+
+            Image {
+                source: @image-url("../../../res/mipmap-xxxhdpi/ic_launcher.png");
+                height: 68px;
+                image-fit: contain;
+            }
+            Line { text: "Youri Hub"; style: MaterialTypography.headline-small; }
+            Quiet { text: root.version; }
+            if root.build != "" : Quiet { text: root.build; style: MaterialTypography.body-small; }
+
+            HorizontalLayout {
+                spacing: 8px;
+                OutlineButton { text: "GitHub"; clicked => { root.open(root.repo); } }
+                OutlineButton { text: root.report-label; clicked => { root.open(root.repo + "/issues"); } }
+            }
+
+            HorizontalDivider { }
+            Quiet { text: root.developed-label; style: MaterialTypography.label-medium; }
+            TextButton { text: "mrYouki"; clicked => { root.open("https://github.com/mrYouki"); } }
+
+            HorizontalDivider { }
+            Quiet { text: "Built on"; style: MaterialTypography.label-medium; }
+            for link in [
+                { name: "Winlator-Ludashi by StevenMXZ", url: "https://github.com/StevenMXZ/Winlator-Ludashi" },
+                { name: "GameNative", url: "https://github.com/utkarshdalal/GameNative" },
+            ] : TextButton { text: link.name; clicked => { root.open(link.url); } }
+
+            HorizontalDivider { }
+            Quiet { text: "License"; style: MaterialTypography.label-medium; }
+            Line {
+                text: "Youri Hub is free software under the GNU General Public License v3.0, with no warranty.";
+                style: MaterialTypography.body-small;
+            }
+            for link in [
+                { name: "GPL-3.0", url: "/blob/main/LICENSE" },
+                { name: "Third-party notices", url: "/blob/main/THIRD_PARTY_NOTICES.txt" },
+            ] : TextButton { text: link.name; clicked => { root.open(root.repo + link.url); } }
+
+            HorizontalDivider { }
+            Image {
+                source: @image-url("../../../res/drawable-nodpi/youri_done.png");
+                height: 64px;
+                image-fit: contain;
+            }
+            Line { text: "Youri, the mascot"; style: MaterialTypography.title-small; }
+            Quiet { text: "3D model by Liska. Not covered by the code license."; style: MaterialTypography.body-small; }
+            TextButton { text: "Liska on X"; clicked => { root.open("https://twitter.com/LiskaVtuber"); } }
+
+            HorizontalDivider { }
+            TextButton {
+                text: root.credits-label + (root.credits ? "  ▲" : "  ▼");
+                clicked => { root.credits = !root.credits; }
+            }
+            if root.credits : VerticalLayout {
+                spacing: 4px;
+                Quiet { text: root.music-label; style: MaterialTypography.body-small; }
+                Line { text: "Dale Melvin Blevens III (Fumer)"; }
+                for link in [
+                    { name: "Termux Packages", url: "https://github.com/termux/termux-packages" },
+                    { name: "Wine", url: "https://www.winehq.org" },
+                    { name: "Box64", url: "https://github.com/ptitSeb/box64" },
+                    { name: "Mesa (Turnip/Zink/Wrapper)", url: "https://github.com/xMeM/mesa/tree/wrapper" },
+                    { name: "DXVK", url: "https://github.com/doitsujin/dxvk" },
+                    { name: "VKD3D", url: "https://gitlab.winehq.org/wine/vkd3d" },
+                    { name: "D8VK", url: "https://github.com/AlpyneDreams/d8vk" },
+                    { name: "CNC DDraw", url: "https://github.com/FunkyFr3sh/cnc-ddraw" },
+                    { name: "dxwrapper", url: "https://github.com/elishacloud/dxwrapper" },
+                    { name: "FEX-Emu", url: "https://github.com/FEX-Emu/FEX" },
+                    { name: "libadrenotools", url: "https://github.com/bylaws/libadrenotools" },
+                    { name: "The412Banner (BLDP incremental updates)", url: "https://github.com/The412Banner/Bannerlator" },
+                ] : TextButton { text: link.name; clicked => { root.open(link.url); } }
+            }
+
+            HorizontalDivider { }
+            TextButton { text: root.close-label; clicked => { root.close(); } }
+        }
+    }
+}
