@@ -169,6 +169,10 @@ jobs:
               print(f"::notice title=APK sizes ({kind}, KB)::" + "%0A".join(rows))
           PYSIZE
 
+      - name: Report what the Java and Kotlin code is made of
+        continue-on-error: true
+        run: python3 .github/scripts/dex_sizes.py app/build/outputs/apk/release/app-release.apk
+
       - name: Upload signed release APK artifact
         uses: actions/upload-artifact@v4
         with:
