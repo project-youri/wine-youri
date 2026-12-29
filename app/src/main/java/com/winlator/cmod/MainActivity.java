@@ -509,7 +509,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     }
 
     public void showAboutDialog() {
-        com.winlator.cmod.ui.AboutComposeDialog.show(this);
+        com.winlator.cmod.youri.RustScreen.openAbout(this);
     }
 
     private void setNavigationViewItemTextColor(NavigationView navigationView, int color) {

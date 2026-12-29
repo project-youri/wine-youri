@@ -313,3 +313,35 @@ add_library(steam_optional SHARED steam_optional.c)
 target_link_options(steam_optional PRIVATE "-Wl,--no-as-needed")
 target_link_libraries(steam_optional ludashisteam)
 add_dependencies(steam_optional ludashisteam_rust_build)
+
+# The screens written in Rust (../rust/youri-ui), packaged the same way: libyouriui.so is loaded only by
+# the native activity that shows them.
+set(YOURIUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../rust/youri-ui)
+file(GLOB_RECURSE YOURIUI_SOURCES CONFIGURE_DEPENDS ${YOURIUI_DIR}/src/*.rs ${YOURIUI_DIR}/ui/*.slint)
+set(YOURIUI_OUT ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libyouriui.so)
+set(YOURIUI_BIN ${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin)
+set(YOURIUI_CLANG ${YOURIUI_BIN}/aarch64-linux-android28-clang)
+add_custom_command(
+    OUTPUT ${YOURIUI_OUT}
+    COMMAND ${CMAKE_COMMAND} -E env
+            ANDROID_NDK_HOME=${ANDROID_NDK}
+            CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=${YOURIUI_CLANG}
+            CC_aarch64_linux_android=${YOURIUI_CLANG}
+            CXX_aarch64_linux_android=${YOURIUI_CLANG}++
+            AR_aarch64_linux_android=${YOURIUI_BIN}/llvm-ar
+            ${CARGO_EXECUTABLE} rustc --release --target aarch64-linux-android
+            --target-dir ${CMAKE_CURRENT_BINARY_DIR}/youriui-rust --lib -- -Clink-arg=-Wl,-soname,libyouriui.so
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_CURRENT_BINARY_DIR}/youriui-rust/aarch64-linux-android/release/libyouriui.so ${YOURIUI_OUT}
+    DEPENDS ${YOURIUI_SOURCES} ${YOURIUI_DIR}/Cargo.toml ${YOURIUI_DIR}/build.rs
+    WORKING_DIRECTORY ${YOURIUI_DIR}
+    VERBATIM
+)
+add_custom_target(youriui_rust_build DEPENDS ${YOURIUI_OUT})
+add_library(youriui SHARED IMPORTED GLOBAL)
+set_target_properties(youriui PROPERTIES IMPORTED_LOCATION ${YOURIUI_OUT} IMPORTED_SONAME libyouriui.so)
+add_dependencies(youriui youriui_rust_build)
+add_library(youriui_optional SHARED steam_optional.c)
+target_link_options(youriui_optional PRIVATE "-Wl,--no-as-needed")
+target_link_libraries(youriui_optional youriui)
+add_dependencies(youriui_optional youriui_rust_build)

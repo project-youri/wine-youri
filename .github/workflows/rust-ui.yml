@@ -42,4 +42,10 @@ jobs:
           cd app/src/main/rust/youri-ui
           f=target/aarch64-linux-android/release/libyouriui.so
           echo "::notice title=libyouriui::$(stat -c %s $f) bytes, $(gzip -9 -c $f | wc -c) compressed"
-          echo "::notice title=Cargo.lock::$(gzip -9 -c Cargo.lock | base64 -w0)"
+          gzip -9 -c Cargo.lock | base64 -w0 | fold -w 3800 > /tmp/lock.b64
+          echo >> /tmp/lock.b64
+      # an annotation holds about 4 KB and a step ten of them
+      - name: Lock file, first half
+        run: awk 'NR<=9 {print "::notice title=lock" NR "::" $0}' /tmp/lock.b64
+      - name: Lock file, second half
+        run: awk 'NR>9 && NR<=18 {print "::notice title=lock" NR "::" $0}' /tmp/lock.b64
