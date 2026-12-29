@@ -158,6 +158,12 @@ jobs:
                   groups[top.rstrip("/")] += i.compress_size
               print(f"== {kind}: {os.path.getsize(path)/1e6:.1f} MB ==")
               for k, v in groups.most_common(20): print(f"{v/1e6:8.2f} MB  {k}")
+              # annotations can be read through the API: native libraries (packed / unpacked KB) and the largest files
+              rows = [f"total {os.path.getsize(path) // 1024}"]
+              rows += [f"{i.filename} {i.compress_size // 1024}/{i.file_size // 1024}" for i in z.infolist() if i.filename.startswith("lib/")]
+              rows += [f"{i.filename} {i.compress_size // 1024}" for i in sorted(z.infolist(), key=lambda i: -i.compress_size)[:15]]
+              rows += [f"[{k}] {v // 1024}" for k, v in groups.most_common(8)]
+              print(f"::notice title=APK sizes ({kind}, KB)::" + "%0A".join(rows))
           PYSIZE
 
       - name: Upload signed release APK artifact
