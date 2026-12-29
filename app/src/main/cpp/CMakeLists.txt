@@ -7,8 +7,26 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -Wno-unused-function -Wimplicit-function
 add_subdirectory(patchelf)
 add_subdirectory(adrenotools)
 
-add_library(winehost SHARED winehost/winehost.c winehost/compositor.c winehost/sc_compositor.c winehost/vkprobe.c)
-target_link_libraries(winehost log android EGL GLESv2)
+# The host of Winedroid: the Rust part (winehost/rust) and the compositors, still C, in one libwinehost.so
+find_program(CARGO_EXECUTABLE cargo REQUIRED)
+set(WINEHOST_RUST_DIR ${CMAKE_CURRENT_SOURCE_DIR}/winehost/rust)
+set(WINEHOST_RUST_LIB ${CMAKE_CURRENT_BINARY_DIR}/winehost-rust/aarch64-linux-android/release/libwinehost.a)
+file(GLOB WINEHOST_RUST_SOURCES CONFIGURE_DEPENDS ${WINEHOST_RUST_DIR}/src/*.rs)
+add_custom_command(
+    OUTPUT ${WINEHOST_RUST_LIB}
+    COMMAND ${CARGO_EXECUTABLE} build --locked --release --target aarch64-linux-android
+            --target-dir ${CMAKE_CURRENT_BINARY_DIR}/winehost-rust
+    DEPENDS ${WINEHOST_RUST_SOURCES} ${WINEHOST_RUST_DIR}/Cargo.toml
+    WORKING_DIRECTORY ${WINEHOST_RUST_DIR}
+    VERBATIM
+)
+add_custom_target(winehost_rust_build DEPENDS ${WINEHOST_RUST_LIB})
+
+add_library(winehost SHARED winehost/compositor.c winehost/sc_compositor.c winehost/vkprobe.c)
+add_dependencies(winehost winehost_rust_build)
+# the whole archive: Java is the only caller of its functions
+target_link_libraries(winehost -Wl,--whole-archive ${WINEHOST_RUST_LIB} -Wl,--no-whole-archive log android EGL GLESv2)
+target_link_options(winehost PRIVATE -Wl,--gc-sections)
 
 add_library(gpuusage SHARED gpuusage/kgsl_busy.c)
 
