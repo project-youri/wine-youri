@@ -25,24 +25,20 @@ jobs:
       - name: Rust target and Android NDK
         run: |
           rustup target add aarch64-linux-android
-          "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager "ndk;29.0.14206865" > /dev/null
+          [ -d "$ANDROID_HOME/ndk/30.0.16248370" ] || "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --channel=3 "ndk;30.0.16248370" > /dev/null
 
       - name: Build the library
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
           bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android28-clang"
           export CC_aarch64_linux_android="$bin/aarch64-linux-android28-clang"
           export CXX_aarch64_linux_android="$bin/aarch64-linux-android28-clang++"
           export AR_aarch64_linux_android="$bin/llvm-ar"
-          cargo build --locked --release --target aarch64-linux-android --manifest-path app/src/main/rust/youri-ui/Cargo.toml
+          cargo rustc --locked --release --target aarch64-linux-android --manifest-path app/src/main/rust/youri-ui/Cargo.toml --lib -- -Clink-arg=-Wl,-z,defs
 
       - name: Report size
         run: |
           cd app/src/main/rust/youri-ui
           f=target/aarch64-linux-android/release/libyouriui.so
-          nm="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
-          echo "::notice title=undefined C++::$($nm -D --undefined-only $f | grep _ZN | awk '{print $NF}' | head -20 | tr '\n' ' ')"
-          ls "$ANDROID_HOME/ndk" | tr '\n' ' ' | sed 's/^/::notice title=NDKs::/'
-          echo
           echo "::notice title=libyouriui::$(stat -c %s $f) bytes, $(gzip -9 -c $f | wc -c) compressed"

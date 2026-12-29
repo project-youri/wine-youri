@@ -103,6 +103,11 @@ jobs:
         with:
           targets: aarch64-linux-android
 
+      # Skia in the Rust screens is built against the C++ library of NDK 30
+      - name: NDK for the Rust screens
+        run: |
+          [ -d "$ANDROID_HOME/ndk/30.0.16248370" ] || "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --channel=3 "ndk;30.0.16248370" > /dev/null
+
       - name: Verify or build Ludashi Steam launcher
         run: bash .github/scripts/prepare-steam-launcher.sh
 

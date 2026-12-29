@@ -319,18 +319,24 @@ add_dependencies(steam_optional ludashisteam_rust_build)
 set(YOURIUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../rust/youri-ui)
 file(GLOB_RECURSE YOURIUI_SOURCES CONFIGURE_DEPENDS ${YOURIUI_DIR}/src/*.rs ${YOURIUI_DIR}/ui/*.slint)
 set(YOURIUI_OUT ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libyouriui.so)
-set(YOURIUI_BIN ${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin)
+# Skia's prebuilt library needs the C++ library of NDK 30 (std::__hash_memory): this crate is linked with
+# it, and -z defs makes a missing symbol fail the build instead of the screen on the device.
+set(YOURIUI_NDK ${ANDROID_NDK}/../30.0.16248370)
+if(NOT EXISTS ${YOURIUI_NDK})
+    message(FATAL_ERROR "The Rust screens need NDK 30.0.16248370 next to ${ANDROID_NDK}")
+endif()
+set(YOURIUI_BIN ${YOURIUI_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin)
 set(YOURIUI_CLANG ${YOURIUI_BIN}/aarch64-linux-android28-clang)
 add_custom_command(
     OUTPUT ${YOURIUI_OUT}
     COMMAND ${CMAKE_COMMAND} -E env
-            ANDROID_NDK_HOME=${ANDROID_NDK}
+            ANDROID_NDK_HOME=${YOURIUI_NDK}
             CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=${YOURIUI_CLANG}
             CC_aarch64_linux_android=${YOURIUI_CLANG}
             CXX_aarch64_linux_android=${YOURIUI_CLANG}++
             AR_aarch64_linux_android=${YOURIUI_BIN}/llvm-ar
             ${CARGO_EXECUTABLE} rustc --locked --release --target aarch64-linux-android
-            --target-dir ${CMAKE_CURRENT_BINARY_DIR}/youriui-rust --lib -- -Clink-arg=-Wl,-soname,libyouriui.so
+            --target-dir ${CMAKE_CURRENT_BINARY_DIR}/youriui-rust --lib -- -Clink-arg=-Wl,-soname,libyouriui.so -Clink-arg=-Wl,-z,defs
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_CURRENT_BINARY_DIR}/youriui-rust/aarch64-linux-android/release/libyouriui.so ${YOURIUI_OUT}
     DEPENDS ${YOURIUI_SOURCES} ${YOURIUI_DIR}/Cargo.toml ${YOURIUI_DIR}/Cargo.lock ${YOURIUI_DIR}/build.rs
