@@ -56,13 +56,11 @@ jobs:
       - if: always()
         run: python3 .github/scripts/smoke_report.py launch
       - if: always()
-        run: python3 .github/scripts/smoke_report.py screensA about overview device
+        run: python3 .github/scripts/smoke_report.py screensA menu info scrolled
       - if: always()
-        run: python3 .github/scripts/smoke_report.py screensB tap back closed features
-      - if: always()
-        run: python3 .github/scripts/smoke_report.py screensC scrolled compare tabs
+        run: python3 .github/scripts/smoke_report.py screensB back compare closed
 
-      - name: The app and the Rust screen must not have crashed
+      - name: The app must not have crashed
         if: always()
         run: |
           if grep -E "Process: youri\.tono|Process youri\.tono.* has died: fg|>>> youri\.tono" smoke/logcat.txt; then exit 1; fi

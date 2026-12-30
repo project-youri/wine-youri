@@ -103,11 +103,6 @@ jobs:
         with:
           targets: aarch64-linux-android
 
-      # Skia in the Rust screens is built against the C++ library of NDK 30
-      - name: NDK for the Rust screens
-        run: |
-          [ -d "$ANDROID_HOME/ndk/30.0.16248370" ] || "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --channel=3 "ndk;30.0.16248370" > /dev/null
-
       - name: Verify or build Ludashi Steam launcher
         run: bash .github/scripts/prepare-steam-launcher.sh
 
@@ -116,11 +111,6 @@ jobs:
 
       - name: Test the Winedroid host
         run: cargo test --locked --manifest-path app/src/main/cpp/winehost/rust/Cargo.toml
-
-      - name: Test the logic of the Rust screens
-        run: |
-          rustc --edition 2021 --test app/src/main/rust/youri-ui/src/report.rs -o "$RUNNER_TEMP/report-test"
-          "$RUNNER_TEMP/report-test"
 
       - name: Download verified Gradle distribution with fallback
         run: bash .github/scripts/prepare-gradle.sh
@@ -220,16 +210,6 @@ jobs:
                  if len(f) > 7 and f[6] != "UND" and f[7].startswith("Java_org_projectyouri_winehost_Native_")}
           assert want == got, f"missing: {sorted(want - got)}, unknown: {sorted(got - want)}"
           print(f"{len(got)} native methods exported")
-          # the Rust screens: the library is there, a native activity can start it and Android has what it needs
-          ui = z.extract("lib/arm64-v8a/libyouriui.so", "/tmp/jni")
-          elf = subprocess.run(["readelf", "--dyn-syms", "-d", "-W", ui], capture_output=True, text=True, check=True).stdout
-          assert any(l.split()[-1:] == ["ANativeActivity_onCreate"] and "UND" not in l for l in elf.splitlines())
-          needed = re.findall(r"\(NEEDED\).*\[(.+?)\]", elf)
-          system = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libEGL.so", "libGLESv2.so",
-                    "libGLESv3.so", "libvulkan.so", "libz.so", "libjnigraphics.so"}
-          lost = [n for n in needed if n not in system and "lib/arm64-v8a/" + n not in z.namelist()]
-          print("::notice title=libyouriui needs::" + " ".join(needed))
-          assert not lost, f"not in the APK: {lost}"
           PYJNI
 
       - name: Verify fixed signing identity and package

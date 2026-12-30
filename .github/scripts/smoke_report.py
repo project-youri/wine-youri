@@ -8,8 +8,8 @@ from PIL import Image
 
 part = sys.argv[1]
 log = open("smoke/logcat.txt", errors="replace").read().splitlines()
-wanted = re.compile(r"FATAL|AndroidRuntime|^F/|DEBUG +\(|libc +\(.*Fatal|RustStdoutStderr|linker|youriui|[Ss]lint|"
-                    r"ANativeActivity|NativeActivity|Unable to|UnsatisfiedLink|has died|Force finishing|ActivityManager.*youri")
+wanted = re.compile(r"FATAL|AndroidRuntime|^F/|DEBUG +\(|libc +\(.*Fatal|linker|"
+                    r"Unable to|UnsatisfiedLink|has died|Force finishing|ActivityManager.*youri")
 
 
 def publish(title, text):

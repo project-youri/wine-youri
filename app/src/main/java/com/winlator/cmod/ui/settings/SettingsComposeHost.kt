@@ -390,8 +390,7 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
             }
             item("labs") {
                 NavigationRow(Icons.Outlined.Memory, uiStr(R.string.ui_labs), null) {
-                    (context as? android.app.Activity)?.let(com.winlator.cmod.youri.RustScreen::openDeviceInfo)
-                        ?: context.startActivity(Intent(context, WinlatorLabsActivity::class.java))
+                    context.startActivity(Intent(context, WinlatorLabsActivity::class.java))
                 }
             }
 

@@ -1104,15 +1104,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-
-------------------------------------------------------------------
-Rust screens (app/src/main/rust/youri-ui)
-------------------------------------------------------------------
-Slint: Copyright SixtyFPS GmbH, used under the GNU General Public License
-version 3. https://slint.dev/
-
-Slint Material components (ui/material): Copyright (c) 2026 SixtyFPS GmbH,
-MIT License, full text in ui/material/LICENSE.md.
-
-The refresh and copy icons (ui/icons): Material Icons by Google,
-Apache License 2.0.

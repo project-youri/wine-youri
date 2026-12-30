@@ -182,12 +182,5 @@
 
         <meta-data android:name="com.samsung.android.multidisplay.keep_process_alive" android:value="false"/>
         <meta-data android:name="android.allow_multiple_resumed_activities" android:value="true" />
-        <!-- screens written in Rust -->
-        <activity android:name="com.winlator.cmod.youri.RustScreen" android:process=":rustui" android:exported="false"
-            android:screenOrientation="sensor" android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
-            android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|fontScale|locale|layoutDirection">
-            <meta-data android:name="android.app.lib_name" android:value="youriui" />
-        </activity>
     </application>
 </manifest>
