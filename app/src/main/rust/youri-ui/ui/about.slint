@@ -19,7 +19,7 @@ export component About inherits MaterialWindow {
     in property <string> music-label: "Big Picture mode music by";
     in property <string> close-label: "Close";
     callback open(string);
-    callback close();
+    callback leave();
     property <bool> credits;
     property <string> repo: "https://github.com/project-youri/wine-youri";
 
@@ -105,7 +105,7 @@ export component About inherits MaterialWindow {
             }
 
             HorizontalDivider { }
-            TextButton { text: root.close-label; clicked => { root.close(); } }
+            TextButton { text: root.close-label; clicked => { root.leave(); } }
         }
     }
 }

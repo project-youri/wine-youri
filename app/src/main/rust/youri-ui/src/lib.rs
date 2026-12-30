@@ -48,7 +48,7 @@ fn about(data: &Data) -> Result<About, slint::PlatformError> {
         // without a browser there is nothing to open the link with
         let _ = webbrowser::open(&url);
     });
-    ui.on_close(|| {
+    ui.on_leave(|| {
         let _ = slint::quit_event_loop();
     });
     Ok(ui)

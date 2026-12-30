@@ -92,7 +92,7 @@ export component DeviceInfo inherits MaterialWindow {
     callback refresh();
     callback copy();
     callback gpu-tests();
-    callback close();
+    callback leave();
 
     property <bool> wide: root.width > root.height;
     property <[NavigationItem]> information-tabs: [
@@ -105,7 +105,7 @@ export component DeviceInfo inherits MaterialWindow {
         root.page = page;
     }
     function back() {
-        if root.page == 0 { root.close(); } else { root.go(0); }
+        if root.page == 0 { root.leave(); } else { root.go(0); }
     }
 
     changed page => { root.update(); }
@@ -188,7 +188,7 @@ export component DeviceInfo inherits MaterialWindow {
                     items: [{ text: "Differences" }, { text: "Features" }, { text: "Extensions" }, { text: "Formats" }, { text: "Limits" }];
                     current-index <=> root.tab;
                 }
-                if root.ready && (root.page == 2 || root.page == 1 && root.tab != 0) : TextField {
+                if root.ready && (root.page == 2 || (root.page == 1 && root.tab != 0)) : TextField {
                     label: root.page == 2 ? root.labels.search-compare
                         : root.labels.search + root.information-tabs[root.tab].text.to-lowercase();
                     text <=> root.query;

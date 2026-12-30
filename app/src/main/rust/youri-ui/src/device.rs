@@ -147,7 +147,7 @@ pub fn open(data: &Data, bridge: Bridge) -> Result<DeviceInfo, slint::PlatformEr
     ui.on_gpu_tests(move || {
         bridge("gputests");
     });
-    ui.on_close(|| {
+    ui.on_leave(|| {
         let _ = slint::quit_event_loop();
     });
     screen.update(&ui);
