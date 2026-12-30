@@ -61,7 +61,8 @@ component Tabs inherits Flickable {
     height: bar.preferred-height;
     content-width: max(self.width, 470px);
     bar := TabBar {
-        width: parent.width;
+        x: 0;
+        width: root.content-width;
         items: root.items;
         current-index <=> root.current-index;
     }

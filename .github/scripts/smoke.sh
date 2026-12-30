@@ -41,5 +41,7 @@ after closed keyevent 4
 rust features --es screen device --ei page 1 --ei tab 1
 after scrolled swipe 160 520 160 200 300
 rust compare --es screen device --ei page 2
+# drag the row of tabs to reach the ones past the edge
+after tabs swipe $((280 * density / 160)) $((159 * density / 160)) $((40 * density / 160)) $((159 * density / 160)) 300
 
 adb logcat -d -v brief > smoke/logcat.txt

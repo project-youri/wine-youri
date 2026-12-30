@@ -60,7 +60,7 @@ jobs:
       - if: always()
         run: python3 .github/scripts/smoke_report.py screensB tap back closed features
       - if: always()
-        run: python3 .github/scripts/smoke_report.py screensC scrolled compare
+        run: python3 .github/scripts/smoke_report.py screensC scrolled compare tabs
 
       - name: The app and the Rust screen must not have crashed
         if: always()
