@@ -92,6 +92,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 
 class WinlatorLabsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -262,8 +263,7 @@ private fun LabsScreen(onExit: () -> Unit) {
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(
                     uiStr(when (page) { 1 -> R.string.ui_graphics_information; 2 -> R.string.ui_compare_drivers; else -> R.string.ui_labs }),
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     uiStr(if (page == 0) R.string.ui_experimental_tools_and_diagnostics else R.string.ui_labs),
@@ -588,7 +588,8 @@ private fun SummaryRow(label: String, result: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(result, color = valueColor(result, MaterialTheme.colorScheme.onSurfaceVariant),
-            style = MaterialTheme.typography.bodySmall)
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.End, modifier = Modifier.widthIn(max = 150.dp))
     }
 }
 
@@ -605,7 +606,7 @@ private fun ComparisonSummary(a: DriverReport, b: DriverReport) {
         DriverSummaryLine("A", a)
         DriverSummaryLine("B", b)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             listOf("Features", "Extensions", "Formats", "Limits").forEachIndexed { index, name ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(changed[index].toString(), style = MaterialTheme.typography.titleMedium,
