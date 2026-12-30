@@ -54,6 +54,19 @@ component Card inherits Rectangle {
     }
 }
 
+// five tabs need more room than a narrow phone has: they scroll sideways, as in the old screen
+component Tabs inherits Flickable {
+    in property <[NavigationItem]> items;
+    in-out property <int> current-index;
+    height: bar.preferred-height;
+    content-width: max(self.width, 470px);
+    bar := TabBar {
+        width: parent.width;
+        items: root.items;
+        current-index <=> root.current-index;
+    }
+}
+
 component DriverPicker inherits HorizontalLayout {
     in property <string> title;
     in property <string> current;
@@ -139,7 +152,7 @@ export component DeviceInfo inherits MaterialWindow {
                 alignment: center;
                 Words {
                     text: root.page == 1 ? root.labels.information : root.page == 2 ? root.labels.compare : root.labels.labs;
-                    style: MaterialTypography.title-large;
+                    style: root.width < 400px ? MaterialTypography.title-medium : MaterialTypography.title-large;
                 }
                 Muted { text: root.page == 0 ? root.labels.experimental : root.labels.labs; }
             }
@@ -181,11 +194,11 @@ export component DeviceInfo inherits MaterialWindow {
                     items: root.drivers;
                     picked(index) => { root.driver-b = index; }
                 }
-                if root.page == 1 && root.ready : TabBar {
+                if root.page == 1 && root.ready : Tabs {
                     items: root.information-tabs;
                     current-index <=> root.tab;
                 }
-                if root.page == 2 && root.ready : TabBar {
+                if root.page == 2 && root.ready : Tabs {
                     items: [{ text: "Differences" }, { text: "Features" }, { text: "Extensions" }, { text: "Formats" }, { text: "Limits" }];
                     current-index <=> root.tab;
                 }
