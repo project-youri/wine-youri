@@ -1113,3 +1113,6 @@ version 3. https://slint.dev/
 
 Slint Material components (ui/material): Copyright (c) 2026 SixtyFPS GmbH,
 MIT License, full text in ui/material/LICENSE.md.
+
+The refresh and copy icons (ui/icons): Material Icons by Google,
+Apache License 2.0.

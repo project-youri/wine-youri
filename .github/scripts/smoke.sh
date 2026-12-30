@@ -13,7 +13,31 @@ adb logcat -G 16M; adb logcat -c
 adb shell am start -W -n youri.tono/com.winlator.cmod.MainActivity >> smoke/state.txt 2>&1
 sleep 40; state launch; shot launch
 
-adb shell am start -W -n youri.tono/com.winlator.cmod.youri.RustScreen >> smoke/state.txt 2>&1
-sleep 30; state about; shot about
+# rust <name> [extras]: starts a Rust screen afresh and photographs it
+rust() {
+    name=$1; shift
+    adb shell am force-stop youri.tono
+    adb shell am start -W -n youri.tono/com.winlator.cmod.youri.RustScreen --ez prepare true "$@" >> smoke/state.txt 2>&1
+    sleep 25; state "$name"; shot "$name"
+}
+# after <name> <input command>: does it and photographs what follows
+after() {
+    name=$1; shift
+    adb shell input "$@"
+    sleep 8; state "$name"; shot "$name"
+}
+
+width=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1)
+density=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
+echo "screen: ${width}px wide at ${density}dpi" >> smoke/state.txt
+
+rust about
+rust device --es screen device
+# the first link of the menu, then back twice: to the menu, and out of the screen
+after tap tap $((width / 2)) $((125 * density / 160))
+after back keyevent 4
+after closed keyevent 4
+rust features --es screen device --ei page 1 --ei tab 1
+rust compare --es screen device --ei page 2
 
 adb logcat -d -v brief > smoke/logcat.txt

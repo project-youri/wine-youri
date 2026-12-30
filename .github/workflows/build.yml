@@ -117,6 +117,11 @@ jobs:
       - name: Test the Winedroid host
         run: cargo test --locked --manifest-path app/src/main/cpp/winehost/rust/Cargo.toml
 
+      - name: Test the logic of the Rust screens
+        run: |
+          rustc --edition 2021 --test app/src/main/rust/youri-ui/src/report.rs -o "$RUNNER_TEMP/report-test"
+          "$RUNNER_TEMP/report-test"
+
       - name: Download verified Gradle distribution with fallback
         run: bash .github/scripts/prepare-gradle.sh
 

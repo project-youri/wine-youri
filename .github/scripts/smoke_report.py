@@ -23,8 +23,20 @@ if part == "state":
 elif part == "log":
     publish("log", "\n".join(line[:700] for line in log if wanted.search(line)))
 else:
-    image = Image.open(f"smoke/{part}.png").convert("RGB")
-    image.thumbnail((480, 480))
-    out = io.BytesIO()
-    image.save(out, "JPEG", quality=45)
-    publish(part, base64.b64encode(out.getvalue()).decode())
+    # one or more screenshots side by side, small enough for the annotations of one step
+    names = sys.argv[2:] or [part]
+    images = [Image.open(f"smoke/{name}.png").convert("RGB") for name in names]
+    for image in images:
+        image.thumbnail((480, 480))
+    sheet = Image.new("RGB", (sum(i.width for i in images) + 4 * (len(images) - 1), max(i.height for i in images)), "red")
+    x = 0
+    for image in images:
+        sheet.paste(image, (x, 0))
+        x += image.width + 4
+    for quality in (60, 45, 35, 25, 15):
+        out = io.BytesIO()
+        sheet.save(out, "JPEG", quality=quality)
+        text = base64.b64encode(out.getvalue()).decode()
+        if len(text) <= 31500:
+            break
+    publish(part, text)

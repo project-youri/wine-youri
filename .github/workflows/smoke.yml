@@ -56,9 +56,11 @@ jobs:
       - if: always()
         run: python3 .github/scripts/smoke_report.py launch
       - if: always()
-        run: python3 .github/scripts/smoke_report.py about
+        run: python3 .github/scripts/smoke_report.py screensA about device tap back
+      - if: always()
+        run: python3 .github/scripts/smoke_report.py screensB closed features compare
 
       - name: The app and the Rust screen must not have crashed
         if: always()
         run: |
-          if grep -E "Process: youri\.tono|Process youri\.tono.* has died: fg" smoke/logcat.txt; then exit 1; fi
+          if grep -E "Process: youri\.tono|Process youri\.tono.* has died: fg|>>> youri\.tono" smoke/logcat.txt; then exit 1; fi
