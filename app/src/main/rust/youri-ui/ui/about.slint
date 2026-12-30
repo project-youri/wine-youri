@@ -1,5 +1,6 @@
 import { MaterialWindow, MaterialText, MaterialPalette, MaterialTypography, ScrollView, OutlineButton,
          TextButton, HorizontalDivider } from "material/material.slint";
+import { Icons } from "material/ui/icons/icons.slint";
 
 component Line inherits MaterialText {
     wrap: word-wrap;
@@ -81,7 +82,8 @@ export component About inherits MaterialWindow {
 
             HorizontalDivider { }
             TextButton {
-                text: root.credits-label + (root.credits ? "  ▲" : "  ▼");
+                text: root.credits-label;
+                icon: root.credits ? Icons.arrow_drop_up : Icons.arrow_drop_down;
                 clicked => { root.credits = !root.credits; }
             }
             if root.credits : VerticalLayout {

@@ -32,12 +32,14 @@ density=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
 echo "screen: ${width}px wide at ${density}dpi" >> smoke/state.txt
 
 rust about
+rust overview --es screen device --ei page 1
 rust device --es screen device
 # the first link of the menu, then back twice: to the menu, and out of the screen
 after tap tap $((width / 2)) $((125 * density / 160))
 after back keyevent 4
 after closed keyevent 4
 rust features --es screen device --ei page 1 --ei tab 1
+after scrolled swipe 160 520 160 200 300
 rust compare --es screen device --ei page 2
 
 adb logcat -d -v brief > smoke/logcat.txt

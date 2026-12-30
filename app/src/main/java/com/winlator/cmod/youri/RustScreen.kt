@@ -131,7 +131,7 @@ class RustScreen : NativeActivity() {
             add("tests", R.string.ui_gpu_tests)
             add("tests_about", R.string.ui_validate_and_benchmark_compatible_vulkan_drivers)
             add("selected", R.string.ui_text_64aff31ebf10)
-            add("driver", R.string.ui_text_cda0c22ca700)
+            add("driver_word", R.string.ui_text_cda0c22ca700)
             add("driver_a", R.string.ui_driver_a)
             add("driver_b", R.string.ui_driver_b)
             add("search", R.string.ui_search)
@@ -167,7 +167,7 @@ class RustScreen : NativeActivity() {
                 .filter { it.isDirectory && File(it, "meta.json").isFile }
                 .map { it.name }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
-            (listOf("System") + installed).distinct().forEach { lines.add("driver" to it + "\t" + uiOptionLabel(it)) }
+            (listOf("System") + installed).distinct().forEach { lines.add("installed" to it + "\t" + uiOptionLabel(it)) }
         }
     }
 }

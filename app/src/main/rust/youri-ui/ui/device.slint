@@ -63,7 +63,8 @@ component DriverPicker inherits HorizontalLayout {
     Muted { text: root.title; vertical-alignment: center; horizontal-stretch: 1; style: MaterialTypography.body-medium; }
     VerticalLayout {
         button := TextButton {
-            text: root.current + "  ▾";
+            text: root.current;
+            icon: Icons.arrow_drop_down;
             clicked => { menu.show(); }
         }
         menu := PopupMenu {

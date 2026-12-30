@@ -92,7 +92,7 @@ pub fn open(data: &Data, bridge: Bridge) -> Result<DeviceInfo, slint::PlatformEr
     let ui = DeviceInfo::new()?;
     data.paint(&ui.global());
     let (mut drivers, mut names) = (Vec::new(), Vec::new());
-    for line in data.all("driver") {
+    for line in data.all("installed") {
         let (id, label) = line.split_once('\t').unwrap_or((line, line));
         drivers.push(id.to_string());
         names.push(slint::SharedString::from(label));
@@ -113,7 +113,7 @@ pub fn open(data: &Data, bridge: Bridge) -> Result<DeviceInfo, slint::PlatformEr
         information: t("information"),
         compare: t("compare"),
         selected: t("selected"),
-        driver: t("driver"),
+        driver: t("driver_word"),
         driver_a: t("driver_a"),
         driver_b: t("driver_b"),
         search: t("search"),
