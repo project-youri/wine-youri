@@ -249,24 +249,22 @@ export component DeviceInfo inherits MaterialWindow {
                     }
                 }
                 if row.kind == 5 : Muted { text: row.name; }
-                if row.kind == 6 : Card {
-                    pressed: touch.pressed;
-                    HorizontalLayout {
-                        spacing: 10px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            Words { text: row.name; font-weight: 600; }
-                            Muted { text: row.a; }
-                        }
-                        Words { text: "›"; vertical-alignment: center; style: MaterialTypography.title-large; }
+                if row.kind == 6 : touch := TouchArea {
+                    clicked => {
+                        if row.tone-a == 3 { root.gpu-tests(); } else { root.go(row.tone-a); }
                     }
-                    touch := TouchArea {
-                        x: 0;
-                        y: 0;
-                        width: parent.width;
-                        height: parent.height;
-                        clicked => {
-                            if row.tone-a == 3 { root.gpu-tests(); } else { root.go(row.tone-a); }
+                    VerticalLayout {
+                        Card {
+                            pressed: touch.pressed;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Words { text: row.name; font-weight: 600; }
+                                    Muted { text: row.a; }
+                                }
+                                Words { text: "›"; vertical-alignment: center; style: MaterialTypography.title-large; }
+                            }
                         }
                     }
                 }
