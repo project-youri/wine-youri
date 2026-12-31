@@ -46,7 +46,7 @@ struct Player {
 }
 
 const NO_PLAYER: Player = Player {
-    used: false, socket: -1, control: null_mut(), serial: 0, unacked: [0; UNACKED], last: 0, bw: 0, bh: 0,
+    used: false, socket: 0, control: null_mut(), serial: 0, unacked: [0; UNACKED], last: 0, bw: 0, bh: 0,
     place: NO_MESSAGE, next_ns: 0,
 };
 

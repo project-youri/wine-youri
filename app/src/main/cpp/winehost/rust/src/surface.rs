@@ -137,13 +137,26 @@ const NO_SLOT: Slot = Slot {
     shown: -1, wallpaper: 0, geometry: NO_GEOMETRY,
 };
 
-static SLOTS: Global<[Slot; MAX_WINDOWS]> = Global::new([NO_SLOT; MAX_WINDOWS]);
+const ZERO_SLOT: Slot = Slot {
+    pictures: [Picture { buffer: null_mut(), free: false, fence: 0 }; BUFFERS], current: 0, shown: 0, ..NO_SLOT
+};
+
+// All zeros, so that the slots take no room in the file; reset() gives them their real start.
+static SLOTS: Global<[Slot; MAX_WINDOWS]> = Global::new([ZERO_SLOT; MAX_WINDOWS]);
 static LOCK: Mutex = Mutex::new(); // the pictures' flags: the callback runs on a binder thread
 static EPOCH: AtomicU32 = AtomicU32::new(0);
 
 /// Raw on purpose: the completion callback reaches into the same slots from another thread.
 unsafe fn slot(i: usize) -> *mut Slot {
     SLOTS.ptr().cast::<Slot>().add(i)
+}
+
+/// Before the first pass. Zero is a real descriptor: a slot must start with "no fence" (-1), or
+/// dropping it would close descriptor 0.
+pub unsafe fn reset() {
+    for i in 0..MAX_WINDOWS {
+        slot(i).write(NO_SLOT);
+    }
 }
 
 fn next_epoch() -> u32 {
@@ -507,6 +520,7 @@ pub unsafe fn run(api: Api, shared: Shared) {
     let mut last_changes = 0;
     let mut last_pass = 0;
 
+    reset();
     loop {
         screen::take_surface(&mut seen, |next| {
             // the Surface changed or went away
