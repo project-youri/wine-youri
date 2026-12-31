@@ -96,11 +96,10 @@ unsafe fn button(b: c_int, down: c_int, x: f32, y: f32) {
 pub unsafe extern "C" fn Java_org_projectyouri_winehost_Native_touch(_: Env, _: Obj, action: c_int, id: c_int,
                                                                      mut x: f32, mut y: f32) {
     // the game may be drawn scaled (fullscreen fit): back to Wine's own coordinates
-    let k = core::ptr::read_volatile(core::ptr::addr_of!(fit_k));
-    let o = core::ptr::read_volatile(core::ptr::addr_of!(fit_o));
-    if k[0] > 0.0 && k[1] > 0.0 {
-        x = (x - o[0]) / k[0];
-        y = (y - o[1]) / k[1];
+    let fit = crate::screen::fit();
+    if fit.kx > 0.0 && fit.ky > 0.0 {
+        x = (x - fit.ox) / fit.kx;
+        y = (y - fit.oy) / fit.ky;
     }
     LAST.set((x, y));
     if !send_packet(TOUCH, action, id, x, y) {

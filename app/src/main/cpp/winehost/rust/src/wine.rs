@@ -1,6 +1,8 @@
 //! Starting Wine: in this process (start), and as processes of their own (exec, initPrefix).
 use crate::display;
+use crate::game;
 use crate::input;
+use crate::screen;
 use crate::sys::{self, *};
 use crate::text::{self, Buf};
 use core::ptr::{null, null_mut};
@@ -181,17 +183,16 @@ unsafe fn start_compositor(window: *mut Window, tmp: &[u8], hz: c_int, scale: c_
         (w, h) = (screen.0 & !1, screen.1 & !1); // the container's screen size
     }
     (w, h) = (w.max(320), h.max(240));
-    let mut fb: [c_char; 96] = [0; 96];
-    if comp_start(window, w, h, fb.as_mut_ptr(), fb.len() as c_int) != 0 {
+    let Some(fb) = screen::start(window, w, h) else {
         log(&[b"compositor failed to start"]);
         return;
-    }
+    };
     display::SIZE.set((w, h));
-    setenv(c"WINEANDROID_FB".as_ptr(), fb.as_ptr(), 1);
+    setenv(c"WINEANDROID_FB".as_ptr(), fb.ptr(), 1);
     set_env(c"WINEANDROID_DISPLAY", &[num(w.into()).bytes(), b"x", num(h.into()).bytes(), b"@", num(hz.into()).bytes()]);
     // programs in other processes have no Surface of their own: they send us their pictures
     let present = Buf::<160>::of(&[tmp, b"/winehost-present"]);
-    if sc_present_start(present.ptr()) == 0 {
+    if game::listen(present.ptr()) {
         setenv(c"WINEANDROID_PRESENT".as_ptr(), present.ptr(), 1);
     } else {
         unsetenv(c"WINEANDROID_PRESENT".as_ptr());

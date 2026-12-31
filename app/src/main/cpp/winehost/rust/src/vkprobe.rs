@@ -6,13 +6,8 @@ use crate::sys::*;
 use crate::text::Buf;
 
 const O_RDONLY: c_int = 0;
-const PROT_READ: c_int = 1;
-const MAP_PRIVATE: c_int = 2;
 
 extern "C" {
-    fn mmap(at: *mut c_void, len: usize, prot: c_int, flags: c_int, fd: c_int, offset: i64) -> *mut c_void;
-    fn munmap(at: *mut c_void, len: usize) -> c_int;
-    fn calloc(n: usize, size: usize) -> *mut c_void;
     fn fwrite(p: *const c_void, size: usize, n: usize, f: *mut File) -> usize;
     fn fflush(f: *mut File) -> c_int;
 }
@@ -55,10 +50,10 @@ unsafe fn exports(path: *const c_char) {
     let map = if size > 0 {
         mmap(core::ptr::null_mut(), size as usize, PROT_READ, MAP_PRIVATE, fd, 0)
     } else {
-        usize::MAX as *mut c_void
+        MAP_FAILED
     };
     close(fd);
-    if map as usize == usize::MAX {
+    if map == MAP_FAILED {
         return;
     }
     let (mut shown, mut total) = (0u32, 0u32);

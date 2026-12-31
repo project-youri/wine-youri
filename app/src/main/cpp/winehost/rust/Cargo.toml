@@ -11,7 +11,7 @@ crate-type = ["staticlib"]
 [dependencies]
 
 [profile.release]
-opt-level = "z"
+opt-level = 3 # the pixel loops must be vectorised
 lto = true
 codegen-units = 1
 panic = "abort"

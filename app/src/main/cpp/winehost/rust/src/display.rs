@@ -1,6 +1,8 @@
 //! The screen as Java sees it: surfaces, the compositor's switches and what it reports.
+use crate::screen;
 use crate::sys::*;
-use core::ptr::{addr_of_mut, null_mut, write_volatile};
+use core::ptr::null_mut;
+use core::sync::atomic::Ordering;
 
 /// Wine's screen size while the compositor runs, (0, 0) without it.
 pub static SIZE: Global<(c_int, c_int)> = Global::new((0, 0));
@@ -23,7 +25,7 @@ pub unsafe extern "C" fn Java_org_projectyouri_winehost_Native_wallpaper(env: En
                                                                          h: c_int) {
     let p = direct_buffer(env, pixels);
     if compositing() {
-        comp_wallpaper(p, w, h);
+        screen::set_wallpaper(p, w, h);
     }
 }
 
@@ -40,7 +42,7 @@ pub unsafe extern "C" fn Java_org_projectyouri_winehost_Native_setGameSurface(en
 pub unsafe extern "C" fn Java_org_projectyouri_winehost_Native_setSurface(env: Env, _: Obj, surface: Obj) {
     let w = window_of(env, surface);
     if compositing() {
-        comp_set_window(w); // returns once the compositor let go of the old Surface
+        screen::set_window(w); // returns once the compositor let go of the old Surface
     }
     if let (Some(set), true) = (SET_SURFACE.get(), GAME.get().is_null()) {
         set(w, 0);
@@ -59,32 +61,32 @@ pub extern "C" fn Java_org_projectyouri_winehost_Native_displaySize(_: Env, _: O
 
 #[no_mangle]
 pub unsafe extern "C" fn Java_org_projectyouri_winehost_Native_cursor(_: Env, _: Obj) -> c_int {
-    if compositing() { comp_cursor() } else { 0 }
+    if compositing() { screen::cursor() as c_int } else { 0 }
 }
 
 /// 1 while Wine has a text caret (the soft keyboard is wanted), 0 when not, -1 when unknown.
 #[no_mangle]
 pub unsafe extern "C" fn Java_org_projectyouri_winehost_Native_kbd(_: Env, _: Obj) -> c_int {
-    if compositing() { comp_kbd() } else { -1 }
+    if compositing() { screen::kbd() } else { -1 }
 }
 
 /// 0 = no limit, else the most frames per second shown.
 #[no_mangle]
 pub unsafe extern "C" fn Java_org_projectyouri_winehost_Native_setFpsLimit(_: Env, _: Obj, n: c_int) {
-    write_volatile(addr_of_mut!(fps_limit), n.max(0));
+    screen::FPS_LIMIT.store(n.max(0), Ordering::Relaxed);
 }
 
 /// 0 = off, 1 = keep the aspect ratio, 2 = stretch.
 #[no_mangle]
 pub unsafe extern "C" fn Java_org_projectyouri_winehost_Native_setFit(_: Env, _: Obj, mode: c_int) {
-    write_volatile(addr_of_mut!(fit_mode), if (0..=2).contains(&mode) { mode } else { 1 });
+    screen::FIT_MODE.store(if (0..=2).contains(&mode) { mode } else { 1 }, Ordering::Relaxed);
 }
 
 /// Frames shown so far, or -1 when nothing counts them.
 #[no_mangle]
 pub unsafe extern "C" fn Java_org_projectyouri_winehost_Native_frames(_: Env, _: Obj) -> i64 {
     if compositing() {
-        return comp_frames() as i64;
+        return screen::frames() as i64;
     }
     FRAMES.get().map_or(-1, |f| i64::from(f()))
 }

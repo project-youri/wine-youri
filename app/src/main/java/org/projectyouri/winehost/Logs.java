@@ -90,7 +90,7 @@ final class Logs {
         try {
             String since = read(new File(tmp(c), "log-since"));
             Process p = new ProcessBuilder("logcat", "-d", since.isEmpty() ? "-t" : "-T", since.isEmpty() ? "150" : since,
-                    "winehost:V", "compositor:V", "sc_compositor:V", "DEBUG:V", "AndroidRuntime:E", "*:S").redirectErrorStream(true).start();
+                    "winehost:V", "DEBUG:V", "AndroidRuntime:E", "*:S").redirectErrorStream(true).start();
             BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
             StringBuilder lc = new StringBuilder();
             String line;
