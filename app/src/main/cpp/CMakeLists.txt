@@ -22,7 +22,7 @@ add_custom_command(
 )
 add_custom_target(winehost_rust_build DEPENDS ${WINEHOST_RUST_LIB})
 
-add_library(winehost SHARED winehost/compositor.c winehost/sc_compositor.c winehost/vkprobe.c)
+add_library(winehost SHARED winehost/compositor.c winehost/sc_compositor.c)
 add_dependencies(winehost winehost_rust_build)
 # the whole archive: Java is the only caller of its functions
 target_link_libraries(winehost -Wl,--whole-archive ${WINEHOST_RUST_LIB} -Wl,--no-whole-archive log android EGL GLESv2)

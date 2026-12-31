@@ -2,9 +2,10 @@
 //! carries touch, mouse, keyboard and gamepad to it. See android/HOST_API.md in youri-winedroid.
 //!
 //! No std: libc and liblog are called directly, so the code adds only a few KB to libwinehost.so.
-//! The compositors (the other files of libwinehost.so) are still C.
+//! The compositors (the C files of libwinehost.so) are still C.
 #![cfg_attr(not(test), no_std)]
 
+mod elf;
 mod text;
 
 #[cfg(not(test))]
@@ -13,6 +14,8 @@ mod display;
 mod input;
 #[cfg(not(test))]
 mod sys;
+#[cfg(not(test))]
+mod vkprobe;
 #[cfg(not(test))]
 mod wine;
 
