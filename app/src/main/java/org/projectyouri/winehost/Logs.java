@@ -1,8 +1,11 @@
 package org.projectyouri.winehost;
 
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.os.Build;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
@@ -50,6 +53,62 @@ final class Logs {
         return out.toString();
     }
 
+    /** Two things wine.log never says: how the Wine process ended last, and what an Unreal game wrote as it died. */
+    private static String ending(Context c) {
+        StringBuilder sb = new StringBuilder();
+        if (Build.VERSION.SDK_INT >= 30) try {
+            ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+            for (ActivityManager.RunningAppProcessInfo p : am.getRunningAppProcesses())
+                if (p.processName.endsWith(":wine")) sb.append("Wine is still running; the end below is an older one.\n");
+            for (ApplicationExitInfo e : am.getHistoricalProcessExitReasons(c.getPackageName(), 0, 16)) {
+                if (!e.getProcessName().endsWith(":wine")) continue;
+                String why = CrashWatch.why(e);
+                sb.append(when(e.getTimestamp())).append(": ").append(why == null ? "closed by the user" : why)
+                        .append(" [reason ").append(e.getReason()).append(", status ").append(e.getStatus())
+                        .append(", ").append(e.getRss() / 1024).append(" MB in use]\n");
+                break;
+            }
+        } catch (Throwable t) { sb.append("exit reasons: ").append(t).append('\n'); }
+
+        File crash = null, log = null;
+        for (File user : in(new File(c.getFilesDir(), "prefix/drive_c/users")))
+            for (File game : in(new File(user, "AppData/Local"))) {
+                for (File d : in(new File(game, "Saved/Crashes"))) crash = newer(crash, new File(d, "CrashContext.runtime-xml"));
+                for (File f : in(new File(game, "Saved/Logs"))) if (f.getName().endsWith(".log")) log = newer(log, f);
+            }
+        if (crash != null) {
+            String xml = part(crash, 60000, false);
+            int from = xml.indexOf("<ErrorMessage>"), to = xml.indexOf("</ErrorMessage>");
+            String message = from >= 0 && to > from ? xml.substring(from + 14, to) : "(no error message)";
+            sb.append("Unreal crash report, ").append(when(crash.lastModified())).append(": ")
+                    .append(message.length() > 800 ? message.substring(0, 800) : message).append('\n');
+        }
+        if (log != null) sb.append("Unreal log ").append(log.getName()).append(", ").append(when(log.lastModified()))
+                .append(", end:\n").append(part(log, 1500, true)).append('\n');
+        return sb.length() == 0 ? "(nothing recorded)\n" : sb.toString();
+    }
+
+    private static String when(long time) { return new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date(time)); }
+
+    private static File[] in(File dir) {
+        File[] files = dir.listFiles();
+        return files == null ? new File[0] : files;
+    }
+
+    private static File newer(File best, File f) {
+        return f.isFile() && (best == null || f.lastModified() > best.lastModified()) ? f : best;
+    }
+
+    /** The first or the last bytes of a file. */
+    private static String part(File f, int max, boolean end) {
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            byte[] b = new byte[(int) Math.min(max, r.length())];
+            if (end) r.seek(r.length() - b.length);
+            r.readFully(b);
+            return new String(b);
+        } catch (Throwable t) { return ""; }
+    }
+
     static String wine(Context c) { return wine(c, 6000); }
 
     private static String wine(Context c, int max) {
@@ -86,6 +145,7 @@ final class Logs {
     /** Runs logcat: call from a background thread. */
     static String all(Context c) {
         StringBuilder sb = new StringBuilder("---- wine.log (start and end, repeats folded) ----\n").append(digest(c))
+                .append("\n---- how it ended ----\n").append(ending(c))
                 .append("\n---- DXVK ----\n").append(dxvkDigest(c)).append("\n---- logcat ----\n");
         try {
             String since = read(new File(tmp(c), "log-since"));

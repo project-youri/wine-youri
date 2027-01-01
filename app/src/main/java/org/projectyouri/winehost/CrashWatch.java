@@ -95,7 +95,7 @@ public final class CrashWatch {
     }
 
     /** What to tell the user, or null when the user ended the process (swiped the app away, force stop). */
-    private static String why(ApplicationExitInfo e) {
+    static String why(ApplicationExitInfo e) {
         String detail = e.getDescription() == null ? "" : "\n" + e.getDescription();
         switch (e.getReason()) {
             case ApplicationExitInfo.REASON_USER_REQUESTED:
