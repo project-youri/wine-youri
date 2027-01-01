@@ -135,6 +135,76 @@ final class Logs {
         } catch (Throwable t) { return ""; }
     }
 
+    /**
+     * Which threads of this app's processes used the processor during one second. A game whose picture stands still
+     * is either busy (compiling, decoding) or every thread of it is asleep, and the log alone cannot tell.
+     */
+    private static String threads() {
+        java.util.Map<String, Long> before = new java.util.HashMap<>();
+        for (File task : tasks()) {
+            String stat = proc(new File(task, "stat"));
+            if (!stat.isEmpty()) before.put(task.getPath(), ticks(stat));
+        }
+        try { Thread.sleep(1000); } catch (InterruptedException e) { return ""; }
+        long hz = Math.max(1, android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK));
+        java.util.Map<File, java.util.List<String[]>> processes = new java.util.LinkedHashMap<>();
+        for (File task : tasks()) {
+            String stat = proc(new File(task, "stat"));
+            Long was = before.get(task.getPath());
+            int open = stat.indexOf('('), close = stat.lastIndexOf(')');
+            if (was == null || open < 0 || close < open) continue;
+            long percent = (ticks(stat) - was) * 100 / hz;
+            File process = task.getParentFile().getParentFile();
+            if (!processes.containsKey(process)) processes.put(process, new java.util.ArrayList<>());
+            processes.get(process).add(new String[] {
+                    String.valueOf(percent), stat.substring(open + 1, close), stat.substring(close + 2, close + 3) });
+        }
+        StringBuilder sb = new StringBuilder();
+        for (java.util.Map.Entry<File, java.util.List<String[]>> p : processes.entrySet()) {
+            java.util.List<String[]> all = p.getValue();
+            all.sort((a, b) -> Integer.parseInt(b[0]) - Integer.parseInt(a[0]));
+            int total = 0;
+            for (String[] t : all) total += Integer.parseInt(t[0]);
+            String name = proc(new File(p.getKey(), "cmdline")).replace('\0', ' ').trim();
+            sb.append(p.getKey().getName()).append(' ').append(name).append(": ").append(all.size())
+                    .append(" threads, ").append(total).append("% of one core\n");
+            // the busiest ones; state R is running, S asleep, D waiting on the system
+            for (int i = 0; i < all.size() && i < 8 && !all.get(i)[0].equals("0"); i++)
+                sb.append("   ").append(all.get(i)[1]).append(' ').append(all.get(i)[0]).append("% ")
+                        .append(all.get(i)[2]).append('\n');
+        }
+        return sb.toString();
+    }
+
+    /** A file of /proc: they all say they are empty, so they can only be read to their end. */
+    private static String proc(File f) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[600];
+            int n = 0;
+            for (int got; n < b.length && (got = in.read(b, n, b.length - n)) > 0; ) n += got;
+            return new String(b, 0, n);
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** utime + stime of a /proc stat line; the name before them may itself hold spaces. */
+    private static long ticks(String stat) {
+        String[] f = stat.substring(stat.lastIndexOf(')') + 2).split(" ");
+        return f.length > 12 ? Long.parseLong(f[11]) + Long.parseLong(f[12]) : 0;
+    }
+
+    private static java.util.List<File> tasks() {
+        java.util.List<File> out = new java.util.ArrayList<>();
+        File[] all = new File("/proc").listFiles();
+        if (all != null) for (File process : all) {
+            if (!Character.isDigit(process.getName().charAt(0))) continue;
+            try {
+                if (android.system.Os.stat(process.getPath()).st_uid != android.os.Process.myUid()) continue;
+            } catch (Throwable gone) { continue; }
+            java.util.Collections.addAll(out, in(new File(process, "task")));
+        }
+        return out;
+    }
+
     static String wine(Context c) { return wine(c, 6000); }
 
     private static String wine(Context c, int max) {
@@ -172,6 +242,7 @@ final class Logs {
     static String all(Context c) {
         StringBuilder sb = new StringBuilder("---- wine.log (start and end, repeats folded) ----\n").append(digest(c))
                 .append("\n---- how it ended ----\n").append(ending(c))
+                .append("\n---- busy threads (one second) ----\n").append(threads())
                 .append("\n---- DXVK ----\n").append(dxvkDigest(c)).append("\n---- logcat ----\n");
         try {
             String since = read(new File(tmp(c), "log-since"));
