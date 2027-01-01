@@ -70,7 +70,7 @@ public final class CrashWatch {
 
     private static File mark(Context c) { return new File(Logs.tmp(c), "running"); }
 
-    private static void check(Activity a) { check(a, 3); }
+    private static void check(Activity a) { check(a, 5); }
 
     private static void check(Activity a, int tries) {
         try {
@@ -83,14 +83,18 @@ public final class CrashWatch {
             ApplicationExitInfo dead = null;
             for (ApplicationExitInfo e : am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 8))
                 if (e.getProcessName().endsWith(":wine") && e.getTimestamp() >= mark.lastModified()) { dead = e; break; }
-            if (alive || dead == null) {
+            // a record just written can still say "unknown": the signal or exit code is filled in a moment later
+            if (alive || dead == null || dead.getReason() == ApplicationExitInfo.REASON_UNKNOWN && tries > 0) {
                 // the system may still be tearing the process down or writing its record
                 if (tries > 0) new Handler(Looper.getMainLooper()).postDelayed(() -> check(a, tries - 1), 1000);
                 return;
             }
+            long since = mark.lastModified();
             expected(a);
             String why = why(dead);
-            if (why != null) CrashActivity.show(a, why);
+            if (why == null) return;
+            String said = Logs.gameError(a, since);
+            CrashActivity.show(a, said == null ? why : said + "\n\n" + why);
         } catch (Throwable t) { android.util.Log.w("winehost", "exit reasons: " + t); }
     }
 

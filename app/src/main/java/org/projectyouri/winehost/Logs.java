@@ -70,22 +70,48 @@ final class Logs {
             }
         } catch (Throwable t) { sb.append("exit reasons: ").append(t).append('\n'); }
 
-        File crash = null, log = null;
-        for (File user : in(new File(c.getFilesDir(), "prefix/drive_c/users")))
-            for (File game : in(new File(user, "AppData/Local"))) {
-                for (File d : in(new File(game, "Saved/Crashes"))) crash = newer(crash, new File(d, "CrashContext.runtime-xml"));
-                for (File f : in(new File(game, "Saved/Logs"))) if (f.getName().endsWith(".log")) log = newer(log, f);
-            }
+        File crash = newestUnreal(c, true), log = newestUnreal(c, false);
         if (crash != null) {
-            String xml = part(crash, 60000, false);
-            int from = xml.indexOf("<ErrorMessage>"), to = xml.indexOf("</ErrorMessage>");
-            String message = from >= 0 && to > from ? xml.substring(from + 14, to) : "(no error message)";
+            String message = errorIn(crash);
             sb.append("Unreal crash report, ").append(when(crash.lastModified())).append(": ")
                     .append(message.length() > 800 ? message.substring(0, 800) : message).append('\n');
         }
         if (log != null) sb.append("Unreal log ").append(log.getName()).append(", ").append(when(log.lastModified()))
                 .append(", end:\n").append(part(log, 1500, true)).append('\n');
         return sb.length() == 0 ? "(nothing recorded)\n" : sb.toString();
+    }
+
+    /** The newest crash report, or else the newest log, that any Unreal game left in the prefix. */
+    private static File newestUnreal(Context c, boolean report) {
+        File best = null;
+        for (File user : in(new File(c.getFilesDir(), "prefix/drive_c/users")))
+            for (File game : in(new File(user, "AppData/Local"))) {
+                if (report)
+                    for (File d : in(new File(game, "Saved/Crashes"))) best = newer(best, new File(d, "CrashContext.runtime-xml"));
+                else
+                    for (File f : in(new File(game, "Saved/Logs"))) if (f.getName().endsWith(".log")) best = newer(best, f);
+            }
+        return best;
+    }
+
+    /** The error text of an Unreal crash report. */
+    private static String errorIn(File report) {
+        String xml = part(report, 60000, false);
+        int from = xml.indexOf("<ErrorMessage>"), to = xml.indexOf("</ErrorMessage>");
+        if (from < 0 || to < from) return "(no error message)";
+        return xml.substring(from + 14, to).replace("&apos;", "'").replace("&quot;", "\"")
+                .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").trim();
+    }
+
+    /** What an Unreal game said was wrong, if it wrote a report after {@code since}; null otherwise. */
+    static String gameError(Context c, long since) {
+        File report = newestUnreal(c, true);
+        if (report == null || report.lastModified() < since) return null;
+        String message = errorIn(report);
+        int line = message.indexOf('\n');
+        // the first line only says where in the engine's source it gave up
+        if (line >= 0 && message.substring(0, line).contains("[File:")) message = message.substring(line + 1).trim();
+        return message.length() > 300 ? message.substring(0, 300) : message;
     }
 
     private static String when(long time) { return new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date(time)); }
