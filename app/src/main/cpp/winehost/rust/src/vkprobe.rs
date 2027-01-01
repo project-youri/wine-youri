@@ -154,6 +154,7 @@ const WANTED_EXTENSIONS: [&[u8]; 8] = [
 ];
 
 type Handle = *mut c_void;
+type EnumerateVersion = unsafe extern "C" fn(*mut u32) -> i32;
 type GetProc = unsafe extern "C" fn(Handle, *const c_char) -> *mut c_void;
 type EnumerateInstance = unsafe extern "C" fn(*const c_char, *mut u32, *mut Extension) -> i32;
 type CreateInstance = unsafe extern "C" fn(*const InstanceInfo, *const c_void, *mut Handle) -> i32;
@@ -260,6 +261,15 @@ unsafe fn probe(library: *const c_char) {
     let gipa: GetProc = core::mem::transmute(found);
 
     let none: Handle = core::ptr::null_mut();
+    // what vkd3d-proton asks before anything else: it does not start below 1.3
+    let mut version = 1u32 << 22; // 1.0, for a library without the question
+    if let Some(ask) = entry::<EnumerateVersion>(gipa, none, c"vkEnumerateInstanceVersion") {
+        ask(&mut version);
+    }
+    say(&[
+        b"vkprobe: instance Vulkan ", number((version >> 22) & 0x7f).bytes(), b".",
+        number((version >> 12) & 0x3ff).bytes(),
+    ]);
     let eiep: Option<EnumerateInstance> = entry(gipa, none, c"vkEnumerateInstanceExtensionProperties");
     let create: Option<CreateInstance> = entry(gipa, none, c"vkCreateInstance");
     let (Some(eiep), Some(create)) = (eiep, create) else {
