@@ -276,6 +276,9 @@ public abstract class ProcessHelper {
         if (allPids == null) return filteredPids;
 
         for (int index = 0; index < allPids.length; index++){
+            // The screen itself runs in the ":wine" process, which the "wine" filter matches: Pause stopped it and
+            // nothing was left to resume from. Wine's own processes are the others.
+            if (allPids[index].equals(String.valueOf(Process.myPid()))) continue;
             String data = "";
             try {
                 FileInputStream fr = new FileInputStream(proc + "/" + allPids[index] + "/stat");
