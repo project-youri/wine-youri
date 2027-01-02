@@ -33,4 +33,9 @@ after back keyevent 4
 after compare tap $((width / 2)) $(dp 220)
 after closed keyevent 4
 
+# the crash screen on its own: it is not exported, which the emulator's root may open all the same
+adb shell "am start -W -n youri.tono/org.projectyouri.winehost.CrashActivity --es reason 'Unable to launch with RHI D3D12 since the project is not configured to support it.
+Wine was killed (signal 11)'" >> smoke/state.txt 2>&1
+sleep 20; state crash; shot crash
+
 adb logcat -d -v brief > smoke/logcat.txt

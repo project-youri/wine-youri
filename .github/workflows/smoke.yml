@@ -60,6 +60,14 @@ jobs:
       - if: always()
         run: python3 .github/scripts/smoke_report.py screensB back compare closed
 
+      - if: always()
+        run: python3 .github/scripts/smoke_report.py crash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screens
+          path: smoke/*.png
+
       - name: The app must not have crashed
         if: always()
         run: |
