@@ -84,18 +84,7 @@ final class Drivers {
         }
     }
 
-    /** The game's or container's "vulkanWrapper" setting, set before each start: "gamenative" or anything else. */
-    static String wrapperChoice = "";
-
-    private static boolean complete(File d) {
-        return new File(d, "libvulkan_wrapper.so").isFile() && new File(d, "libadrenotools.so").isFile();
-    }
-
     static File wrapperDir(File files) {
-        if ("gamenative".equals(wrapperChoice)) {
-            File other = new File(files, "components/wrapper-gamenative");
-            if (complete(other)) return other;
-        }
         File separate = new File(files, "components/wrapper");
         if (new File(separate, "libvulkan_wrapper.so").isFile()
                 && new File(separate, "libadrenotools.so").isFile()) return separate;
@@ -244,11 +233,7 @@ final class Drivers {
         File wrapperLib = new File(wrapperDir, "libvulkan_wrapper.so");
         File adreno = new File(wrapperDir, "libadrenotools.so");
         if (!wrapperLib.isFile() || !adreno.isFile()) { why.append("wrapper not installed (or without libadrenotools.so)\n"); return ""; }
-        boolean gameNative = "wrapper-gamenative".equals(wrapperDir.getName());
-        if ("gamenative".equals(wrapperChoice) && !gameNative)
-            why.append("GameNative wrapper not downloaded, using the Youri one\n");
-        why.append("wrapper ").append(gameNative ? "GameNative" : "Youri").append('\n');
-        // the GameNative wrapper's caches default to another app's folder
+        // the wrapper's caches default to the folder of the app its source comes from
         File cache = new File(files, "wrapper-cache");
         cache.mkdirs();
         File[] ds = dir(files).listFiles();
@@ -276,7 +261,7 @@ final class Drivers {
                         + "ADRENOTOOLS_DRIVER_NAME=" + lib + "\n"
                         + "ADRENOTOOLS_HOOKS_PATH=" + wrapperDir.getAbsolutePath() + "\n"
                         + "WRAPPER_LOG_LEVEL=info\n"
-                        + (gameNative ? "WRAPPER_CACHE_PATH=" + cache.getAbsolutePath() + "\n" : "");
+                        + "WRAPPER_CACHE_PATH=" + cache.getAbsolutePath() + "\n";
             } catch (Throwable t) {
                 why.append(d.getName()).append(": ").append(t).append('\n');
             }

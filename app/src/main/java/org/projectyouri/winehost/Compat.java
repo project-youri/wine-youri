@@ -57,11 +57,6 @@ final class Compat {
         return v.isEmpty() ? (containerValue == null ? "" : containerValue) : v;
     }
 
-    /** "gamenative" for GameNative's Vulkan wrapper, otherwise Youri's. */
-    String vulkanWrapper() {
-        return pick("vulkanWrapper", container.getExtra("vulkanWrapper"));
-    }
-
     private static void line(StringBuilder env, String full, String key, String value) {
         // what the user typed as a variable wins over the setting
         if (value != null && !value.isEmpty() && !("\n" + full).contains("\n" + key + "=")) env.append('\n').append(key).append('=').append(value);

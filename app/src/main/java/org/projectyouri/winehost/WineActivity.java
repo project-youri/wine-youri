@@ -344,7 +344,6 @@ public class WineActivity extends com.winlator.cmod.XServerDisplayActivity imple
     /** "latest" needs Vulkan 1.3: a downloaded driver may have it, the phone's own is asked. */
     private void chooseDxvk() {
         Compat c = Compat.of(this, getIntent().getIntExtra("compat_container", 0), getIntent().getStringExtra("shortcut_path"));
-        Drivers.wrapperChoice = c == null ? "" : c.vulkanWrapper();
         boolean latest = c != null && "latest".equals(c.dxvkVersion());
         if (latest) {
             boolean custom = !Drivers.vulkanEnv(getFilesDir(), new StringBuilder()).isEmpty();

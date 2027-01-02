@@ -297,18 +297,6 @@ public final class YouriInstaller {
     }
 
     public static void installWrapper(File files, String[] rel) throws Exception {
-        installWrapper(files, rel, "wrapper");
-    }
-
-    public static void installGameNativeWrapper(File files) throws Exception {
-        installGameNativeWrapper(files, latest("youri-wrapper", "youri-wrapper-gamenative.zip"));
-    }
-
-    public static void installGameNativeWrapper(File files, String[] rel) throws Exception {
-        installWrapper(files, rel, "wrapper-gamenative");
-    }
-
-    private static void installWrapper(File files, String[] rel, String component) throws Exception {
         String expectedDigest = rel.length > 3 ? rel[3] : "";
         if (!expectedDigest.matches("(?i)sha256:[0-9a-f]{64}"))
             throw new java.io.IOException("Latest Youri wrapper release has no SHA-256 digest");
@@ -319,8 +307,8 @@ public final class YouriInstaller {
             if (!expectedDigest.equalsIgnoreCase(actualDigest))
                 throw new java.io.IOException("SHA-256 mismatch for the Vulkan wrapper download");
 
-            File target = new File(files, "components/" + component);
-            java.nio.file.Files.deleteIfExists(new File(files, "components/" + component + ".tag").toPath());
+            File target = new File(files, "components/wrapper");
+            java.nio.file.Files.deleteIfExists(new File(files, "components/wrapper.tag").toPath());
             deleteTree(target);
             target.mkdirs();
             unzip(archive, target);
@@ -334,7 +322,10 @@ public final class YouriInstaller {
                     throw new java.io.IOException("Youri wrapper archive is missing " + required);
                 }
             }
-            saveTag(files, component, rel[0] + "-" + expectedDigest.substring(7, 15));
+            saveTag(files, "wrapper", rel[0] + "-" + expectedDigest.substring(7, 15));
+            // older versions could also download a second wrapper; there is only one now
+            deleteTree(new File(files, "components/wrapper-gamenative"));
+            new File(files, "components/wrapper-gamenative.tag").delete();
         } finally {
             archive.delete();
         }
